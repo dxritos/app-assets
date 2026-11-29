@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="PlayerScreen" extends="Group">
+  <interface>
+    <field id="params" type="assocarray" onChange="OnParams"/>
+    <field id="active" type="boolean" onChange="OnActive"/>
+    <field id="navigate" type="assocarray" alwaysNotify="true"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/screens/PlayerScreen.brs"/>
+  <children>
+    <Rectangle width="1920" height="1080" color="0x000000FF"/>
+    <Video id="video" width="1920" height="1080"/>
+    <Group id="osd" visible="false">
+      <Poster uri="pkg:/images/osd_grad.png" translation="[0,760]" width="1920" height="320"/>
+      <Rectangle id="numBox" translation="[80,900]" width="120" height="96" color="0x7C5CFFFF"/>
+      <Label id="num" translation="[80,900]" width="120" height="96" horizAlign="center" vertAlign="center" color="0xFFFFFFFF">
+        <Font role="font" uri="font:BoldSystemFontFile" size="44"/>
+      </Label>
+      <Label id="chTitle" translation="[230,898]" width="1300" color="0xFFFFFFFF">
+        <Font role="font" uri="font:BoldSystemFontFile" size="48"/>
+      </Label>
+      <Label id="chSub" translation="[230,960]" width="1300" color="0xB8C0D4FF">
+        <Font role="font" uri="font:SystemFontFile" size="26"/>
+      </Label>
+      <Group id="liveBadge" translation="[1640,60]">
+        <Rectangle width="176" height="52" color="0x000000AA"/>
+        <Label translation="[0,0]" width="176" height="52" horizAlign="center" vertAlign="center" text="● AO VIVO" color="0xFFFFFFFF">
+          <Font role="font" uri="font:BoldSystemFontFile" size="26"/>
+        </Label>
+      </Group>
+      <Label id="clock" translation="[1440,912]" width="400" horizAlign="right" color="0xFFFFFFFF">
+        <Font role="font" uri="font:BoldSystemFontFile" size="40"/>
+      </Label>
+    </Group>
+    <Label id="err" translation="[160,500]" width="1600" horizAlign="center" wrap="true" color="0xFF6B6BFF" visible="false">
+      <Font role="font" uri="font:SystemFontFile" size="34"/>
+    </Label>
+    <Timer id="osdTimer" duration="5" repeat="false"/>
+  </children>
+</component>

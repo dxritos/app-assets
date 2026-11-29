@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="HomeTile" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="OnContent"/>
+    <field id="focusPercent" type="float" onChange="OnFocus"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/items/HomeTile.brs"/>
+  <children>
+    <Rectangle id="frame" translation="[-6,-6]" width="412" height="472" color="0xFFFFFFFF" opacity="0"/>
+    <Poster id="bg" width="400" height="460"/>
+    <Poster id="icon" translation="[130,110]" width="140" height="140"/>
+    <Label id="title" translation="[0,300]" width="400" horizAlign="center" color="0xFFFFFFFF">
+      <Font role="font" uri="font:BoldSystemFontFile" size="44"/>
+    </Label>
+    <Label id="desc" translation="[0,362]" width="400" horizAlign="center" color="0xFFFFFFCC">
+      <Font role="font" uri="font:SystemFontFile" size="26"/>
+    </Label>
+  </children>
+</component>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="MainScene" extends="Scene">
+  <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/MainScene.brs"/>
+  <children>
+    <Rectangle width="1920" height="1080" color="0x0B0F1AFF"/>
+    <Group id="screens"/>
+    <Group id="loading" visible="false">
+      <Rectangle width="1920" height="1080" color="0x0B0F1AD9"/>
+      <BusySpinner id="spinner" translation="[912,452]"/>
+      <Label translation="[0,580]" width="1920" horizAlign="center" text="Conectando..." color="0xB8C0D4FF">
+        <Font role="font" uri="font:SystemFontFile" size="34"/>
+      </Label>
+    </Group>
+  </children>
+</component>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ItemTile" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="OnContent"/>
+    <field id="focusPercent" type="float" onChange="OnFocus"/>
+    <field id="width" type="float" onChange="Layout"/>
+    <field id="height" type="float" onChange="Layout"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/items/ItemTile.brs"/>
+  <children>
+    <Rectangle id="frame" color="0x7C5CFFFF" opacity="0"/>
+    <Rectangle id="bg" color="0x1A2235FF"/>
+    <Poster id="img" loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png"/>
+    <Label id="title" horizAlign="center" color="0xB8C0D4FF" maxLines="2" wrap="true">
+      <Font role="font" uri="font:SystemFontFile" size="22"/>
+    </Label>
+  </children>
+</component>
