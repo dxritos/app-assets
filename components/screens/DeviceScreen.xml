@@ -40,10 +40,12 @@
       vertFocusAnimationStyle="floatingFocus" visible="false"/>
 
     <Group translation="[120,990]">
+      <Group id="statusBox" visible="false">
       <Rectangle id="statusDot" translation="[0,12]" width="14" height="14" color="0x59D499FF"/>
       <Label id="status" translation="[30,0]" width="900" color="0x6A6B6CFF">
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
       </Label>
+      </Group>
     </Group>
 
     <!-- Direita: cartão de ativação -->

@@ -13,7 +13,6 @@ sub init()
     m.lists.observeField("itemSelected", "OnSelect")
     m.poll.observeField("fire", "Fetch")
     ShowEmpty()
-    SetStatus("Conectando ao servidor...", "0x6A6B6CFF")
 end sub
 
 sub OnParams()
@@ -55,7 +54,7 @@ sub OnDevice(ev as Object)
         SetStatus(res.error, "0xFF6161FF")
         return
     end if
-    SetStatus("Sincronizado · atualiza sozinho a cada 15 s", "0x59D499FF")
+    m.top.findNode("statusBox").visible = false
     pls = res.data
     sig = FormatJson(pls)
     if sig = m.signature then return
@@ -113,7 +112,9 @@ function HostOf(u as String) as String
     return u
 end function
 
+' Só aparece quando há problema de conexão
 sub SetStatus(t as String, color as String)
+    m.top.findNode("statusBox").visible = true
     m.status.text = t
     m.statusDot.color = color
 end sub
