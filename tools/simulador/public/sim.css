@@ -48,3 +48,5 @@ dd { margin: 0; color: var(--mute); }
 #log { max-height: 220px; overflow: auto; margin: 10px 0 0; font: 11px/1.45 ui-monospace, Menlo, monospace; color: #c9ced9; white-space: pre-wrap; word-break: break-all; }
 #log .e { color: #ff7b7b; }
 @media (max-width: 1000px) { body { overflow: auto; } .stage { flex-direction: column; } .side { width: 100%; flex-direction: row; flex-wrap: wrap; } .remote { flex-direction: row; flex-wrap: wrap; border-radius: 24px; } }
+.note { margin: 12px 20px 0; padding: 8px 14px; border-radius: 10px; background: rgba(255,197,51,.1); border: 1px solid rgba(255,197,51,.25); color: #ffd877; font-size: 13px; }
+.note[hidden] { display: none; }

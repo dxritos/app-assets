@@ -78,7 +78,10 @@
     ready = true;
   }
 
+  function syncNote() { $('#demoNote').hidden = mode !== 'demo'; requestAnimationFrame(fit); }
+
   async function run() {
+    syncNote();
     boot.hidden = false;
     bootText.textContent = mode === 'real' ? 'Abrindo com sua conta (playtv.farias.app.br)…' : 'Abrindo em modo demo…';
     try {
