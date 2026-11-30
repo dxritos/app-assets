@@ -8,9 +8,9 @@
   <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
   <script type="text/brightscript" uri="pkg:/components/screens/EpisodesScreen.brs"/>
   <children>
-    <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0.18"/>
+    <Poster id="backdrop" width="1920" height="1080" loadWidth="960" loadHeight="540" loadDisplayMode="scaleToZoom" opacity="0.18"/>
     <Poster uri="pkg:/images/fade.png" width="1920" height="1080"/>
-    <Poster id="poster" translation="[80,90]" width="300" height="450" loadDisplayMode="scaleToZoom"
+    <Poster id="poster" translation="[80,90]" width="300" height="450" loadWidth="300" loadHeight="450" loadDisplayMode="scaleToZoom"
       loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png"/>
     <Label translation="[80,590]" text="TEMPORADAS" color="0x5D6680FF">
       <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="22"/>

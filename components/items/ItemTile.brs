@@ -13,6 +13,8 @@ sub Layout()
     ph = h - 50
     m.bg.width = w : m.bg.height = ph
     m.img.width = w : m.img.height = ph
+    ' decodifica no tamanho exibido (servidores mandam imagens enormes)
+    m.img.loadWidth = w : m.img.loadHeight = ph
     m.card.scaleRotateCenter = [w / 2, ph / 2]
     b = 5
     t = m.top.findNode("bT") : t.width = w : t.height = b
