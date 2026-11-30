@@ -26,7 +26,7 @@
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
       </Label>
       <MarkupList id="cats" translation="[24,200]" itemComponentName="CategoryItem"
-        itemSize="[412,64]" itemSpacing="[0,8]" numRows="11" drawFocusFeedback="false"
+        itemSize="[412,76]" itemSpacing="[0,10]" numRows="9" drawFocusFeedback="false"
         vertFocusAnimationStyle="floatingFocus"/>
       <HintBar id="catHints" translation="[44,1016]" fontSize="21"/>
 
@@ -61,7 +61,7 @@
       <HintBar id="gridHints" translation="[520,1016]" fontSize="21" visible="false"/>
 
       <!-- Estados -->
-      <Poster id="emptyIcon" uri="pkg:/images/empty_pick.png" width="120" height="120" visible="false"/>
+      <Poster id="emptyIcon" uri="pkg:/images/empty_pick2.png" width="128" height="128" visible="false"/>
       <BusySpinner id="spinner" visible="false"/>
       <Label id="status" width="560" horizAlign="center" wrap="true" color="0x8A90A2FF" visible="false">
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="28"/>
@@ -71,14 +71,16 @@
     <!-- Miniplayer (vira tela cheia) -->
     <Group id="preview" translation="[1136,40]" visible="false">
       <Group id="pvChrome">
-        <Rectangle id="pvRing" translation="[-6,-6]" width="760" height="433" color="0xFFFFFFFF" visible="false"/>
-        <Rectangle width="748" height="421" color="0x000000FF"/>
+        <Poster uri="pkg:/images/pv_bg.png" width="748" height="421"/>
         <Label id="pvMsg" width="748" height="421" horizAlign="center" vertAlign="center" wrap="true" color="0x6A6F7CFF"
           text="Escolha um canal e aperte OK">
           <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>
         </Label>
       </Group>
       <Video id="video" width="748" height="421" enableUI="false"/>
+      <!-- Moldura arredondada por cima do vídeo (cantos na cor do fundo) -->
+      <Poster id="pvFrame" uri="pkg:/images/pv_frame.png" translation="[-8,-8]" width="764" height="437"/>
+      <Rectangle id="pvRing" translation="[-8,-8]" width="764" height="437" color="0x00000000" visible="false"/>
       <Group id="pvInfo">
         <Rectangle id="pvLive" translation="[0,452]" width="108" height="34" color="0xFF4D6DFF" visible="false"/>
         <Label id="pvLiveLbl" translation="[0,452]" width="108" height="34" horizAlign="center" vertAlign="center" text="AO VIVO" color="0xFFFFFFFF" visible="false">

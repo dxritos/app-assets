@@ -207,6 +207,10 @@ end sub
 sub BuildCats()
     selKey = m.selKey
     root = CreateObject("roSGNode", "ContentNode")
+    unit = "canais"
+    if m.kind = "vod" then unit = "filmes"
+    if m.kind = "series" then unit = "séries"
+    root.releaseDate = unit
     sr = root.CreateChild("ContentNode")
     if m.catFilter = "" then sr.title = "Pesquisar categoria" else sr.title = Chr(34) + m.catFilter + Chr(34)
     sr.HDPosterUrl = "pkg:/images/ic_search_cat.png"
@@ -731,6 +735,7 @@ sub EnterFullscreen()
     m.fs = true
     m.top.findNode("ui").visible = false
     m.top.findNode("pvChrome").visible = false
+    m.top.findNode("pvFrame").visible = false
     m.top.findNode("pvInfo").visible = false
     m.top.findNode("bg").color = "0x000000FF"
     m.preview.translation = [0, 0]
@@ -753,6 +758,7 @@ sub ExitFullscreen()
     m.top.findNode("bg").color = "0x0A0B10FF"
     m.top.findNode("ui").visible = true
     m.top.findNode("pvChrome").visible = true
+    m.top.findNode("pvFrame").visible = true
     m.top.findNode("pvInfo").visible = true
     if m.playList <> invalid and m.playList.isSameNode(m.channels.content) then m.channels.jumpToItem = m.playIdx
     m.area = "items"
@@ -936,7 +942,7 @@ sub RestoreFocus()
     end if
     m.global.focusArea = m.area
     m.top.findNode("searchBg").uri = "pkg:/images/search_box_" + m.sbW + ".png"
-    m.top.findNode("pvRing").visible = false
+    m.top.findNode("pvFrame").uri = "pkg:/images/pv_frame.png"
     if m.area = "items"
         if m.isLive then m.channels.setFocus(true) else m.grid.setFocus(true)
     else if m.area = "search"
@@ -944,7 +950,7 @@ sub RestoreFocus()
         UpdateSearchBar()
         m.keyTrap.setFocus(true)
     else if m.area = "preview"
-        m.top.findNode("pvRing").visible = true
+        m.top.findNode("pvFrame").uri = "pkg:/images/pv_frame_on.png"
         m.keyTrap.setFocus(true)
     else
         m.cats.setFocus(true)

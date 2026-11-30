@@ -14,6 +14,15 @@ sub Layout()
     OnContent()
 end sub
 
+' Modo cards: a lista pai tem releaseDate = unidade (ex.: "canais"); usado nas categorias das seções
+function CardUnit() as String
+    c = m.top.itemContent
+    if c = invalid then return ""
+    p = c.getParent()
+    if p = invalid then return ""
+    return p.releaseDate
+end function
+
 function FocusArea() as String
     c = m.top.itemContent
     if c <> invalid
@@ -27,6 +36,11 @@ sub OnContent()
     c = m.top.itemContent
     if c = invalid then return
     c.observeField("shortDescriptionLine1", "Paint")
+    if CardUnit() <> ""
+        LayoutCard(c)
+        Paint()
+        return
+    end if
     m.top.findNode("name").text = c.title
     m.top.findNode("count").text = c.description
     icon = m.top.findNode("icon")
@@ -49,9 +63,108 @@ sub OnContent()
     Paint()
 end sub
 
+sub LayoutCard(c as Object)
+    w = m.top.width
+    if w <= 0 then w = 412
+    unit = CardUnit()
+    isBox = (c.releaseDate = "search")
+    nameLbl = m.top.findNode("name")
+    sub2 = m.top.findNode("sub")
+    icon = m.top.findNode("icon")
+    m.top.findNode("count").visible = false
+    m.top.findNode("sep").visible = false
+    m.top.findNode("bar").visible = false
+    m.top.findNode("bg").visible = false
+    nameLbl.text = c.title
+    x = 22
+    if c.HDPosterUrl <> ""
+        icon.uri = c.HDPosterUrl
+        icon.visible = true
+        x = 70
+    else
+        icon.visible = false
+    end if
+    f = CreateObject("roSGNode", "Font")
+    if isBox
+        icon.translation = [18, 22]
+        icon.width = 32 : icon.height = 32
+        nameLbl.translation = [64, 8]
+        nameLbl.height = 60
+        f.uri = "pkg:/fonts/Inter-Regular.otf" : f.size = 26
+        sub2.visible = false
+        m.top.findNode("card").visible = false
+        sbox = m.top.findNode("box")
+        sbox.translation = [0, 8] : sbox.height = 60 : sbox.width = w
+    else
+        icon.translation = [22, 20]
+        icon.width = 36 : icon.height = 36
+        f.uri = "pkg:/fonts/Inter-Bold.otf" : f.size = 25
+        n = c.description
+        if n = ""
+            ' sem contagem (ex.: categorias Xtream): nome centralizado
+            nameLbl.translation = [x, 0]
+            nameLbl.height = 76
+            sub2.visible = false
+        else
+            nameLbl.translation = [x, 10]
+            nameLbl.height = 32
+            sub2.visible = true
+            sub2.translation = [x, 42]
+            sub2.width = w - x - 20
+            if n = "1"
+                singular = { canais: "canal", filmes: "filme", "séries": "série" }
+                u1 = singular[unit]
+                if u1 = invalid then u1 = unit
+                sub2.text = "1 " + u1
+            else
+                sub2.text = n + " " + unit
+            end if
+        end if
+        m.top.findNode("card").visible = true
+        m.top.findNode("card").width = w
+    end if
+    nameLbl.font = f
+    nameLbl.vertAlign = "center"
+    nameLbl.width = w - nameLbl.translation[0] - 20
+end sub
+
+sub PaintCard(c as Object)
+    isBox = (c.releaseDate = "search")
+    cursor = m.top.focusPercent > 0.5
+    focused = cursor and (m.global.focusArea = FocusArea())
+    selected = (c.shortDescriptionLine1 = "sel")
+    nameLbl = m.top.findNode("name")
+    sub2 = m.top.findNode("sub")
+    if isBox
+        m.top.findNode("box").visible = true
+        if focused then m.top.findNode("box").uri = "pkg:/images/search_box_cat_on.png" else m.top.findNode("box").uri = "pkg:/images/search_box_cat.png"
+        if focused or c.title.Left(1) = Chr(34) then nameLbl.color = "0xFFFFFFFF" else nameLbl.color = "0x8A90A2FF"
+        return
+    end if
+    m.top.findNode("box").visible = false
+    card = m.top.findNode("card")
+    if focused
+        card.uri = "pkg:/images/cat_focus.png"
+        nameLbl.color = "0xFFFFFFFF" : sub2.color = "0xE6E0FFFF"
+    else if selected
+        card.uri = "pkg:/images/cat_sel.png"
+        nameLbl.color = "0xFFFFFFFF" : sub2.color = "0xB8AEE8FF"
+    else if cursor
+        card.uri = "pkg:/images/cat_card.png"
+        nameLbl.color = "0xFFFFFFFF" : sub2.color = "0x9C9FB0FF"
+    else
+        card.uri = "pkg:/images/cat_card.png"
+        nameLbl.color = "0xD8DCE6FF" : sub2.color = "0x7D8396FF"
+    end if
+end sub
+
 sub Paint()
     c = m.top.itemContent
     if c = invalid then return
+    if CardUnit() <> ""
+        PaintCard(c)
+        return
+    end if
     isBox = (c.releaseDate = "search")
     m.top.findNode("sep").visible = (FocusArea() = "cats") and not isBox
     sbox = m.top.findNode("box")

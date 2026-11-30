@@ -10,6 +10,7 @@
   <children>
     <Rectangle id="sep" translation="[16,63]" width="380" height="1" color="0xFFFFFF1C" visible="false"/>
     <Rectangle id="bg" width="412" height="64" color="0x00000000"/>
+    <Poster id="card" width="412" height="76" visible="false"/>
     <Poster id="box" translation="[0,4]" width="412" height="56" uri="pkg:/images/search_box.png" visible="false"/>
     <Rectangle id="bar" width="6" height="64" color="0x8B6CFFFF" visible="false"/>
     <Poster id="icon" translation="[22,14]" width="36" height="36" visible="false"/>
@@ -18,6 +19,9 @@
     </Label>
     <Label id="count" translation="[300,0]" width="92" height="64" vertAlign="center" horizAlign="right" color="0x6A6F7CFF">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
+    </Label>
+    <Label id="sub" visible="false" color="0x8A90A2FF">
+      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="20"/>
     </Label>
   </children>
 </component>
