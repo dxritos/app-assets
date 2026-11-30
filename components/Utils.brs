@@ -74,8 +74,39 @@ sub SaveLastPlaylist(id as Integer)
 end sub
 
 function PlaylistToCreds(p as Object) as Object
-    if p.type = "m3u" then return { mode: "m3u", url: p.url, id: p.id, name: p.name }
+    if p.type = "m3u"
+        ' Link get.php de servidor Xtream: usa a API (bem mais leve que baixar a lista inteira)
+        xt = M3UToXtream(S(p.url))
+        if xt <> invalid
+            xt.id = p.id : xt.name = p.name : xt.fallbackUrl = p.url
+            return xt
+        end if
+        return { mode: "m3u", url: p.url, id: p.id, name: p.name }
+    end if
     return { mode: "xtream", dns: p.dns, user: p.user, pass: p.pass, id: p.id, name: p.name }
+end function
+
+function QueryParam(url as String, name as String) as String
+    for each sep in ["?", "&"]
+        key = sep + name + "="
+        i = Instr(1, LCase(url), LCase(key))
+        if i > 0
+            st = i + Len(key)
+            en = Instr(st, url, "&")
+            if en = 0 then en = Len(url) + 1
+            return CreateObject("roUrlTransfer").Unescape(Mid(url, st, en - st))
+        end if
+    end for
+    return ""
+end function
+
+function M3UToXtream(url as String) as Dynamic
+    i = Instr(1, LCase(url), "/get.php")
+    if i = 0 then return invalid
+    user = QueryParam(url, "username")
+    pass = QueryParam(url, "password")
+    if user = "" or pass = "" then return invalid
+    return { mode: "xtream", dns: Left(url, i - 1), user: user, pass: pass }
 end function
 
 ' ---------- Tasks (somente render thread) ----------

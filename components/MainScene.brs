@@ -28,6 +28,11 @@ sub OnLoginResponse(ev as Object)
         m.global.creds = c
         PopToRoot()
         Push("HomeScreen", { userInfo: res.data, name: c.name })
+    else if c.fallbackUrl <> invalid
+        ' API Xtream indisponível: abre como lista M3U normal
+        m.global.creds = { mode: "m3u", url: c.fallbackUrl, id: c.id, name: c.name }
+        PopToRoot()
+        Push("ContentScreen", { kind: "m3u", name: c.name, url: c.fallbackUrl })
     else
         PopToRoot()
         m.stack[0].error = res.error
