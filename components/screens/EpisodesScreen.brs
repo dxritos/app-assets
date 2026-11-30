@@ -59,8 +59,10 @@ sub OnInfo(ev as Object)
     end if
     m.status.visible = false
     root.shortDescriptionLine2 = "seasons"
+    root.releaseDate = "ep"
     for each season in root.getChildren(-1, 0)
         season.shortDescriptionLine2 = "episodes"
+        season.releaseDate = "ep"
     end for
     root.getChild(0).shortDescriptionLine1 = "sel"
     m.seasons.content = root

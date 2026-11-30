@@ -16,11 +16,9 @@ sub Layout()
     ' decodifica no tamanho exibido (servidores mandam imagens enormes)
     m.img.loadWidth = w : m.img.loadHeight = ph
     m.card.scaleRotateCenter = [w / 2, ph / 2]
-    b = 5
-    t = m.top.findNode("bT") : t.width = w : t.height = b
-    t = m.top.findNode("bB") : t.width = w : t.height = b : t.translation = [0, ph - b]
-    t = m.top.findNode("bL") : t.width = b : t.height = ph
-    t = m.top.findNode("bR") : t.width = b : t.height = ph : t.translation = [w - b, 0]
+    for each id in ["mask", "ring"]
+        t = m.top.findNode(id) : t.width = w : t.height = ph
+    end for
     m.top.findNode("fav").translation = [w - 46, 10]
     m.title.translation = [0, ph + 10]
     m.title.width = w
@@ -44,8 +42,6 @@ sub OnFocus()
     f = m.top.focusPercent
     if m.global.focusArea <> "items" then f = 0
     on = f > 0.5
-    for each id in ["bT", "bB", "bL", "bR"]
-        m.top.findNode(id).visible = on
-    end for
+    m.top.findNode("ring").visible = on
     if on then m.title.color = "0xFFFFFFFF" else m.title.color = "0x8E95A6FF"
 end sub

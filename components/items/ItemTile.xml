@@ -12,10 +12,8 @@
       <Rectangle id="bg" color="0x1A1D27FF"/>
       <Poster id="img" loadDisplayMode="scaleToZoom" loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png"/>
       <!-- Moldura de foco desenhada POR CIMA (4 bordas), sempre inteira -->
-      <Rectangle id="bT" color="0xFFFFFFFF" visible="false"/>
-      <Rectangle id="bB" color="0xFFFFFFFF" visible="false"/>
-      <Rectangle id="bL" color="0xFFFFFFFF" visible="false"/>
-      <Rectangle id="bR" color="0xFFFFFFFF" visible="false"/>
+      <Poster id="mask" uri="pkg:/images/poster_mask.png"/>
+      <Poster id="ring" uri="pkg:/images/poster_ring.png" visible="false"/>
       <Poster id="fav" width="36" height="36" uri="pkg:/images/ic_star.png" visible="false"/>
     </Group>
     <Label id="title" horizAlign="center" color="0xB8C0D4FF" maxLines="1">

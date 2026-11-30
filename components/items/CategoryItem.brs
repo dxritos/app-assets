@@ -77,7 +77,7 @@ sub LayoutCard(c as Object)
     m.top.findNode("bg").visible = false
     nameLbl.text = c.title
     x = 22
-    if c.HDPosterUrl <> ""
+    if c.HDPosterUrl <> "" and unit <> "ep"
         icon.uri = c.HDPosterUrl
         icon.visible = true
         x = 70
@@ -122,6 +122,12 @@ sub LayoutCard(c as Object)
         end if
         m.top.findNode("card").visible = true
         m.top.findNode("card").width = w
+        h = m.top.height
+        if h <= 0 then h = 76
+        m.top.findNode("card").height = h
+        if h <> 76
+            if nameLbl.height = 76 then nameLbl.height = h
+        end if
     end if
     nameLbl.font = f
     nameLbl.vertAlign = "center"
@@ -143,7 +149,19 @@ sub PaintCard(c as Object)
     end if
     m.top.findNode("box").visible = false
     card = m.top.findNode("card")
-    if focused
+    w = Int(m.top.width)
+    suf = ""
+    if w = 320 or w = 1380 then suf = "_" + w.ToStr()
+    if suf <> ""
+        if focused then card.uri = "pkg:/images/card_focus" + suf + ".png" else if selected then card.uri = "pkg:/images/card_sel" + suf + ".png" else card.uri = "pkg:/images/card_card" + suf + ".png"
+    end if
+    if suf <> "" and focused
+        nameLbl.color = "0xFFFFFFFF" : sub2.color = "0xE6E0FFFF"
+    else if suf <> "" and selected
+        nameLbl.color = "0xFFFFFFFF" : sub2.color = "0xB8AEE8FF"
+    else if suf <> ""
+        nameLbl.color = "0xD8DCE6FF" : sub2.color = "0x7D8396FF"
+    else if focused
         card.uri = "pkg:/images/cat_focus.png"
         nameLbl.color = "0xFFFFFFFF" : sub2.color = "0xE6E0FFFF"
     else if selected

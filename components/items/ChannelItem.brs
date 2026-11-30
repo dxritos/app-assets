@@ -25,19 +25,19 @@ sub Paint()
     cursor = m.top.focusPercent > 0.5
     f = cursor and (m.global.focusArea = "items")
     if f
-        m.top.findNode("bg").color = "0x7C5CFFFF"
+        m.top.findNode("bg").uri = "pkg:/images/card_focus_580.png"
         m.top.findNode("name").color = "0xFFFFFFFF"
         m.top.findNode("num").color = "0xE6E0FFFF"
-        m.top.findNode("logoBg").color = "0xFFFFFF26"
+        m.top.findNode("logoBg").opacity = 1.6
     else if cursor
-        m.top.findNode("bg").color = "0x22253AFF"
+        m.top.findNode("bg").uri = "pkg:/images/card_cursor_580.png"
         m.top.findNode("name").color = "0xFFFFFFFF"
         m.top.findNode("num").color = "0x9C9FB0FF"
-        m.top.findNode("logoBg").color = "0x1D2030FF"
+        m.top.findNode("logoBg").opacity = 1.0
     else
-        m.top.findNode("bg").color = "0x12141BFF"
+        m.top.findNode("bg").uri = "pkg:/images/card_card_580.png"
         m.top.findNode("name").color = "0xE4E7EEFF"
         m.top.findNode("num").color = "0x6A6F7CFF"
-        m.top.findNode("logoBg").color = "0x1D2030FF"
+        m.top.findNode("logoBg").opacity = 1.0
     end if
 end sub

@@ -86,6 +86,19 @@ jobs.push(['pv_bg.png', 748, 421, `<div style="width:748px;height:421px;backgrou
 jobs.push(['pv_frame.png', 764, 437, `<div style="width:764px;height:437px;position:relative"><div style="position:absolute;inset:0;border-radius:24px;box-shadow:0 0 0 40px #0A0B10, 0 0 26px rgba(124,92,255,.45);"></div><div style="position:absolute;inset:0;border-radius:24px;box-shadow:inset 0 0 0 2px rgba(190,175,255,.55)"></div></div>`]);
 jobs.push(['pv_frame_on.png', 764, 437, `<div style="width:764px;height:437px;position:relative"><div style="position:absolute;inset:0;border-radius:24px;box-shadow:0 0 0 40px #0A0B10, 0 0 30px rgba(124,92,255,.8);"></div><div style="position:absolute;inset:0;border-radius:24px;box-shadow:inset 0 0 0 4px #ffffff"></div></div>`]);
 jobs.push(['empty_pick2.png', 128, 128, `<div style="width:128px;height:128px;display:flex;align-items:center;justify-content:center"><div style="width:120px;height:120px;border-radius:26px;background:linear-gradient(160deg,#2a2f45,#171a26);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18), 0 0 22px rgba(124,92,255,.35);display:flex;align-items:center;justify-content:center"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#9B85FF" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/></svg></div></div>`]);
+// Cards em várias larguras (cantos não deformam)
+const cardCss = {
+  card: 'background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.09)',
+  sel: 'background:rgba(124,92,255,.14);box-shadow:inset 0 0 0 1.5px rgba(139,108,255,.55)',
+  focus: 'background:linear-gradient(100deg,#8467FF 0%,#5E3FE6 100%);box-shadow:inset 0 0 0 2px rgba(196,180,255,.75), inset 0 1px 0 rgba(255,255,255,.35)',
+  cursor: 'background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18)',
+};
+for (const [w, h] of [[320, 60], [1380, 64], [580, 84]]) for (const [k, css] of Object.entries(cardCss))
+  jobs.push([`card_${k}_${w}.png`, w, h, `<div style="width:${w}px;height:${h}px;border-radius:14px;${css}"></div>`]);
+jobs.push(['logo_bg.png', 96, 60, `<div style="width:96px;height:60px;border-radius:10px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)"></div>`]);
+// Pôster: cantos arredondados (máscara na cor do fundo) e anel de foco
+jobs.push(['poster_mask.png', 200, 305, `<div style="width:200px;height:305px;position:relative;overflow:hidden"><div style="position:absolute;inset:0;border-radius:14px;box-shadow:0 0 0 30px #0A0B10, inset 0 0 0 1.5px rgba(255,255,255,.10)"></div></div>`]);
+jobs.push(['poster_ring.png', 200, 305, `<div style="width:200px;height:305px;border-radius:14px;box-shadow:inset 0 0 0 5px #fff, inset 0 0 18px rgba(139,108,255,.6)"></div>`]);
 jobs.push(['shadow_r.png', 64, 8, `<div style="width:64px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.75) 0%,rgba(0,0,0,.38) 30%,rgba(0,0,0,.12) 65%,rgba(0,0,0,0) 100%)"></div>`]);
 jobs.push(['grad_top.png', 1920, 260, `<div style="width:1920px;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))"></div>`]);
 jobs.push(['empty_pick.png', 120, 120, `<div style="width:120px;height:120px;border-radius:28px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>', 56, 1.8)}</div>`]);
