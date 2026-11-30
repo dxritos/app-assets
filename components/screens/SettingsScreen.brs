@@ -101,9 +101,9 @@ sub ShowPanel()
             { id: "resume", t: "Limpar histórico (continuar assistindo)", v: "" }
         ]
     else if id = "parental"
-        desc = "Oculte ou proteja com PIN as categorias adultas (detectadas pelo nome: Adultos, XXX, +18...)."
-        pinState = "Não definido"
-        if GetPref("pin", "") <> "" then pinState = "Definido"
+        desc = "Oculte ou proteja com PIN as categorias adultas. Para desligar, é preciso o PIN (padrão 0000)."
+        pinState = "Padrão (0000)"
+        if GetPref("pin", "") <> "" then pinState = "Personalizado"
         m.optList = [
             { id: "adult_hide", t: "Ocultar categorias adultas", v: OnOff(ParentalHide()) },
             { id: "adult_pin", t: "Pedir PIN para abrir categorias adultas", v: OnOff(GetPref("adult_pin", "0") = "1") },
@@ -230,9 +230,11 @@ sub OnOptSelect()
         return
     end if
     page = PageId()
-    if page = "parental" and GetPref("pin", "") <> "" and not m.parentalUnlocked
+    ' Desligar proteções ou trocar o PIN exige o PIN atual; ligar não exige
+    needPin = (o.id = "pin") or (o.id = "adult_hide" and ParentalHide()) or (o.id = "adult_pin" and ParentalPin())
+    if page = "parental" and needPin and not m.parentalUnlocked
         m.pendingOpt = o.id
-        AskPin("Digite o PIN", "Para alterar o controle parental.", "unlock")
+        AskPin("Digite o PIN", "PIN do controle parental (padrão: 0000).", "unlock")
         return
     end if
     RunOpt(o.id)
@@ -250,12 +252,7 @@ sub RunOpt(id as String)
     else if id = "adult_hide"
         TogglePref("adult_hide", "0")
     else if id = "adult_pin"
-        if GetPref("pin", "") = ""
-            m.afterPinSet = "adult_pin"
-            AskPin("Crie um PIN", "4 dígitos para proteger o conteúdo adulto.", "new")
-        else
-            TogglePref("adult_pin", "0")
-        end if
+        TogglePref("adult_pin", "0")
     else if id = "pin"
         AskPin("Novo PIN", "Digite 4 dígitos.", "new")
     end if
@@ -268,7 +265,10 @@ sub TogglePref(key as String, def as String)
 end sub
 
 sub Feedback(t as String)
-    m.top.findNode("feedback").text = t
+    lbl = m.top.findNode("feedback")
+    lbl.text = t
+    bad = Instr(1, t, "incorreto") > 0 or Instr(1, t, "precisa") > 0 or Instr(1, t, "Não foi") > 0
+    if bad then lbl.color = "0xFF6B6BFF" else lbl.color = "0x59D499FF"
 end sub
 
 ' ---------------- PIN ----------------
@@ -295,7 +295,7 @@ sub OnPinButton()
         return
     end if
     if m.pinMode = "unlock"
-        if pin = GetPref("pin", "")
+        if pin = ParentalPinCode()
             m.parentalUnlocked = true
             RunOpt(m.pendingOpt)
         else
@@ -303,11 +303,10 @@ sub OnPinButton()
         end if
     else
         SetPref("pin", pin)
-        SetPref("adult_pin", "1")
         m.parentalUnlocked = true
         m.afterPinSet = ""
         ShowPanel()
-        Feedback("PIN salvo. As categorias adultas agora pedem PIN.")
+        Feedback("PIN salvo.")
     end if
 end sub
 

@@ -250,7 +250,7 @@ end sub
 
 sub OnAdultPin()
     d = m.pinDialog
-    ok = (d.buttonSelected = 0) and S(d.pin) = GetPref("pin", "")
+    ok = (d.buttonSelected = 0) and S(d.pin) = ParentalPinCode()
     wrong = (d.buttonSelected = 0) and not ok
     d.close = true
     RestoreFocus()

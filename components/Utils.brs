@@ -355,7 +355,7 @@ function ParentalHide() as Boolean
 end function
 
 function ParentalPin() as Boolean
-    return GetPref("adult_pin", "0") = "1" and GetPref("pin", "") <> ""
+    return GetPref("adult_pin", "0") = "1"
 end function
 
 ' ---------- EPG ----------
@@ -417,3 +417,8 @@ sub RemoveCw(kind as String, compact as String)
     end for
     SaveCwList(kind, out)
 end sub
+
+' PIN do controle parental (padrão 0000)
+function ParentalPinCode() as String
+    return GetPref("pin", "0000")
+end function
