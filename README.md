@@ -28,6 +28,7 @@ As tabelas são criadas sozinhas no primeiro acesso.
 Pelo terminal (alternativa):
 ```
 cd site && npm i
+cp wrangler.example.toml wrangler.toml
 npx wrangler d1 create playtv        # cole o database_id em wrangler.toml
 npx wrangler pages deploy            # publica
 npx wrangler pages secret put KEY_PEPPER
