@@ -13,7 +13,7 @@ sub init()
         { id: "device", t: "Este aparelho" },
         { id: "prefs", t: "Preferências" },
         { id: "parental", t: "Controle parental" },
-        { id: "lists", t: "Trocar de lista" },
+        { id: "lists", t: "Minhas listas" },
         { id: "about", t: "Sobre o PlayTV" }
     ]
 end sub
@@ -40,7 +40,9 @@ sub SetArea(a as String)
     if a = "opts"
         m.global.focusArea = "opts"
         m.opts.setFocus(true)
-        m.top.findNode("hints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: "Alterar" }, { k: "lr", t: "Voltar ao menu" }]
+        okT = "Alterar"
+        if PageId() = "lists" then okT = "Abrir"
+        m.top.findNode("hints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: okT }, { k: "lr", t: "Voltar ao menu" }]
     else
         m.global.focusArea = "cats"
         m.menu.setFocus(true)
@@ -108,8 +110,23 @@ sub ShowPanel()
             { id: "pin", t: "PIN de 4 dígitos", v: pinState }
         ]
     else if id = "lists"
-        desc = "Aperte OK para voltar à tela com todas as listas deste aparelho."
-        rows.Push(["Lista atual", m.listName])
+        desc = "Escolha a lista para abrir. Para adicionar ou editar listas, use o celular em playtv.farias.app.br."
+        if m.playlists = invalid
+            rows.Push(["Lista atual", m.listName])
+            rows.Push(["Outras listas", "Carregando..."])
+            if m.listsTask = invalid then m.listsTask = RunTask({ cmd: "device", mac: GetDeviceMac(), key: GetDeviceKey() }, "OnDeviceLists")
+        else
+            m.optList = []
+            for i = 0 to m.playlists.Count() - 1
+                pl = m.playlists[i]
+                tipo = "M3U"
+                if pl.type = "xtream" then tipo = "Xtream"
+                v = tipo
+                if S(pl.id) = S(c.id) then v = "Atual"
+                m.optList.Push({ id: "pl", idx: i, t: S(pl.name), v: v })
+            end for
+            m.optList.Push({ id: "root", t: "Tela de listas e QR code", v: "" })
+        end if
     else if id = "about"
         desc = "Player IPTV para Roku, com listas gerenciadas pelo celular."
         rows.Push(["Versão", CreateObject("roAppInfo").GetVersion()])
@@ -186,16 +203,32 @@ end sub
 
 ' ---------------- ações ----------------
 sub OnMenuSelect()
-    id = PageId()
-    if id = "lists"
-        Navigate({ action: "root" })
-    else if m.optList <> invalid
-        SetArea("opts")
-    end if
+    if m.optList <> invalid then SetArea("opts")
+end sub
+
+sub OnDeviceLists(ev as Object)
+    r = ev.getData()
+    m.listsTask = invalid
+    if r.ok then m.playlists = r.data else m.playlists = []
+    if PageId() = "lists" then ShowPanel()
+    if not r.ok then Feedback("Não foi possível carregar as listas: " + S(r.error))
 end sub
 
 sub OnOptSelect()
     o = m.optList[m.opts.itemSelected]
+    if o.id = "pl"
+        pl = m.playlists[o.idx]
+        if o.v = "Atual"
+            Feedback("Esta já é a lista aberta.")
+            return
+        end if
+        SaveLastPlaylistData(pl)
+        Navigate({ action: "login", creds: PlaylistToCreds(pl) })
+        return
+    else if o.id = "root"
+        Navigate({ action: "root" })
+        return
+    end if
     page = PageId()
     if page = "parental" and GetPref("pin", "") <> "" and not m.parentalUnlocked
         m.pendingOpt = o.id
