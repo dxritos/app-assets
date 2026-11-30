@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="M3UTask" extends="Task">
+  <interface>
+    <field id="url" type="string"/>
+    <field id="phase" type="string"/>
+    <field id="progress" type="integer"/>
+    <field id="error" type="string"/>
+    <field id="groups" type="node"/>
+    <field id="request" type="assocarray"/>
+    <field id="content" type="node"/>
+    <field id="response" type="assocarray"/>
+    <field id="quit" type="boolean"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/tasks/M3UTask.brs"/>
+</component>

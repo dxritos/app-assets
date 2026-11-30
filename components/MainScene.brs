@@ -6,7 +6,6 @@ sub init()
     m.spinner.poster.uri = "pkg:/images/spinner.png"
     m.stack = []
     m.global.addField("creds", "assocarray", false)
-    m.global.addField("m3u", "node", false)
 
     Push("DeviceScreen", { autoOpen: true })
 end sub
@@ -28,12 +27,7 @@ sub OnLoginResponse(ev as Object)
     if res.ok
         m.global.creds = c
         PopToRoot()
-        if c.mode = "m3u"
-            m.global.m3u = task.content
-            Push("ContentScreen", { kind: "m3u", name: c.name })
-        else
-            Push("HomeScreen", { userInfo: res.data, name: c.name })
-        end if
+        Push("HomeScreen", { userInfo: res.data, name: c.name })
     else
         PopToRoot()
         m.stack[0].error = res.error
@@ -62,6 +56,7 @@ end sub
 sub Pop()
     scr = m.stack.Pop()
     scr.active = false
+    if scr.hasField("closed") then scr.closed = true
     m.screens.removeChild(scr)
     top = m.stack.Peek()
     top.visible = true
@@ -81,11 +76,17 @@ sub OnNavigate(ev as Object)
     else if nav.action = "back"
         if m.stack.Count() > 1 then Pop()
     else if nav.action = "login"
-        DoLogin(nav.creds)
+        c = nav.creds
+        if c.mode = "m3u"
+            m.global.creds = c
+            PopToRoot()
+            Push("ContentScreen", { kind: "m3u", name: c.name, url: c.url })
+        else
+            DoLogin(c)
+        end if
     else if nav.action = "root"
         PopToRoot()
         m.global.creds = {}
-        m.global.m3u = CreateObject("roSGNode", "ContentNode")
     end if
 end sub
 

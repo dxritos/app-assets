@@ -12,6 +12,8 @@ sub init()
     m.cats.observeField("itemFocused", "OnCatFocused")
     m.grid.observeField("itemSelected", "OnItemSelected")
     m.debounce.observeField("fire", "OnDebounce")
+    m.spinner = m.top.findNode("spinner")
+    m.spinner.poster.uri = "pkg:/images/spinner.png"
 end sub
 
 sub OnParams()
@@ -36,12 +38,68 @@ sub OnParams()
     end if
 
     if m.kind = "m3u"
-        SetCats(m.global.m3u)
+        name = S(m.top.params.name)
+        if name <> "" then m.top.findNode("section").text = UCase(name)
+        m.catTitle.text = "Carregando lista"
+        SetStatus("Baixando lista...", true)
+        m.m3u = CreateObject("roSGNode", "M3UTask")
+        m.m3u.url = m.top.params.url
+        m.m3u.observeField("phase", "OnM3UPhase")
+        m.m3u.observeField("progress", "OnM3UProgress")
+        m.m3u.observeField("error", "OnM3UError")
+        m.m3u.observeField("groups", "OnM3UGroups")
+        m.m3u.observeField("response", "OnM3UResponse")
+        m.m3u.control = "RUN"
     else
-        SetStatus("Carregando categorias...")
+        SetStatus("Carregando categorias...", true)
         m.catTask = RunTask({ cmd: "categories", kind: m.kind }, "OnCats")
     end if
 end sub
+
+sub OnM3UPhase()
+    if m.m3u.phase = "parse" then SetStatus("Organizando canais...", true)
+end sub
+
+sub OnM3UProgress()
+    SetStatus("Organizando canais...  " + FormatCount(m.m3u.progress) + " itens", true)
+end sub
+
+sub OnM3UError()
+    m.catTitle.text = "Erro"
+    SetStatus(m.m3u.error + Chr(10) + "Aperte VOLTAR para escolher outra lista.", false)
+end sub
+
+sub OnM3UGroups()
+    total = 0
+    for each g in m.m3u.groups.getChildren(-1, 0)
+        total = total + g.description.ToInt()
+    end for
+    m.top.findNode("section").text = m.top.findNode("section").text + "  ·  " + FormatCount(total) + " itens"
+    SetCats(m.m3u.groups)
+end sub
+
+sub OnM3UResponse(ev as Object)
+    if ev.getData().seq <> m.seq then return
+    SetGrid(m.m3u.content)
+end sub
+
+sub OnClosed()
+    if m.m3u <> invalid
+        m.m3u.quit = true
+        m.m3u.control = "stop"
+        m.m3u = invalid
+    end if
+end sub
+
+function FormatCount(n as Integer) as String
+    digits = n.ToStr()
+    out = ""
+    while Len(digits) > 3
+        out = "." + Right(digits, 3) + out
+        digits = Left(digits, Len(digits) - 3)
+    end while
+    return digits + out
+end function
 
 sub OnActive()
     if not m.top.active then return
@@ -78,13 +136,13 @@ sub LoadCategory(i as Integer)
     if cat = invalid then return
     m.loadedCat = i
     m.catTitle.text = cat.title
+    m.grid.content = CreateObject("roSGNode", "ContentNode")
+    m.count.text = ""
+    SetStatus("Carregando...", true)
+    m.seq = m.seq + 1
     if m.kind = "m3u"
-        SetGrid(cat)
+        m.m3u.request = { index: i, seq: m.seq }
     else
-        m.grid.content = CreateObject("roSGNode", "ContentNode")
-        m.count.text = ""
-        SetStatus("Carregando...")
-        m.seq = m.seq + 1
         m.itemTask = RunTask({ cmd: "streams", kind: m.kind, categoryId: cat.id, seq: m.seq }, "OnItems")
     end if
 end sub
@@ -99,12 +157,20 @@ sub SetGrid(node as Object)
     m.grid.content = node
     n = node.getChildCount()
     m.count.text = n.ToStr() + " itens"
-    if n = 0 then SetStatus("Nenhum item nesta categoria.") else m.status.visible = false
+    if n = 0
+        SetStatus("Nenhum item nesta categoria.", false)
+    else
+        m.status.visible = false
+        m.spinner.visible = false
+        m.spinner.control = "stop"
+    end if
 end sub
 
-sub SetStatus(t as String)
+sub SetStatus(t as String, loading = false as Boolean)
     m.status.text = t
     m.status.visible = true
+    m.spinner.visible = loading
+    if loading then m.spinner.control = "start" else m.spinner.control = "stop"
 end sub
 
 sub OnItemSelected()

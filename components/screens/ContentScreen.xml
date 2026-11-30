@@ -4,6 +4,7 @@
     <field id="params" type="assocarray" onChange="OnParams"/>
     <field id="active" type="boolean" onChange="OnActive"/>
     <field id="navigate" type="assocarray" alwaysNotify="true"/>
+    <field id="closed" type="boolean" onChange="OnClosed"/>
   </interface>
   <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
   <script type="text/brightscript" uri="pkg:/components/screens/ContentScreen.brs"/>
@@ -33,7 +34,8 @@
       <Font role="font" uri="font:SystemFontFile" size="26"/>
     </Label>
     <MarkupGrid id="grid" translation="[620,190]" itemComponentName="ItemTile" drawFocusFeedback="false"/>
-    <Label id="status" translation="[620,500]" width="1240" horizAlign="center" color="0x8A93A6FF" visible="false">
+    <BusySpinner id="spinner" translation="[1192,400]" visible="false"/>
+    <Label id="status" translation="[620,530]" width="1240" horizAlign="center" color="0x8A93A6FF" visible="false">
       <Font role="font" uri="font:SystemFontFile" size="32"/>
     </Label>
     <Label id="hint" translation="[620,1020]" width="1240" color="0x5D6680FF">

@@ -23,8 +23,9 @@ end sub
 
 function IsZappable() as Boolean
     item = m.list.getChild(m.index)
-    if item = invalid or not item.hasField("kind") then return false
-    return item.kind = "live" or item.kind = "m3u"
+    if item = invalid then return false
+    k = item.shortDescriptionLine2
+    return k = "live" or k = "m3u"
 end function
 
 sub PlayIndex(i as Integer)
