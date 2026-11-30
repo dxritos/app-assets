@@ -93,7 +93,7 @@ const cardCss = {
   focus: 'background:linear-gradient(100deg,#8467FF 0%,#5E3FE6 100%);box-shadow:inset 0 0 0 2px rgba(196,180,255,.75), inset 0 1px 0 rgba(255,255,255,.35)',
   cursor: 'background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18)',
 };
-for (const [w, h] of [[320, 60], [1380, 64], [580, 84]]) for (const [k, css] of Object.entries(cardCss))
+for (const [w, h] of [[320, 60], [1380, 64], [580, 84], [440, 68], [1220, 76]]) for (const [k, css] of Object.entries(cardCss))
   jobs.push([`card_${k}_${w}.png`, w, h, `<div style="width:${w}px;height:${h}px;border-radius:14px;${css}"></div>`]);
 jobs.push(['logo_bg.png', 96, 60, `<div style="width:96px;height:60px;border-radius:10px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)"></div>`]);
 // Pôster: cantos arredondados (máscara na cor do fundo) e anel de foco

@@ -663,40 +663,56 @@ sub CloseGuide()
     ShowOsd()
 end sub
 
+' Mensagem no miniplayer e, na tela cheia, no centro da tela
+sub SetPlayMsg(t as String)
+    m.top.findNode("pvMsg").text = t
+    msgBox = m.top.findNode("fsMsgBox")
+    m.top.findNode("fsMsg").text = t.Replace(Chr(10), " ")
+    msgBox.visible = m.fs and t <> "" and t <> "Carregando canal..."
+end sub
+
+' Canal caiu ou travou: tenta de novo até 3 vezes
+sub TryReconnect(reason as String)
+    if m.playList = invalid then return
+    print "[canal] "; reason
+    if m.retries < 3
+        m.retries = m.retries + 1
+        SetPlayMsg("Sinal perdido. Reconectando em 3 s (tentativa " + m.retries.ToStr() + " de 3)")
+        m.retryTimer.control = "stop"
+        m.retryTimer.control = "start"
+    else
+        SetPlayMsg("Este canal está fora do ar agora." + Chr(10) + "Troque de canal ou tente mais tarde.")
+        if m.fs then ShowOsd()
+    end if
+end sub
+
 sub OnVideoState()
     st = m.video.state
     msg = m.top.findNode("pvMsg")
     if st <> "buffering" then m.slowTimer.control = "stop"
     if st = "playing"
         m.retries = 0
-        msg.text = ""
+        SetPlayMsg("")
     else if st = "buffering"
-        msg.text = "Carregando canal..."
+        if m.retries = 0 then SetPlayMsg("Carregando canal...")
         m.slowTimer.control = "stop"
         m.slowTimer.control = "start"
+    else if st = "finished"
+        ' ao vivo não "termina": o servidor cortou a transmissão
+        TryReconnect("transmissão encerrada pelo servidor")
     else if st = "error"
         ' diagnóstico no console (sem usuário/senha da lista)
         u = S(m.video.content.url)
         c = m.global.creds
         if c <> invalid and c.user <> invalid and c.user <> "" then u = u.Replace(S(c.user), "***").Replace(S(c.pass), "***")
         print "[canal] falhou: "; m.video.errorMsg; " (código "; S(m.video.errorCode); ") "; u
-        if m.retries < 3
-            m.retries = m.retries + 1
-            msg.text = "Reconectando em 3 s... (" + m.retries.ToStr() + "/3)"
-            if m.fs then m.top.findNode("osdSub").text = msg.text
-            m.retryTimer.control = "start"
-            return
-        end if
-        msg.text = "Não foi possível abrir este canal." + Chr(10) + "Tente outro."
-        if m.fs
-            ShowOsd()
-            m.top.findNode("osdSub").text = "Não foi possível abrir este canal. Use os direcionais para trocar."
-        end if
+        TryReconnect("erro: " + m.video.errorMsg)
     end if
 end sub
 
 ' Fecha o miniplayer sem sair da tela
 sub StopPreview()
+    m.top.findNode("fsMsgBox").visible = false
     if m.retryTimer <> invalid then m.retryTimer.control = "stop"
     if m.playList <> invalid
         old = m.playList.getChild(m.playIdx)
@@ -720,8 +736,7 @@ end sub
 
 sub OnSlowChannel()
     if m.video.state <> "buffering" then return
-    m.top.findNode("pvMsg").text = "Este canal não respondeu." + Chr(10) + "Pode estar fora do ar no servidor. Tente outro."
-    if m.fs then m.top.findNode("osdSub").text = "Este canal não respondeu. Pode estar fora do ar."
+    TryReconnect("sem resposta há 15 s")
 end sub
 
 sub StopVideo()
@@ -746,6 +761,7 @@ sub EnterFullscreen()
 end sub
 
 sub ExitFullscreen()
+    m.top.findNode("fsMsgBox").visible = false
     if m.guideOpen
         m.guideOpen = false
         m.guide.visible = false

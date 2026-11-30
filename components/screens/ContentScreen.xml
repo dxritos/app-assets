@@ -113,6 +113,14 @@
     <!-- Teclado do app (busca) -->
     <AppKeyboard id="kbd" translation="[460,750]" visible="false"/>
 
+    <!-- Aviso central na tela cheia (reconectando / fora do ar) -->
+    <Group id="fsMsgBox" visible="false">
+      <Rectangle id="fsMsgBg" translation="[560,470]" width="800" height="140" color="0x000000B3"/>
+      <Label id="fsMsg" translation="[560,470]" width="800" height="140" horizAlign="center" vertAlign="center" wrap="true" color="0xFFFFFFFF">
+        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="30"/>
+      </Label>
+    </Group>
+
     <!-- OSD da tela cheia -->
     <Group id="osd" visible="false">
       <Poster uri="pkg:/images/osd_grad.png" translation="[0,720]" width="1920" height="360"/>

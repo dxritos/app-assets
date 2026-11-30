@@ -191,7 +191,7 @@ sub EnterTimeline()
     m.top.findNode("scrub").visible = true
     PaintButtons()
     DrawScrub()
-    m.top.findNode("btnLabel").text = "Direcionais para escolher o ponto   ·   Baixo para os botões"
+    m.top.findNode("btnLabel").text = "Use as setas para avançar ou voltar   ·   Baixo mostra os botões"
     m.hideTimer.control = "stop"
 end sub
 
@@ -234,9 +234,9 @@ sub MoveScrub(dir as String)
     ' até 60 s de distância: aplica sozinho ao parar de mexer; mais que isso: precisa de OK
     if Abs(m.scrubPos - m.scrubOrigin) <= 60
         m.scrubTimer.control = "start"
-        m.top.findNode("btnLabel").text = "Solte para continuar em " + FormatTime(m.scrubPos)
+        m.top.findNode("btnLabel").text = "Continua em " + FormatTime(m.scrubPos) + " assim que você soltar"
     else
-        m.top.findNode("btnLabel").text = "Aperte OK para ir para " + FormatTime(m.scrubPos) + "   ·   Baixo ou Voltar cancela"
+        m.top.findNode("btnLabel").text = "Salto grande: OK para ir até " + FormatTime(m.scrubPos) + "   ·   Voltar cancela"
     end if
 end sub
 
@@ -248,7 +248,7 @@ sub CommitScrub()
         m.scrubResume = false
         m.video.control = "resume"
     end if
-    m.top.findNode("btnLabel").text = "Indo para " + FormatTime(m.scrubPos) + "..."
+    m.top.findNode("btnLabel").text = "Pulando para " + FormatTime(m.scrubPos) + "..."
 end sub
 
 sub DrawScrub()
@@ -518,10 +518,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
 
     if not m.ui.visible
-        if key = "left" then SeekBy(-10)
-        if key = "right" then SeekBy(10)
         ShowUi()
-        if key = "up" then EnterTimeline()
+        if key = "OK"
+            TogglePause()
+        else if key = "left" or key = "right"
+            EnterTimeline()
+            MoveScrub(key)
+        else if key = "up"
+            EnterTimeline()
+        end if
         return true
     end if
     if key = "up"

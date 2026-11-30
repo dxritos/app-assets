@@ -23,6 +23,7 @@ sub OnParams()
     if type(m.ui) <> "roAssociativeArray" then m.ui = {}
     m.listName = S(m.top.params.name)
     root = CreateObject("roSGNode", "ContentNode")
+    root.releaseDate = "menu"
     for each pg in m.pages
         n = root.CreateChild("ContentNode")
         n.title = pg.t
@@ -37,6 +38,12 @@ end sub
 
 sub SetArea(a as String)
     m.area = a
+    if m.menu.content <> invalid
+        for each x in m.menu.content.getChildren(-1, 0)
+            x.shortDescriptionLine1 = ""
+        end for
+        if a = "opts" then m.menu.content.getChild(m.menu.itemFocused).shortDescriptionLine1 = "sel"
+    end if
     if a = "opts"
         m.global.focusArea = "opts"
         m.opts.setFocus(true)
@@ -140,6 +147,7 @@ sub ShowPanel()
     if m.optList <> invalid
         root = CreateObject("roSGNode", "ContentNode")
         root.shortDescriptionLine2 = "opts"
+        root.releaseDate = "opt"
         for each o in m.optList
             n = root.CreateChild("ContentNode")
             n.title = o.t

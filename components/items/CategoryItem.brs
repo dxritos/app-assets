@@ -77,6 +77,7 @@ sub LayoutCard(c as Object)
     m.top.findNode("bg").visible = false
     nameLbl.text = c.title
     x = 22
+    if unit = "menu" or unit = "opt" or unit = "ep" then c.HDPosterUrl = c.HDPosterUrl
     if c.HDPosterUrl <> "" and unit <> "ep"
         icon.uri = c.HDPosterUrl
         icon.visible = true
@@ -100,6 +101,16 @@ sub LayoutCard(c as Object)
         icon.width = 36 : icon.height = 36
         f.uri = "pkg:/fonts/Inter-Bold.otf" : f.size = 25
         n = c.description
+        cnt = m.top.findNode("count")
+        if unit = "opt"
+            ' opção de configuração: valor alinhado à direita
+            cnt.visible = true
+            cnt.text = n
+            cnt.translation = [w - 300, 0]
+            cnt.width = 276
+            cnt.height = m.top.height
+            n = ""
+        end if
         if n = ""
             ' sem contagem (ex.: categorias Xtream): nome centralizado
             nameLbl.translation = [x, 0]
@@ -151,10 +162,12 @@ sub PaintCard(c as Object)
     card = m.top.findNode("card")
     w = Int(m.top.width)
     suf = ""
-    if w = 320 or w = 1380 then suf = "_" + w.ToStr()
+    if w = 320 or w = 1380 or w = 440 or w = 1220 then suf = "_" + w.ToStr()
     if suf <> ""
         if focused then card.uri = "pkg:/images/card_focus" + suf + ".png" else if selected then card.uri = "pkg:/images/card_sel" + suf + ".png" else card.uri = "pkg:/images/card_card" + suf + ".png"
     end if
+    cnt = m.top.findNode("count")
+    if focused then cnt.color = "0xE6E0FFFF" else cnt.color = "0x9C9FB0FF"
     if suf <> "" and focused
         nameLbl.color = "0xFFFFFFFF" : sub2.color = "0xE6E0FFFF"
     else if suf <> "" and selected
