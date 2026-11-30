@@ -29,26 +29,54 @@ function FormatFor(url as String) as String
     return "hls"
 end function
 
-' ---------- Registro (credenciais) ----------
-function LoadCreds() as Dynamic
-    sec = CreateObject("roRegistrySection", "playtv")
-    if not sec.Exists("creds") then return invalid
-    c = ParseJson(sec.Read("creds"))
-    if type(c) <> "roAssociativeArray" or c.mode = invalid then return invalid
-    return c
+' ---------- Servidor / identidade do dispositivo ----------
+function ApiBase() as String
+    return "https://playtv.farias.app.br"
 end function
 
-sub SaveCreds(c as Object)
+function DeviceHash(salt as String) as String
+    di = CreateObject("roDeviceInfo")
+    ba = CreateObject("roByteArray")
+    ba.FromAsciiString(di.GetChannelClientId() + "|" + salt)
+    d = CreateObject("roEVPDigest")
+    d.Setup("sha256")
+    return UCase(d.Process(ba))
+end function
+
+' MAC virtual estável (derivado do ID do dispositivo; a Roku não expõe o MAC real)
+function GetDeviceMac() as String
+    h = DeviceHash("playtv-mac")
+    parts = []
+    for i = 0 to 5
+        parts.Push(Mid(h, i * 2 + 1, 2))
+    end for
+    return parts.Join(":")
+end function
+
+' Senha de 6 dígitos estável (sobrevive a reinstalação)
+function GetDeviceKey() as String
+    b = CreateObject("roByteArray")
+    b.FromHexString(DeviceHash("playtv-key"))
+    n = (b[0] * 65536 + b[1] * 256 + b[2]) mod 900000
+    return (n + 100000).ToStr()
+end function
+
+function LoadLastPlaylist() as Integer
     sec = CreateObject("roRegistrySection", "playtv")
-    sec.Write("creds", FormatJson(c))
+    if not sec.Exists("last") then return 0
+    return sec.Read("last").ToInt()
+end function
+
+sub SaveLastPlaylist(id as Integer)
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Write("last", id.ToStr())
     sec.Flush()
 end sub
 
-sub ClearCreds()
-    sec = CreateObject("roRegistrySection", "playtv")
-    sec.Delete("creds")
-    sec.Flush()
-end sub
+function PlaylistToCreds(p as Object) as Object
+    if p.type = "m3u" then return { mode: "m3u", url: p.url, id: p.id, name: p.name }
+    return { mode: "xtream", dns: p.dns, user: p.user, pass: p.pass, id: p.id, name: p.name }
+end function
 
 ' ---------- Tasks (somente render thread) ----------
 function RunTask(req as Object, cb as String) as Object

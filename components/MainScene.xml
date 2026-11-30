@@ -8,7 +8,7 @@
     <Group id="loading" visible="false">
       <Rectangle width="1920" height="1080" color="0x0B0F1AD9"/>
       <BusySpinner id="spinner" translation="[912,452]"/>
-      <Label translation="[0,580]" width="1920" horizAlign="center" text="Conectando..." color="0xB8C0D4FF">
+      <Label translation="[0,580]" width="1920" horizAlign="center" text="Abrindo lista..." color="0xB8C0D4FF">
         <Font role="font" uri="font:SystemFontFile" size="34"/>
       </Label>
     </Group>

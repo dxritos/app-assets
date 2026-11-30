@@ -11,34 +11,45 @@ const at = (x, y, s = '', inner = '') => `<div class="a" style="left:${x}px;top:
 const img = (x, y, w, h, f, s = '') => `<img class="a" src="${src(f)}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${s}">`;
 const hue = (i) => [`#FF4D6D,#7A1F3D`, `#4B6BFF,#1E2A6E`, `#12B5A6,#0B4A44`, `#FF8A3D,#7A3A12`, `#8B5CFF,#35207A`, `#E2B714,#6B5207`, `#2BD47E,#0E5A33`, `#00C2FF,#08506B`][i % 8];
 
-// ---------- Login ----------
-function login(mode) {
-  const xt = mode === 'xtream';
-  const field = (y, label, val, ph, focus) => at(1100, y, 'width:620px', `
-    <div class="m" style="font-size:26px">${label}</div>
-    <div style="margin-top:8px;height:72px;background:${focus ? '#232C44' : '#1C2438'};outline:${focus ? '3px solid #7C5CFF' : 'none'};display:flex;align-items:center;padding:0 24px;font-size:30px;color:${val ? '#fff' : '#5D6680'}">${val || ph}</div>`);
-  let f = '', y = 380;
-  if (xt) {
-    f += field(y, 'DNS / Servidor', 'http://meuservidor.com:8080', '', true); y += 130;
-    f += field(y, 'Usuário', 'joao123', ''); y += 130;
-    f += field(y, 'Senha', '••••••••', ''); y += 130;
+// ---------- Ativação / listas (tela inicial da TV) ----------
+function device(withLists) {
+  const card = at(1080, 90, 'width:720px;height:900px;background:#111214;border-top:2px solid #8B6CFF') +
+    at(1080, 140, 'width:720px;text-align:center;font-size:40px;font-weight:700;color:#F4F4F6', 'Gerencie pelo celular') +
+    at(1080, 196, 'width:720px;text-align:center;font-size:26px;color:#9C9C9D', 'Escaneie para adicionar ou editar listas') +
+    at(1260, 262, 'width:360px;height:360px;background:#fff') + img(1270, 272, 340, 340, 'qr.png') +
+    at(1080, 646, 'width:720px;text-align:center;font-size:34px;font-weight:700;color:#B39DFF', 'playtv.farias.app.br') +
+    at(1140, 730, 'width:600px;height:1px;background:#242728') +
+    at(1140, 760, 'font-size:22px;font-weight:700;color:#6A6B6C;letter-spacing:.06em', 'ENDEREÇO MAC') +
+    at(1140, 790, 'font-size:46px;font-weight:700', '7C:E9:41:0B:5A:D2') +
+    at(1140, 870, 'font-size:22px;font-weight:700;color:#6A6B6C;letter-spacing:.06em', 'SENHA DO DISPOSITIVO') +
+    at(1140, 900, 'font-size:46px;font-weight:700', '482 913');
+  let left;
+  if (!withLists) {
+    const step = (y, n, t, d) => at(120, y, 'display:flex;gap:28px', `<div style="width:56px;height:56px;background:#17181B;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700">${n}</div><div><div style="font-size:32px;font-weight:700;color:#F4F4F6">${t}</div><div style="font-size:26px;color:#9C9C9D">${d}</div></div>`);
+    left = at(120, 230, 'font-size:60px;font-weight:700', 'Vamos começar') +
+      at(120, 310, 'width:840px;font-size:30px;color:#9C9C9D', 'Adicione suas listas pelo celular. Nada de digitar no controle.') +
+      step(420, 1, 'Escaneie o QR code com o celular', 'ou acesse playtv.farias.app.br') +
+      step(550, 2, 'Entre com o MAC e a senha ao lado', 'exatamente como aparecem na tela') +
+      step(680, 3, 'Adicione sua lista M3U ou Xtream', 'ela aparece aqui automaticamente');
   } else {
-    f += field(y, 'URL da lista M3U', '', 'http://exemplo.com/lista.m3u', true); y += 130;
+    const items = [['XT', 'Casa', 'meuservidor.com:8080  ·  joao123', 'x'], ['M3U', 'Lista da família', 'cdn.exemplo-iptv.com.br', 'm'], ['XT', 'Provedor X', 'provedorx.tv  ·  maria', 'x']];
+    left = at(120, 230, 'font-size:60px;font-weight:700', 'Minhas listas') +
+      at(120, 310, 'font-size:30px;color:#9C9C9D', 'Escolha uma lista para assistir.') +
+      items.map(([ic, n, m, t], i) => {
+        const f = i === 0, y = 400 + i * 128;
+        return at(120, y, `width:820px;height:112px;background:${f ? '#1A1B1F' : '#111214'};${f ? 'outline:3px solid #8B6CFF;' : ''}`,
+          `<div class="a" style="left:24px;top:24px;width:64px;height:64px;background:${t === 'm' ? '#14303F' : '#261F45'};color:${t === 'm' ? '#57C1FF' : '#B39DFF'};display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700">${ic}</div>
+           <div class="a b" style="left:112px;top:20px;font-size:34px;color:#F4F4F6">${n}</div>
+           <div class="a" style="left:112px;top:66px;font-size:24px;color:#9C9C9D">${m}</div>`);
+      }).join('');
   }
-  f += at(1100, y + 24, 'width:620px;height:80px;background:#7C5CFF;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700', 'ENTRAR');
-  const tab = (x, t, on) => at(x, 276, `width:304px;height:64px;background:${on ? '#7C5CFF' : 'transparent'};display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:${on ? '#fff' : '#8A93A6'}`, t);
-  return img(0, 0, 1920, 1080, 'login_bg.jpg') + img(140, 400, 420, 120, 'logo.png') +
-    at(140, 550, 'width:760px;font-size:34px;color:#B8C0D4;line-height:1.35', 'Sua lista IPTV na TV. Entre com uma lista M3U ou com usuário, senha e DNS do seu provedor.') +
-    at(140, 990, 'font-size:24px', '<span class="d">◀ ▶ trocar tipo de acesso &nbsp;&nbsp;&nbsp; OK editar campo</span>') +
-    at(1040, 90, 'width:740px;height:900px;background:#141B2D') +
-    at(1100, 140, 'font-size:52px;font-weight:700', 'Entrar') + at(1100, 210, 'font-size:28px', '<span class="m">Escolha o tipo de acesso</span>') +
-    at(1100, 270, 'width:620px;height:76px;background:#0B0F1A') + tab(1106, 'Usuário e Senha', xt) + tab(1410, 'Lista M3U', !xt) + f +
-    (xt ? '' : at(1100, 640, 'width:620px;font-size:24px;line-height:1.4', '<span class="d">Cole o link da sua lista (.m3u / .m3u8). Ela será baixada e organizada por categorias (group-title).</span>'));
+  return img(0, 0, 1920, 1080, 'login_bg.jpg') + img(120, 80, 280, 80, 'logo.png') + left +
+    at(120, 990, 'display:flex;align-items:center;gap:16px;font-size:24px;color:#6A6B6C', '<span style="width:14px;height:14px;background:#59D499;display:inline-block"></span>Sincronizado · atualiza sozinho a cada 15 s') + card;
 }
 
 // ---------- Home ----------
 function home() {
-  const t = [['live', 'TV ao Vivo', 'Canais em tempo real'], ['vod', 'Filmes', 'Catálogo sob demanda'], ['series', 'Séries', 'Temporadas e episódios'], ['logout', 'Sair', 'Trocar de conta']];
+  const t = [['live', 'TV ao Vivo', 'Canais em tempo real'], ['vod', 'Filmes', 'Catálogo sob demanda'], ['series', 'Séries', 'Temporadas e episódios'], ['logout', 'Listas', 'Trocar de lista']];
   let tiles = '';
   t.forEach(([id, title, desc], i) => {
     const x = 80 + i * 440, f = i === 0;
@@ -54,7 +65,7 @@ function home() {
     at(1440, 108, 'width:400px;text-align:right;font-size:24px', '<span class="m">Domingo, 29/11/2026</span>') +
     at(80, 230, 'font-size:60px;font-weight:700', 'Olá, joao123!') +
     at(80, 310, 'font-size:32px', '<span class="m">O que você quer assistir hoje?</span>') + tiles +
-    at(80, 960, 'font-size:26px', '<span class="d">Conta: joao123 &nbsp;&nbsp;&nbsp; Vencimento: 12/05/2027 &nbsp;&nbsp;&nbsp; Conexões: 2</span>');
+    at(80, 960, 'font-size:26px', '<span class="d">Lista: Casa &nbsp;&nbsp;&nbsp; Conta: joao123 &nbsp;&nbsp;&nbsp; Vencimento: 12/05/2027 &nbsp;&nbsp;&nbsp; Conexões: 2</span>');
 }
 
 // ---------- Conteúdo (canais / filmes) ----------
@@ -136,7 +147,7 @@ function player() {
     at(1440, 912, 'width:400px;text-align:right;font-size:40px;font-weight:700', '20:47');
 }
 
-const pages = [['1_login_usuario_senha', login('xtream')], ['2_login_m3u', login('m3u')], ['3_home', home()],
+const pages = [['1_tv_ativacao', device(false)], ['2_tv_minhas_listas', device(true)], ['3_home', home()],
   ['4_tv_ao_vivo', content('live')], ['5_filmes', content('vod')], ['6_series_episodios', episodes()], ['7_player', player()]];
 (async () => {
   const b = await chromium.launch();

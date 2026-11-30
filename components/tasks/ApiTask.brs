@@ -8,7 +8,21 @@ sub ExecRequest()
     c = req.creds
     res = { ok: false, error: "", seq: req.seq }
 
-    if req.cmd = "login"
+    if req.cmd = "device"
+        ut = CreateObject("roUrlTransfer")
+        txt = HttpGet(ApiBase() + "/api/device.php?mac=" + ut.Escape(req.mac) + "&key=" + req.key, 20000)
+        j = invalid
+        if txt <> invalid then j = ParseJson(txt)
+        if m.lastCode = 200 and type(j) = "roAssociativeArray" and type(j.playlists) = "roArray"
+            res.ok = true
+            res.data = j.playlists
+        else if type(j) = "roAssociativeArray" and j.error <> invalid
+            res.error = S(j.error)
+        else
+            res.error = "Sem conexão com o servidor. Tentando novamente..."
+        end if
+
+    else if req.cmd = "login"
         if c.mode = "m3u" then LoginM3U(c, res) else LoginXtream(c, res)
 
     else if req.cmd = "categories"
@@ -214,11 +228,13 @@ function HttpGet(url as String, timeoutMs as Integer) as Dynamic
     ut.InitClientCertificates()
     ut.EnableEncodings(true)
     ut.RetainBodyOnError(true)
+    m.lastCode = 0
     ut.AddHeader("User-Agent", "PlayTV/1.0 (Roku)")
     if not ut.AsyncGetToString() then return invalid
     msg = wait(timeoutMs, port)
     if type(msg) = "roUrlEvent"
-        if msg.GetResponseCode() = 200 then return msg.GetString()
+        m.lastCode = msg.GetResponseCode()
+        if m.lastCode = 200 or Left(url, Len(ApiBase())) = ApiBase() then return msg.GetString()
         return invalid
     end if
     ut.AsyncCancel()

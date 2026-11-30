@@ -1,4 +1,4 @@
-' Gerencia a pilha de telas e o login.
+' Gerencia a pilha de telas. Raiz: DeviceScreen (QR/MAC/senha + listas do servidor).
 sub init()
     m.screens = m.top.findNode("screens")
     m.loading = m.top.findNode("loading")
@@ -8,12 +8,7 @@ sub init()
     m.global.addField("creds", "assocarray", false)
     m.global.addField("m3u", "node", false)
 
-    creds = LoadCreds()
-    if creds = invalid
-        Push("LoginScreen", {})
-    else
-        DoLogin(creds)
-    end if
+    Push("DeviceScreen", { autoOpen: true })
 end sub
 
 sub DoLogin(creds as Object)
@@ -31,19 +26,17 @@ sub OnLoginResponse(ev as Object)
     ShowLoading(false)
     c = m.pendingCreds
     if res.ok
-        SaveCreds(c)
         m.global.creds = c
+        PopToRoot()
         if c.mode = "m3u"
             m.global.m3u = task.content
-            ResetTo("ContentScreen", { kind: "m3u" })
+            Push("ContentScreen", { kind: "m3u", name: c.name })
         else
-            ResetTo("HomeScreen", { userInfo: res.data })
+            Push("HomeScreen", { userInfo: res.data, name: c.name })
         end if
     else
-        if m.stack.Count() = 0 or m.stack.Peek().subtype() <> "LoginScreen"
-            ResetTo("LoginScreen", { prefill: c })
-        end if
-        m.stack.Peek().error = res.error
+        PopToRoot()
+        m.stack[0].error = res.error
     end if
 end sub
 
@@ -75,13 +68,10 @@ sub Pop()
     top.active = true
 end sub
 
-sub ResetTo(name as String, params as Object)
-    for each scr in m.stack
-        scr.active = false
-    end for
-    m.screens.removeChildrenIndex(m.screens.getChildCount(), 0)
-    m.stack = []
-    Push(name, params)
+sub PopToRoot()
+    while m.stack.Count() > 1
+        Pop()
+    end while
 end sub
 
 sub OnNavigate(ev as Object)
@@ -92,11 +82,10 @@ sub OnNavigate(ev as Object)
         if m.stack.Count() > 1 then Pop()
     else if nav.action = "login"
         DoLogin(nav.creds)
-    else if nav.action = "logout"
-        ClearCreds()
+    else if nav.action = "root"
+        PopToRoot()
         m.global.creds = {}
         m.global.m3u = CreateObject("roSGNode", "ContentNode")
-        ResetTo("LoginScreen", {})
     end if
 end sub
 

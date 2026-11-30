@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="PlaylistItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="OnContent"/>
+    <field id="focusPercent" type="float" onChange="OnFocus"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/items/PlaylistItem.brs"/>
+  <children>
+    <Rectangle id="frame" translation="[-3,-3]" width="826" height="118" color="0x8B6CFFFF" opacity="0"/>
+    <Rectangle id="bg" width="820" height="112" color="0x111214FF"/>
+    <Rectangle id="icon" translation="[24,24]" width="64" height="64"/>
+    <Label id="iconLbl" translation="[24,24]" width="64" height="64" horizAlign="center" vertAlign="center">
+      <Font role="font" uri="font:BoldSystemFontFile" size="22"/>
+    </Label>
+    <Label id="name" translation="[112,20]" width="680" color="0xF4F4F6FF">
+      <Font role="font" uri="font:BoldSystemFontFile" size="34"/>
+    </Label>
+    <Label id="meta" translation="[112,64]" width="680" color="0x9C9C9DFF">
+      <Font role="font" uri="font:SystemFontFile" size="24"/>
+    </Label>
+  </children>
+</component>

@@ -11,7 +11,7 @@ sub init()
     AddTile(root, "live", "TV ao Vivo", "Canais em tempo real")
     AddTile(root, "vod", "Filmes", "Catálogo sob demanda")
     AddTile(root, "series", "Séries", "Temporadas e episódios")
-    AddTile(root, "logout", "Sair", "Trocar de conta")
+    AddTile(root, "lists", "Listas", "Trocar de lista")
     m.tiles.content = root
     m.tiles.observeField("itemSelected", "OnSelect")
 end sub
@@ -21,8 +21,10 @@ sub AddTile(root as Object, id as String, title as String, desc as String)
     n.id = id
     n.title = title
     n.description = desc
-    n.HDPosterUrl = "pkg:/images/tile_" + id + ".png"
-    n.SDPosterUrl = "pkg:/images/ic_" + id + ".png"
+    img = id
+    if id = "lists" then img = "logout"
+    n.HDPosterUrl = "pkg:/images/tile_" + img + ".png"
+    n.SDPosterUrl = "pkg:/images/ic_" + img + ".png"
 end sub
 
 sub UpdateClock()
@@ -38,6 +40,7 @@ sub OnParams()
     if type(ui) <> "roAssociativeArray" then ui = {}
     user = S(ui.username)
     if user = "" then m.top.findNode("greet").text = "Olá!" else m.top.findNode("greet").text = "Olá, " + user + "!"
+    listName = S(m.top.params.name)
     exp = "Ilimitado"
     if S(ui.exp).ToInt() > 0
         dt = CreateObject("roDateTime")
@@ -45,7 +48,7 @@ sub OnParams()
         dt.ToLocalTime()
         exp = TwoDigits(dt.GetDayOfMonth()) + "/" + TwoDigits(dt.GetMonth()) + "/" + dt.GetYear().ToStr()
     end if
-    txt = "Conta: " + user + "     Vencimento: " + exp
+    txt = "Lista: " + listName + "     Conta: " + user + "     Vencimento: " + exp
     if S(ui.maxCon) <> "" then txt = txt + "     Conexões: " + S(ui.maxCon)
     m.top.findNode("account").text = txt
 end sub
@@ -56,8 +59,8 @@ end sub
 
 sub OnSelect()
     id = m.tiles.content.getChild(m.tiles.itemSelected).id
-    if id = "logout"
-        Navigate({ action: "logout" })
+    if id = "lists"
+        Navigate({ action: "root" })
     else
         Navigate({ action: "push", screen: "ContentScreen", params: { kind: id } })
     end if

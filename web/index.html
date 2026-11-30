@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PlayTV — Gerenciar listas</title>
+  <meta name="description" content="Gerencie as listas M3U e Xtream do seu PlayTV na Roku TV.">
+  <meta name="theme-color" content="#07080a">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <div class="stripes" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="PlayTV — início">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+      <span class="brand-name" translate="no">Play<span>TV</span></span>
+    </a>
+    <div class="topbar-right" id="session" hidden>
+      <span class="chip mono" id="session-mac" translate="no"></span>
+      <button class="btn btn-ghost btn-sm" id="logout" type="button">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        Sair
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============ LOGIN ============ -->
+    <section class="view view-login" id="view-login" hidden>
+      <div class="hero">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Gerenciador do PlayTV</p>
+        <h1>Suas listas na TV,<br><span class="grad">sem digitar no controle.</span></h1>
+        <p class="lead">Entre com o MAC e a senha que aparecem na tela do PlayTV e adicione listas M3U ou Xtream pelo celular.</p>
+
+
+      </div>
+
+      <div class="card login-card">
+        <div class="card-head">
+          <h2>Acessar dispositivo</h2>
+          <p class="muted">Dados exibidos na tela do app na TV.</p>
+        </div>
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="mac">Endereço MAC</label>
+            <input id="mac" name="mac" class="mono" autocomplete="off" autocapitalize="characters" spellcheck="false"
+              placeholder="00:1A:2B:3C:4D:5E" maxlength="17" required aria-describedby="mac-hint">
+            <small id="mac-hint" class="hint">12 caracteres (0–9, A–F). Os dois-pontos são automáticos.</small>
+          </div>
+          <div class="field">
+            <label for="key">Senha do dispositivo</label>
+            <div class="input-wrap">
+              <input id="key" name="key" class="mono" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6"
+                autocomplete="off" placeholder="••••••" required>
+              <button type="button" class="input-btn" id="toggle-key" aria-label="Mostrar senha" aria-pressed="false">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <p class="form-error" id="login-error" role="alert"></p>
+          <button class="btn btn-primary btn-block" type="submit" id="login-btn">
+            <span>Entrar</span>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+
+        <div class="tv-hint" aria-hidden="true">
+          <div class="tv">
+            <div class="tv-screen">
+              <img class="tv-qr" src="assets/qr.svg" alt="" width="64" height="64">
+              <div class="tv-lines">
+                <span class="tv-label">MAC</span><span class="tv-val">00:1A:2B:3C:4D:5E</span>
+                <span class="tv-label">SENHA</span><span class="tv-val">482913</span>
+              </div>
+            </div>
+            <div class="tv-foot"></div>
+          </div>
+          <p>É assim que os dados aparecem na TV.</p>
+        </div>
+      </div>
+
+      <div class="steps-wrap">
+          <ol class="steps">
+          <li><span class="step-n">1</span><div><strong>Abra o PlayTV na TV</strong><span>O MAC e a senha ficam na tela inicial.</span></div></li>
+          <li><span class="step-n">2</span><div><strong>Entre aqui</strong><span>Use os dados exatamente como aparecem.</span></div></li>
+          <li><span class="step-n">3</span><div><strong>Adicione suas listas</strong><span>A TV atualiza sozinha em segundos.</span></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section class="view view-dash" id="view-dash" hidden>
+      <div class="dash-head">
+        <div>
+          <p class="eyebrow"><span class="dot dot-live" aria-hidden="true"></span><span id="device-status">Dispositivo conectado</span></p>
+          <h1 class="h-dash">Minhas listas</h1>
+          <p class="muted">Alterações aparecem na TV em até 15 segundos.</p>
+        </div>
+        <button class="btn btn-primary" type="button" id="add-btn">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Adicionar lista
+        </button>
+      </div>
+
+      <ul class="plist" id="plist" aria-live="polite"></ul>
+
+      <div class="empty" id="empty" hidden>
+        <div class="empty-art" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="13" rx="2.5"/><path d="M8 21h8M10 9.5v5l4-2.5z"/></svg>
+        </div>
+        <h2>Nenhuma lista ainda</h2>
+        <p class="muted">Adicione uma lista M3U ou os dados Xtream do seu provedor para começar a assistir.</p>
+        <button class="btn btn-primary" type="button" id="empty-add">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Adicionar primeira lista
+        </button>
+      </div>
+    </section>
+
+    <div class="loading" id="boot" role="status"><span class="spinner" aria-hidden="true"></span><span class="sr">Carregando…</span></div>
+  </main>
+
+  <footer class="foot">
+    <span>PlayTV para Roku</span><span aria-hidden="true">·</span><span translate="no">playtv.farias.app.br</span>
+  </footer>
+
+  <!-- ============ EDITOR ============ -->
+  <dialog class="sheet" id="editor" aria-labelledby="editor-title">
+    <form id="editor-form" method="dialog" novalidate>
+      <div class="sheet-head">
+        <h2 id="editor-title">Nova lista</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Fechar">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <fieldset class="seg" id="type-seg">
+        <legend class="sr">Tipo de lista</legend>
+        <label><input type="radio" name="type" value="xtream" checked><span>Xtream Codes</span></label>
+        <label><input type="radio" name="type" value="m3u"><span>Lista M3U</span></label>
+      </fieldset>
+
+      <div class="field">
+        <label for="f-name">Nome da lista</label>
+        <input id="f-name" name="name" maxlength="60" placeholder="Ex.: Casa, Provedor X…" required autocomplete="off">
+      </div>
+
+      <div data-type="m3u" hidden>
+        <div class="field">
+          <label for="f-url">URL da lista (.m3u / .m3u8)</label>
+          <input id="f-url" name="url" type="url" inputmode="url" class="mono" placeholder="http://exemplo.com/lista.m3u" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+
+      <div data-type="xtream">
+        <div class="field">
+          <label for="f-dns">DNS / Servidor</label>
+          <input id="f-dns" name="dns" type="url" inputmode="url" class="mono" placeholder="http://servidor.com:8080" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="f-user">Usuário</label>
+            <input id="f-user" name="user" autocomplete="off" autocapitalize="none" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="f-pass">Senha</label>
+            <input id="f-pass" name="pass" autocomplete="off" autocapitalize="none" spellcheck="false">
+          </div>
+        </div>
+      </div>
+
+      <p class="form-error" id="editor-error" role="alert"></p>
+
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="save-btn">Salvar lista</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="sheet sheet-sm" id="confirm" aria-labelledby="confirm-title">
+    <div class="sheet-head"><h2 id="confirm-title">Excluir lista?</h2></div>
+    <p class="muted" id="confirm-text"></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+      <button type="button" class="btn btn-danger" id="confirm-ok">Excluir</button>
+    </div>
+  </dialog>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+  <script src="assets/app.js" defer></script>
+</body>
+</html>

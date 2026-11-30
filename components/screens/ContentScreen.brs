@@ -19,7 +19,7 @@ sub OnParams()
     titles = { live: "TV AO VIVO", vod: "FILMES", series: "SÉRIES", m3u: "MINHA LISTA" }
     m.top.findNode("section").text = titles[m.kind]
     hint = "◀ ▶ navegar     OK assistir     VOLTAR sair"
-    if m.kind = "m3u" then hint = hint + "     ✱ sair da conta"
+    if m.kind = "m3u" then hint = hint + "     ✱ trocar lista"
     if m.kind = "series" then hint = "◀ ▶ navegar     OK ver episódios     VOLTAR sair"
     m.top.findNode("hint").text = hint
 
@@ -122,8 +122,8 @@ end sub
 sub ShowOptions()
     d = CreateObject("roSGNode", "StandardMessageDialog")
     d.title = "Opções"
-    d.message = ["Deseja sair desta lista e entrar com outra conta?"]
-    d.buttons = ["Sair da conta", "Cancelar"]
+    d.message = ["Voltar para a tela de listas?"]
+    d.buttons = ["Trocar lista", "Cancelar"]
     d.observeField("buttonSelected", "OnOptionsButton")
     m.dialog = d
     m.top.getScene().dialog = d
@@ -132,7 +132,7 @@ end sub
 sub OnOptionsButton()
     sel = m.dialog.buttonSelected
     m.dialog.close = true
-    if sel = 0 then Navigate({ action: "logout" })
+    if sel = 0 then Navigate({ action: "root" })
 end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
