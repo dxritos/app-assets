@@ -66,6 +66,7 @@ sub OnParams()
     if m.isLive
         m.channels.visible = true
         m.preview.visible = true
+        m.top.findNode("divider").visible = true
         m.top.findNode("searchBg").width = 580
         m.top.findNode("pvHints").hints = [
             { k: "ok", t: "Assistir aqui  ·  OK de novo: tela cheia" },
@@ -84,7 +85,7 @@ sub OnParams()
         okText = "Detalhes"
         if m.kind = "series" then okText = "Ver episódios"
         gh.hints = [{ k: "ok", t: okText }, { k: "star", t: "Favoritar" }, { k: "back", t: "Categorias" }]
-        m.statusPos = [890, 520]
+        m.statusPos = [1170, 560]
     end if
 
     ShowStatus("Carregando " + LCase(m.sectionName) + "...", true)

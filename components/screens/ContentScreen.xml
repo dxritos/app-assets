@@ -45,6 +45,9 @@
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
       </Label>
 
+      <!-- Separador lista | miniplayer (só TV ao vivo) -->
+      <Rectangle id="divider" translation="[1103,40]" width="1" height="1000" color="0xFFFFFF14" visible="false"/>
+
       <!-- Modo lista (TV ao vivo / M3U) -->
       <MarkupList id="channels" translation="[500,220]" itemComponentName="ChannelItem"
         itemSize="[580,84]" itemSpacing="[0,8]" numRows="9" drawFocusFeedback="false"
