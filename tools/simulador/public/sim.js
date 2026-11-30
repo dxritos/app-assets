@@ -1,4 +1,4 @@
-// Simulador PlayTV: hospeda o brs-engine, ajusta a TV à janela e simula o controle remoto.
+// Simulador NexoTV: hospeda o brs-engine, ajusta a TV à janela e simula o controle remoto.
 (() => {
   const $ = (s) => document.querySelector(s);
   const params = new URLSearchParams(location.search);
@@ -62,7 +62,7 @@
     await brs.initialize(
       {
         developerId: 'playtvsimulador',
-        friendlyName: 'PlayTV Simulador',
+        friendlyName: 'NexoTV Simulador',
         deviceModel: '7000X',
         clientId,
         displayMode: '1080p',

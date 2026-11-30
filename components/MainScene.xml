@@ -12,5 +12,22 @@
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="34"/>
       </Label>
     </Group>
+    <!-- Abertura animada (continua a partir da splash, que é só o fundo) -->
+    <Group id="intro">
+      <Poster uri="pkg:/images/splash_fhd.jpg" width="1920" height="1080"/>
+      <Poster id="introGlow" uri="pkg:/images/intro_glow.png" translation="[510,290]" width="900" height="500" opacity="0"/>
+      <Poster id="introLogo" uri="pkg:/images/logo_big.png" translation="[410,355]" width="1100" height="370"
+        scaleRotateCenter="[550,185]" scale="[0.88,0.88]" opacity="0"/>
+    </Group>
+    <Animation id="introIn" duration="1.1" easeFunction="outCubic">
+      <FloatFieldInterpolator key="[0.0,0.7,1.0]" keyValue="[0.0,1.0,1.0]" fieldToInterp="introLogo.opacity"/>
+      <Vector2DFieldInterpolator key="[0.0,1.0]" keyValue="[[0.88,0.88],[1.0,1.0]]" fieldToInterp="introLogo.scale"/>
+      <FloatFieldInterpolator key="[0.0,0.55,1.0]" keyValue="[0.0,1.0,0.55]" fieldToInterp="introGlow.opacity"/>
+    </Animation>
+    <Animation id="introOut" duration="0.5" easeFunction="inQuad">
+      <FloatFieldInterpolator key="[0.0,1.0]" keyValue="[1.0,0.0]" fieldToInterp="intro.opacity"/>
+      <Vector2DFieldInterpolator key="[0.0,1.0]" keyValue="[[1.0,1.0],[1.06,1.06]]" fieldToInterp="introLogo.scale"/>
+    </Animation>
+    <Timer id="introHold" duration="0.6" repeat="false"/>
   </children>
 </component>

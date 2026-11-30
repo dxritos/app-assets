@@ -140,7 +140,7 @@ function HttpGet(url as String, timeoutMs as Integer) as Dynamic
     ut.EnableEncodings(true)
     ut.RetainBodyOnError(true)
     m.lastCode = 0
-    ut.AddHeader("User-Agent", "PlayTV/1.0 (Roku)")
+    ut.AddHeader("User-Agent", "NexoTV/1.0 (Roku)")
     if not ut.AsyncGetToString() then return invalid
     msg = wait(timeoutMs, port)
     if type(msg) = "roUrlEvent"

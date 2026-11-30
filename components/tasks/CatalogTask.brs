@@ -213,7 +213,7 @@ function HttpJsonC(url as String) as Dynamic
     ut.SetCertificatesFile("common:/certs/ca-bundle.crt")
     ut.InitClientCertificates()
     ut.EnableEncodings(true)
-    ut.AddHeader("User-Agent", "PlayTV/1.0 (Roku)")
+    ut.AddHeader("User-Agent", "NexoTV/1.0 (Roku)")
     if not ut.AsyncGetToString() then return invalid
     msg = wait(60000, port)
     if type(msg) = "roUrlEvent" and msg.GetResponseCode() = 200 then return ParseJson(msg.GetString())
@@ -276,7 +276,7 @@ function DownloadFile(url as String) as String
         ut.SetUrl(url)
         ut.SetCertificatesFile("common:/certs/ca-bundle.crt")
         ut.InitClientCertificates()
-        ut.AddHeader("User-Agent", "PlayTV/1.0 (Roku)")
+        ut.AddHeader("User-Agent", "NexoTV/1.0 (Roku)")
         if ut.AsyncGetToFile(path)
             msg = wait(300000, port)
             if type(msg) = "roUrlEvent"

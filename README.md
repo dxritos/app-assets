@@ -1,4 +1,4 @@
-# PlayTV — Player IPTV para Roku
+# NexoTV — Player IPTV para Roku
 
 Dois componentes:
 - **App Roku** (`manifest`, `source/`, `components/`, `images/`): na tela inicial mostra **QR code + link + MAC + senha do dispositivo** e as listas cadastradas. Atualiza sozinho a cada 15 s.

@@ -1,4 +1,4 @@
-title=PlayTV
+title=NexoTV
 major_version=1
 minor_version=0
 build_version=1
@@ -7,5 +7,5 @@ mm_icon_focus_fhd=pkg:/images/icon_fhd.png
 splash_screen_fhd=pkg:/images/splash_fhd.jpg
 splash_screen_hd=pkg:/images/splash_fhd.jpg
 splash_color=#0B0F1A
-splash_min_time=1200
+splash_min_time=400
 ui_resolutions=fhd

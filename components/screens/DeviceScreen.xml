@@ -10,7 +10,7 @@
   <script type="text/brightscript" uri="pkg:/components/screens/DeviceScreen.brs"/>
   <children>
     <Poster uri="pkg:/images/login_bg.jpg" width="1920" height="1080"/>
-    <Poster uri="pkg:/images/logo.png" translation="[120,80]" width="280" height="80"/>
+    <Poster uri="pkg:/images/logo.png" translation="[120,80]" width="297" height="100"/>
 
     <!-- Esquerda: listas ou instruções -->
     <Label id="title" translation="[120,230]" width="840" color="0xFFFFFFFF">

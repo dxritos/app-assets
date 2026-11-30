@@ -17,10 +17,6 @@ const icons = {
 };
 const tiles = { live: ['#FF4D6D', '#FF8A3D'], vod: ['#8B5CFF', '#4B6BFF'], series: ['#12B5A6', '#2BD47E'], logout: ['#3A445E', '#232B40'], settings: ['#3A445E', '#232B40'] };
 const jobs = [
-  ['logo.png', 420, 120, logoSvg(1.0)],
-  ['icon_fhd.png', 540, 405, `<div style="width:540px;height:405px;background:radial-gradient(circle at 30% 20%,#2A1F66,${BG} 70%);display:flex;align-items:center;justify-content:center">${logoSvg(0.95)}</div>`, false],
-  ['icon_hd.png', 290, 218, `<div style="width:290px;height:218px;background:radial-gradient(circle at 30% 20%,#2A1F66,${BG} 70%);display:flex;align-items:center;justify-content:center">${logoSvg(0.5)}</div>`, false],
-  ['splash_fhd.jpg', 1920, 1080, `<div style="width:1920px;height:1080px;background:radial-gradient(circle at 50% 45%,#22195A,${BG} 60%);display:flex;align-items:center;justify-content:center">${logoSvg(1.6)}</div>`, false],
   ['login_bg.jpg', 1920, 1080, `<div style="width:1920px;height:1080px;background:radial-gradient(900px 700px at 15% 30%,rgba(124,92,255,.28),transparent 70%),radial-gradient(700px 600px at 80% 90%,rgba(0,194,255,.12),transparent 70%),${BG}"></div>`, false],
   ['home_bg.jpg', 1920, 1080, `<div style="width:1920px;height:1080px;background:radial-gradient(1100px 600px at 85% 0%,rgba(124,92,255,.25),transparent 70%),radial-gradient(800px 500px at 0% 100%,rgba(255,77,109,.10),transparent 70%),${BG}"></div>`, false],
   ['fade.png', 480, 270, `<div style="width:480px;height:270px;background:linear-gradient(90deg,${BG} 0%,rgba(11,15,26,.85) 45%,rgba(11,15,26,.6) 100%),linear-gradient(0deg,${BG},transparent 60%)"></div>`],

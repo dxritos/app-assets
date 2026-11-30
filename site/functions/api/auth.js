@@ -29,7 +29,7 @@ export async function onRequestPost({ request, env }) {
   const row = await (await db(env)).prepare('SELECT key_hash FROM devices WHERE mac = ?').bind(mac).first();
   if (!row || row.key_hash !== (await hashKey(env, mac, key))) {
     await recordAttempt(env, request);
-    if (!row) return fail('Dispositivo não encontrado. Abra o PlayTV na TV e confira o MAC.', 404);
+    if (!row) return fail('Dispositivo não encontrado. Abra o NexoTV na TV e confira o MAC.', 404);
     return fail('Senha do dispositivo incorreta.', 401);
   }
   const cookie = await createSession(env, mac);

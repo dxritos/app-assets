@@ -9,7 +9,7 @@
   <script type="text/brightscript" uri="pkg:/components/screens/HomeScreen.brs"/>
   <children>
     <Poster uri="pkg:/images/home_bg.jpg" width="1920" height="1080"/>
-    <Poster uri="pkg:/images/logo.png" translation="[80,50]" width="280" height="80"/>
+    <Poster uri="pkg:/images/logo.png" translation="[80,50]" width="297" height="100"/>
     <Label id="clock" translation="[1440,52]" width="400" horizAlign="right" color="0xFFFFFFFF">
       <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="44"/>
     </Label>

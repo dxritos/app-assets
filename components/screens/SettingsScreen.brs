@@ -14,7 +14,7 @@ sub init()
         { id: "prefs", t: "Preferências" },
         { id: "parental", t: "Controle parental" },
         { id: "lists", t: "Minhas listas" },
-        { id: "about", t: "Sobre o PlayTV" }
+        { id: "about", t: "Sobre o NexoTV" }
     ]
 end sub
 

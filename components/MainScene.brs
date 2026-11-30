@@ -7,6 +7,7 @@ sub init()
     m.stack = []
     m.global.addField("creds", "assocarray", false)
     m.global.addField("focusArea", "string", false)
+    StartIntro()
 
     last = invalid
     if GetPref("autoopen", "1") = "1" then last = LoadLastPlaylistData()
@@ -126,7 +127,7 @@ end function
 ' Voltar na tela inicial: pergunta antes de fechar o app
 sub ConfirmExit()
     d = CreateObject("roSGNode", "StandardMessageDialog")
-    d.title = "Sair do PlayTV?"
+    d.title = "Sair do NexoTV?"
     d.message = ["Você pode voltar quando quiser."]
     d.buttons = ["Continuar assistindo", "Sair"]
     d.observeField("buttonSelected", "OnExitButton")
@@ -138,4 +139,28 @@ sub OnExitButton()
     leave = (m.exitDialog.buttonSelected = 1)
     m.exitDialog.close = true
     if leave then m.global.exitApp = true
+end sub
+
+' ---------- Abertura animada ----------
+sub StartIntro()
+    m.intro = m.top.findNode("intro")
+    m.introIn = m.top.findNode("introIn")
+    m.introOut = m.top.findNode("introOut")
+    m.introHold = m.top.findNode("introHold")
+    m.introIn.observeField("state", "OnIntroIn")
+    m.introOut.observeField("state", "OnIntroOut")
+    m.introHold.observeField("fire", "OnIntroHold")
+    m.introIn.control = "start"
+end sub
+
+sub OnIntroIn()
+    if m.introIn.state = "stopped" then m.introHold.control = "start"
+end sub
+
+sub OnIntroHold()
+    m.introOut.control = "start"
+end sub
+
+sub OnIntroOut()
+    if m.introOut.state = "stopped" then m.intro.visible = false
 end sub

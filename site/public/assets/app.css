@@ -1,4 +1,4 @@
-/* PlayTV — gerenciador web. Tokens inspirados num sistema dark de dev-tools (canvas quase preto, hairlines, CTA branco). */
+/* NexoTV — gerenciador web. Tokens inspirados num sistema dark de dev-tools (canvas quase preto, hairlines, CTA branco). */
 :root {
   --canvas: #07080a;
   --surface: #0d0e10;
@@ -78,6 +78,7 @@ button, input { font: inherit; color: inherit; }
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .14) inset, 0 6px 20px -6px rgba(139, 108, 255, .7);
 }
 .brand-mark svg { width: 15px; height: 15px; fill: #fff; margin-left: 2px; }
+.brand-logo { display: block; height: 46px; width: auto; }
 .brand-name { font-weight: 700; font-size: 19px; letter-spacing: -.3px; }
 .brand-name span { color: var(--accent-2); }
 .topbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }

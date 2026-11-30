@@ -1,4 +1,4 @@
-// Simulador local do PlayTV (Roku) — node server.js  ->  http://localhost:6502
+// Simulador local do NexoTV (Roku) — node server.js  ->  http://localhost:6502
 // - Serve o emulador brs-engine + extensão SceneGraph com os headers COOP/COEP exigidos.
 // - Empacota o app do repositório na hora (/app.zip), apontando a API para este servidor.
 // - Modo "demo": servidor Xtream/M3U falso com canais, filmes, séries e vídeos de teste.
@@ -137,7 +137,7 @@ async function proxy(req, res, target) {
   const ac = new AbortController();
   res.on('close', () => ac.abort()); // navegador cancelou (seek/troca de vídeo): para o download
   try {
-    const headers = { 'User-Agent': 'PlayTV/1.0 (Roku)' };
+    const headers = { 'User-Agent': 'NexoTV/1.0 (Roku)' };
     if (req.headers.range) headers.Range = req.headers.range;
     const r = await fetch(target, { headers, redirect: 'follow', signal: ac.signal });
     const type = r.headers.get('content-type') || 'application/octet-stream';
@@ -241,6 +241,6 @@ process.on('uncaughtException', (e) => console.error('  [aviso]', e.message));
 process.on('unhandledRejection', (e) => console.error('  [aviso]', e && e.message));
 
 server.listen(PORT, () => {
-  console.log(`\n  PlayTV — simulador de TV rodando em ${ORIGIN}\n`);
+  console.log(`\n  NexoTV — simulador de TV rodando em ${ORIGIN}\n`);
   console.log('  Abra esse endereço no Chrome/Edge. Ctrl+C para parar.\n');
 });
