@@ -13,27 +13,20 @@ Dois componentes:
 | `mockups/2_tv_minhas_listas.png` | `mockups/site_celular_2_listas.png` |
 | `mockups/3_home.png` … `7_player.png` | `mockups/site_celular_3_nova_lista.png`, `site_desktop_*` |
 
-## Publicar o site na Cloudflare (Pages + Functions + D1)
-Pelo painel (sem terminal):
-1. **Workers & Pages → D1 → Create database** → nome `playtv`.
-2. **Workers & Pages → Create → Pages → Connect to Git** → repositório `dxritos/app-assets`.
-   - Root directory: `site` · Build command: *(vazio)* · Build output: `public`
-3. No projeto Pages → **Settings → Bindings → Add → D1 database**: variável `DB` → banco `playtv`.
-4. **Settings → Variables and Secrets** → adicione o secret `KEY_PEPPER` (texto aleatório longo). *Defina antes de a primeira TV se registrar; trocar depois invalida as senhas já cadastradas.*
-5. **Custom domains** → `playtv.farias.app.br`.
-6. Faça um novo deploy (Deployments → Retry) para aplicar o binding.
+## Publicar o site na Cloudflare (Workers + static assets + D1)
+Projeto Worker conectado ao GitHub (Workers Builds):
+- **Production branch:** `main`
+- **Root directory:** vazio (usa `wrangler.jsonc` da raiz) — ou `site` (usa `site/wrangler.jsonc`)
+- **Deploy command:** `npx wrangler deploy`
+- **Variables and Secrets:** secret `KEY_PEPPER` (texto aleatório longo; defina antes da 1ª TV se registrar)
+- **Domains & Routes:** `playtv.farias.app.br`
+
+O banco D1 `playtv` é criado/vinculado automaticamente no deploy (binding `DB`).
+Se o deploy pedir `database_id`, crie o banco em **D1** e cole o ID em `wrangler.jsonc` e `site/wrangler.jsonc`.
 
 As tabelas são criadas sozinhas no primeiro acesso.
 
-Pelo terminal (alternativa):
-```
-cd site && npm i
-cp wrangler.example.toml wrangler.toml
-npx wrangler d1 create playtv        # cole o database_id em wrangler.toml
-npx wrangler pages deploy            # publica
-npx wrangler pages secret put KEY_PEPPER
-```
-Rodar local: `cd site && npm run dev` → http://localhost:8788
+Pelo terminal: `cd site && npm i && npx wrangler deploy` · Rodar local: `cd site && npx wrangler dev` → http://localhost:8787
 
 Teste: `https://playtv.farias.app.br/api/device?mac=AABBCCDDEEFF&key=123456` deve responder JSON.
 
