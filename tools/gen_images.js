@@ -62,6 +62,7 @@ jobs.push(['ic_star.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 2
 jobs.push(['ic_star_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="#FFC533" stroke-width="2"/></svg>`]);
 jobs.push(['tile_ring.png', 400, 460, `<div style="width:400px;height:460px;border-radius:34px;box-shadow:inset 0 0 0 6px #fff"></div>`]);
 jobs.push(['ic_all_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#B39DFF" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>`]);
+jobs.push(['clock_pill.png', 340, 72, `<div style="width:340px;height:72px;border-radius:36px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.10)"></div>`]);
 jobs.push(['shadow_r.png', 40, 8, `<div style="width:40px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,0))"></div>`]);
 jobs.push(['grad_top.png', 1920, 260, `<div style="width:1920px;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))"></div>`]);
 jobs.push(['empty_pick.png', 120, 120, `<div style="width:120px;height:120px;border-radius:28px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>', 56, 1.8)}</div>`]);
@@ -78,7 +79,7 @@ for (const [k, d] of Object.entries(homeIcons)) {
   const [a, b2] = homeAcc[k];
   // cards/ícones com arte própria vêm de tools/gen_home_art.py (pasta art/)
   if (k !== 'live') jobs.push([`hico_${k}.png`, 120, 120, `<div style="width:120px;height:120px;border-radius:30px;background:linear-gradient(145deg,${a},${b2});box-shadow:inset 0 1px 0 rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg></div>`]);
-  if (k === 'settings') jobs.push([`hcard_${k}.png`, 376, 436, `<div style="width:376px;height:436px;border-radius:26px;background:radial-gradient(420px 300px at 0% 0%, ${a}38, transparent 70%),linear-gradient(180deg,#171a24,#10121a);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.07)"></div>`]);
+  if (k === 'settings' && !require('fs').existsSync(path.join(OUT, 'hcard_settings.art'))) jobs.push([`hcard_${k}.png`, 376, 436, `<div style="width:376px;height:436px;border-radius:26px;background:radial-gradient(420px 300px at 0% 0%, ${a}38, transparent 70%),linear-gradient(180deg,#171a24,#10121a);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.07)"></div>`]);
 }
 
 (async () => {
