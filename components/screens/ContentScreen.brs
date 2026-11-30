@@ -39,6 +39,8 @@ sub init()
     m.epgSeq = 0
     m.epgTimer = m.top.findNode("epgTimer")
     m.epgTimer.observeField("fire", "RefreshEpgUi")
+    m.slowTimer = m.top.findNode("slowTimer")
+    m.slowTimer.observeField("fire", "OnSlowChannel")
     m.top.findNode("gHints").hints = [{ k: "ud", t: "Ver programas" }, { k: "back", t: "Fechar" }]
 end sub
 
@@ -409,7 +411,7 @@ sub RefreshEpgUi()
     cur = m.epg[i]
     nowS = CreateObject("roDateTime").AsSeconds()
     frac = (nowS - cur.s) / (cur.e - cur.s)
-    nowTxt = "Agora  " + HourText(cur.s) + " - " + HourText(cur.e) + "   " + cur.t
+    nowTxt = "Agora  " + SpanText(cur.s, cur.e) + "   " + cur.t
     nextTxt = ""
     if i + 1 < m.epg.Count() then nextTxt = "A seguir  " + HourText(m.epg[i + 1].s) + "   " + m.epg[i + 1].t
     m.top.findNode("pvNow").text = nowTxt
@@ -421,6 +423,11 @@ sub RefreshEpgUi()
     pv.visible = true
     osd.visible = true
 end sub
+
+function SpanText(st as Integer, en as Integer) as String
+    if en - st >= 20 * 3600 then return "Dia todo"
+    return HourText(st) + " - " + HourText(en)
+end function
 
 sub OpenGuide()
     if m.playList = invalid then return
@@ -462,7 +469,7 @@ sub OnGuideFocus()
     i = m.gList.itemFocused
     if i < 0 or i >= m.epg.Count() then return
     p = m.epg[i]
-    d = HourText(p.s) + " - " + HourText(p.e)
+    d = SpanText(p.s, p.e)
     if p.d <> "" then d = d + "   " + p.d
     m.top.findNode("gDesc").text = d
 end sub
@@ -477,10 +484,13 @@ end sub
 sub OnVideoState()
     st = m.video.state
     msg = m.top.findNode("pvMsg")
+    if st <> "buffering" then m.slowTimer.control = "stop"
     if st = "playing"
         msg.text = ""
     else if st = "buffering"
         msg.text = "Carregando canal..."
+        m.slowTimer.control = "stop"
+        m.slowTimer.control = "start"
     else if st = "error"
         msg.text = "Não foi possível abrir este canal." + Chr(10) + "Tente outro."
         if m.fs
@@ -510,6 +520,12 @@ sub StopPreview()
     m.top.findNode("pvEpg").visible = false
     if m.area = "preview" then m.area = "items"
     RestoreFocus()
+end sub
+
+sub OnSlowChannel()
+    if m.video.state <> "buffering" then return
+    m.top.findNode("pvMsg").text = "Este canal não respondeu." + Chr(10) + "Pode estar fora do ar no servidor. Tente outro."
+    if m.fs then m.top.findNode("osdSub").text = "Este canal não respondeu. Pode estar fora do ar."
 end sub
 
 sub StopVideo()

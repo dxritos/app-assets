@@ -158,6 +158,7 @@
 
     <Timer id="osdTimer" duration="5" repeat="false"/>
     <Timer id="epgTimer" duration="30" repeat="true"/>
+    <Timer id="slowTimer" duration="15" repeat="false"/>
     <Timer id="toastTimer" duration="2.5" repeat="false"/>
   </children>
 </component>
