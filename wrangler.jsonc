@@ -1,0 +1,13 @@
+// Cloudflare Workers: site estático (site/public) + API (site/worker.js) + banco D1.
+{
+  "$schema": "./site/node_modules/wrangler/config-schema.json",
+  "name": "playtv",
+  "main": "site/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "site/public", "binding": "ASSETS" },
+  "d1_databases": [
+    // Sem database_id: o wrangler cria/vincula o banco "playtv" automaticamente no deploy.
+    { "binding": "DB", "database_name": "playtv" }
+  ],
+  "observability": { "enabled": true }
+}
