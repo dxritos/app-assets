@@ -24,7 +24,8 @@ sub AddTile(root as Object, id as String, title as String, desc as String)
     img = id
     n.HDPosterUrl = "pkg:/images/hcard_" + img + ".png"
     ' cards com arte própria não levam o ícone pequeno
-    if id = "settings" then n.SDPosterUrl = "pkg:/images/hico_" + img + ".png"
+    hasArt = (id <> "settings") or CreateObject("roFileSystem").Exists("pkg:/images/hcard_settings.art")
+    if not hasArt then n.SDPosterUrl = "pkg:/images/hico_" + img + ".png"
 end sub
 
 sub UpdateClock()
@@ -32,8 +33,16 @@ sub UpdateClock()
     if m.listName <> invalid then UpdateGreeting()
     dt = CreateObject("roDateTime")
     dt.ToLocalTime()
-    days = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"]
-    m.date.text = days[dt.GetDayOfWeek()] + ", " + TwoDigits(dt.GetDayOfMonth()) + "/" + TwoDigits(dt.GetMonth()) + "/" + dt.GetYear().ToStr()
+    days = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
+    months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+    m.date.text = days[dt.GetDayOfWeek()] + ", " + dt.GetDayOfMonth().ToStr() + " " + months[dt.GetMonth() - 1]
+    ' ajusta o selo à largura do conteúdo
+    rect = m.top.findNode("clockRow").boundingRect()
+    pill = m.top.findNode("clockPill")
+    if rect.width > 0
+        pill.width = rect.width + 56
+        pill.translation = [1814 + 28 - pill.width, 56]
+    end if
 end sub
 
 sub OnParams()

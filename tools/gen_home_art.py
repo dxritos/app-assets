@@ -47,4 +47,9 @@ card('card_live.webp', 'hcard_live.png')
 card('card_vod.webp', 'hcard_vod.png')
 card('card_series.webp', 'hcard_series.png')
 icon('icon_live.webp', 'hico_live.png')
+for ext in ('png', 'jpg', 'jpeg', 'webp'):
+    if os.path.exists(os.path.join(ART, 'card_settings.' + ext)):
+        card('card_settings.' + ext, 'hcard_settings.png')
+        open(os.path.join(IMG, 'hcard_settings.art'), 'w').write('1')
+        break
 print('ok')
