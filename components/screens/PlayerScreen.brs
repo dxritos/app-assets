@@ -207,7 +207,7 @@ sub MoveScrub(dir as String)
         m.scrubTimer.control = "start"
         m.top.findNode("btnLabel").text = "Solte para continuar em " + FormatTime(m.scrubPos)
     else
-        m.top.findNode("btnLabel").text = "Aperte OK para ir para " + FormatTime(m.scrubPos) + "   ·   Baixo cancela"
+        m.top.findNode("btnLabel").text = "Aperte OK para ir para " + FormatTime(m.scrubPos) + "   ·   Baixo ou Voltar cancela"
     end if
 end sub
 
