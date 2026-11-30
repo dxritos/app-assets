@@ -1,0 +1,13 @@
+// Usado quando o Root directory do projeto na Cloudflare = "site".
+// (Se o Root directory estiver vazio, vale o wrangler.jsonc da raiz do repositório.)
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "playtv",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "public", "binding": "ASSETS" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "playtv" }
+  ],
+  "observability": { "enabled": true }
+}
