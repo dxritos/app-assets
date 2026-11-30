@@ -7,6 +7,7 @@ sub Layout()
     w = m.top.width
     if w <= 0 then return
     m.top.findNode("bg").width = w
+    m.top.findNode("box").width = w
     m.top.findNode("sep").width = w - 32
     m.top.findNode("count").translation = [w - 200, 0]
     m.top.findNode("count").width = 180
@@ -51,7 +52,10 @@ end sub
 sub Paint()
     c = m.top.itemContent
     if c = invalid then return
-    m.top.findNode("sep").visible = (FocusArea() = "cats")
+    isBox = (c.releaseDate = "search")
+    m.top.findNode("sep").visible = (FocusArea() = "cats") and not isBox
+    sbox = m.top.findNode("box")
+    sbox.visible = isBox
     cursor = m.top.focusPercent > 0.5
     focused = cursor and (m.global.focusArea = FocusArea())
     selected = (c.shortDescriptionLine1 = "sel")
@@ -59,6 +63,14 @@ sub Paint()
     nameLbl = m.top.findNode("name")
     countLbl = m.top.findNode("count")
     m.top.findNode("bar").visible = selected and not focused
+    if isBox
+        bg.color = "0x00000000"
+        if focused then sbox.uri = "pkg:/images/search_box_on.png" else sbox.uri = "pkg:/images/search_box.png"
+        if focused or c.title.Left(1) = Chr(34) then nameLbl.color = "0xFFFFFFFF" else nameLbl.color = "0x8A90A2FF"
+        countLbl.color = "0x6A6F7CFF"
+        m.top.findNode("bar").visible = false
+        return
+    end if
     if focused
         bg.color = "0x7C5CFFFF"
         nameLbl.color = "0xFFFFFFFF"

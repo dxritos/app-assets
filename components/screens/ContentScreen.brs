@@ -202,6 +202,7 @@ sub BuildCats()
     sr = root.CreateChild("ContentNode")
     if m.catFilter = "" then sr.title = "Pesquisar categoria" else sr.title = Chr(34) + m.catFilter + Chr(34)
     sr.HDPosterUrl = "pkg:/images/ic_search_cat.png"
+    sr.releaseDate = "search"
     allNode = root.CreateChild("ContentNode")
     allNode.title = AllLabel()
     allNode.HDPosterUrl = "pkg:/images/ic_all_cat.png"

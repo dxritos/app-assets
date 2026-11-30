@@ -12,7 +12,8 @@
     <Group id="keyTrap" focusable="true"/>
     <Rectangle width="1920" height="1080" color="0x0A0B10FF"/>
     <Rectangle width="520" height="1080" color="0x0F1118FF"/>
-    <Poster uri="pkg:/images/shadow_r.png" translation="[520,0]" width="24" height="1080" opacity="0.6"/>
+    <Poster uri="pkg:/images/shadow_r.png" translation="[520,0]" width="64" height="1080"/>
+    <Rectangle translation="[519,0]" width="1" height="1080" color="0xFFFFFF0D"/>
     <Poster uri="pkg:/images/logo.png" translation="[56,52]" width="184" height="62"/>
     <Label translation="[56,140]" text="Configurações" color="0xFFFFFFFF">
       <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="42"/>

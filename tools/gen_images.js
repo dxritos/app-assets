@@ -69,7 +69,9 @@ jobs.push(['scrub_bubble.png', 140, 56, `<svg width="140" height="56" viewBox="0
 jobs.push(['btn_vignette.png', 1200, 300, `<div style="width:1200px;height:300px;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0,0,0,.55) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,0) 100%)"></div>`]);
 jobs.push(['ic_cw_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#59D499" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`]);
 jobs.push(['ic_search_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#C9CED9" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>`]);
-jobs.push(['shadow_r.png', 40, 8, `<div style="width:40px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,0))"></div>`]);
+jobs.push(['search_box.png', 412, 56, `<div style="width:412px;height:56px;border-radius:14px;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14), inset 0 2px 6px rgba(0,0,0,.45)"></div>`]);
+jobs.push(['search_box_on.png', 412, 56, `<div style="width:412px;height:56px;border-radius:14px;background:rgba(124,92,255,.16);box-shadow:inset 0 0 0 2px #8B6CFF, 0 0 18px rgba(124,92,255,.35)"></div>`]);
+jobs.push(['shadow_r.png', 64, 8, `<div style="width:64px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.75) 0%,rgba(0,0,0,.38) 30%,rgba(0,0,0,.12) 65%,rgba(0,0,0,0) 100%)"></div>`]);
 jobs.push(['grad_top.png', 1920, 260, `<div style="width:1920px;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))"></div>`]);
 jobs.push(['empty_pick.png', 120, 120, `<div style="width:120px;height:120px;border-radius:28px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>', 56, 1.8)}</div>`]);
 

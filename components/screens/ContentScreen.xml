@@ -16,7 +16,8 @@
     <Group id="ui">
       <!-- Painel de categorias -->
       <Rectangle width="460" height="1080" color="0x0F1118FF"/>
-      <Poster uri="pkg:/images/shadow_r.png" translation="[460,0]" width="40" height="1080"/>
+      <Poster uri="pkg:/images/shadow_r.png" translation="[460,0]" width="64" height="1080"/>
+      <Rectangle translation="[459,0]" width="1" height="1080" color="0xFFFFFF0D"/>
       <Poster uri="pkg:/images/logo.png" translation="[44,44]" width="184" height="62"/>
       <Label id="section" translation="[44,110]" width="390" color="0x9B85FFFF">
         <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="22"/>
