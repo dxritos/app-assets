@@ -151,6 +151,7 @@ sub StartIntro()
     m.introOut.observeField("state", "OnIntroOut")
     m.introHold.observeField("fire", "OnIntroHold")
     m.introIn.control = "start"
+    m.top.findNode("introSfx").control = "play"
 end sub
 
 sub OnIntroIn()

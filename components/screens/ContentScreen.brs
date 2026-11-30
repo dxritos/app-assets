@@ -25,6 +25,9 @@ sub init()
     m.searching = false
     m.query = ""
     m.kbOpen = false
+    m.kbMode = "items"
+    m.catFilter = ""
+    m.selKey = invalid
     m.kbd = m.top.findNode("kbd")
     m.kbd.observeField("text", "OnKbText")
     m.kbd.observeField("done", "OnKbDone")
@@ -105,9 +108,9 @@ end sub
 sub OnActive()
     if m.top.active
         if m.cats.content <> invalid and m.cats.content.getChildCount() > 0
-            m.cats.content.getChild(0).description = LoadFavs(m.kind).Count().ToStr()
-            m.cats.content.getChild(1).description = LoadCw(m.kind).Count().ToStr()
-            if m.selCat = 1 and not m.searching then SelectCategory(1)
+            m.cats.content.getChild(2).description = LoadFavs(m.kind).Count().ToStr()
+            m.cats.content.getChild(3).description = LoadCw(m.kind).Count().ToStr()
+            if m.selCat = 3 and not m.searching then SelectCategory(3)
             if not m.isLive and m.grid.content <> invalid
                 it = m.grid.content.getChild(m.grid.itemFocused)
                 if it <> invalid then SetFlag(it, "fav", FavSet(m.kind)[FavIdOf(it.description)] = true)
@@ -143,25 +146,15 @@ sub OnCatalogError()
     ShowStatus(m.catalog.error + Chr(10) + "Aperte VOLTAR para sair.", false)
 end sub
 
+' Ordem fixa: 0 Pesquisar categoria · 1 Todos · 2 Favoritos · 3 Continuar assistindo · 4+ categorias
 sub OnGroups()
     groups = m.catalog.groups
-    root = CreateObject("roSGNode", "ContentNode")
-    fav = root.CreateChild("ContentNode")
-    fav.title = "Favoritos"
-    fav.HDPosterUrl = "pkg:/images/ic_star_cat.png"
-    fav.description = LoadFavs(m.kind).Count().ToStr()
-    cw = root.CreateChild("ContentNode")
-    cw.title = "Continuar assistindo"
-    cw.HDPosterUrl = "pkg:/images/ic_cw_cat.png"
-    cw.description = LoadCw(m.kind).Count().ToStr()
-    allNode = root.CreateChild("ContentNode")
-    allNode.title = AllLabel()
-    allNode.HDPosterUrl = "pkg:/images/ic_all_cat.png"
-    total = 0
-    m.catMap = []
+    m.allCats = []
     m.excluded = []
     m.adultIdx = []
     m.adultKeys = {}
+    m.catFilter = ""
+    m.totalItems = 0
     hide = ParentalHide()
     gi = -1
     for each g in groups.getChildren(-1, 0)
@@ -174,28 +167,78 @@ sub OnGroups()
         if adult and hide
             m.excluded.Push(gi)
         else
-            n = root.CreateChild("ContentNode")
-            n.title = g.title
-            n.description = g.description
-            if adult then n.releaseDate = "adult"
-            m.catMap.Push(gi)
-            total = total + g.description.ToInt()
+            m.allCats.Push({ t: g.title, d: g.description, gi: gi, adult: adult })
+            m.totalItems = m.totalItems + g.description.ToInt()
         end if
     end for
-    if total > 0 then allNode.description = FormatCount(total)
-    m.cats.content = root
-    info = FormatCount(m.catMap.Count()) + " categorias"
-    if total > 0 then info = info + "  ·  " + FormatCount(total) + " itens"
-    m.top.findNode("sectionInfo").text = info
+    UpdateCatInfo()
+    BuildCats()
     if LoadFavs(m.kind).Count() > 0
-        SelectCategory(0)
+        SelectCategory(2)
     else
         m.top.findNode("catTitle").text = "Escolha uma categoria"
         m.top.findNode("count").text = ""
         ShowEmpty("Escolha uma categoria na lista ao lado" + Chr(10) + "e aperte OK para ver o conteúdo.")
     end if
     m.area = "cats"
+    m.cats.jumpToItem = 1
     RestoreFocus()
+end sub
+
+sub UpdateCatInfo()
+    total = m.allCats.Count()
+    if m.catFilter <> ""
+        info = FormatCount(m.catMap.Count()) + " de " + FormatCount(total) + " categorias"
+    else
+        info = FormatCount(total) + " categorias"
+        if m.totalItems > 0 then info = info + "  ·  " + FormatCount(m.totalItems) + " itens"
+    end if
+    m.top.findNode("sectionInfo").text = info
+end sub
+
+sub BuildCats()
+    selKey = m.selKey
+    root = CreateObject("roSGNode", "ContentNode")
+    sr = root.CreateChild("ContentNode")
+    if m.catFilter = "" then sr.title = "Pesquisar categoria" else sr.title = Chr(34) + m.catFilter + Chr(34)
+    sr.HDPosterUrl = "pkg:/images/ic_search_cat.png"
+    allNode = root.CreateChild("ContentNode")
+    allNode.title = AllLabel()
+    allNode.HDPosterUrl = "pkg:/images/ic_all_cat.png"
+    if m.totalItems > 0 then allNode.description = FormatCount(m.totalItems)
+    fav = root.CreateChild("ContentNode")
+    fav.title = "Favoritos"
+    fav.HDPosterUrl = "pkg:/images/ic_star_cat.png"
+    fav.description = LoadFavs(m.kind).Count().ToStr()
+    cw = root.CreateChild("ContentNode")
+    cw.title = "Continuar assistindo"
+    cw.HDPosterUrl = "pkg:/images/ic_cw_cat.png"
+    cw.description = LoadCw(m.kind).Count().ToStr()
+    m.catMap = []
+    q = LCase(m.catFilter.Trim())
+    for each c in m.allCats
+        if q = "" or Instr(1, LCase(c.t), q) > 0
+            n = root.CreateChild("ContentNode")
+            n.title = c.t
+            n.description = c.d
+            if c.adult then n.releaseDate = "adult"
+            m.catMap.Push(c.gi)
+        end if
+    end for
+    ' mantém a categoria aberta marcada, se ainda estiver na lista
+    m.selCat = -1
+    if selKey <> invalid
+        if Left(selKey, 1) = "f"
+            m.selCat = selKey.Mid(1).ToInt()
+        else
+            for i = 0 to m.catMap.Count() - 1
+                if "c" + m.catMap[i].ToStr() = selKey then m.selCat = i + 4
+            end for
+        end if
+        if m.selCat >= 0 then root.getChild(m.selCat).shortDescriptionLine1 = "sel"
+    end if
+    m.cats.content = root
+    if m.allCats <> invalid then UpdateCatInfo()
 end sub
 
 function AllLabel() as String
@@ -206,16 +249,20 @@ end function
 
 ' Escopo da busca: categoria selecionada ou seção inteira (Favoritos / Todos)
 function ScopeIndex() as Integer
-    if m.selCat >= 3 then return m.catMap[m.selCat - 3]
+    if m.selCat >= 4 then return m.catMap[m.selCat - 4]
     return -1
 end function
 
 function ScopeName() as String
-    if m.selCat >= 3 then return m.cats.content.getChild(m.selCat).title
+    if m.selCat >= 4 then return m.cats.content.getChild(m.selCat).title
     return m.sectionName
 end function
 
 sub OnCatSelected()
+    if m.cats.itemSelected = 0
+        OpenCatSearch()
+        return
+    end if
     m.focusAfterLoad = true
     SelectCategory(m.cats.itemSelected)
     if CurrentList() <> invalid and CurrentList().getChildCount() > 0
@@ -272,24 +319,26 @@ sub SelectCategory(i as Integer)
     root = m.cats.content
     if m.selCat >= 0 and m.selCat < root.getChildCount() then root.getChild(m.selCat).shortDescriptionLine1 = ""
     m.selCat = i
+    if i >= 4 then m.selKey = "c" + m.catMap[i - 4].ToStr() else m.selKey = "f" + i.ToStr()
     cat = root.getChild(i)
     cat.shortDescriptionLine1 = "sel"
     if not m.kbOpen then UpdateSearchBar()
+    UpdateStarHints()
     m.top.findNode("catTitle").text = cat.title
     m.top.findNode("count").text = ""
     m.seq = m.seq + 1
-    if i = 0
+    if i = 2
         SetItems(BuildNodesFrom(LoadFavs(m.kind), m.kind), "Nenhum favorito ainda." + Chr(10) + "Aperte a tecla de asterisco (*) em um item para favoritar.")
-    else if i = 1
+    else if i = 3
         SetItems(BuildNodesFrom(LoadCw(m.kind), m.kind), "Nada por aqui ainda." + Chr(10) + "O que você assistir aparece aqui.")
-    else if i = 2
+    else if i = 1
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando " + LCase(AllLabel()) + "...", true)
         m.catalog.request = { type: "all", exclude: SearchExclude(), seq: m.seq }
     else
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando...", true)
-        m.catalog.request = { type: "cat", index: m.catMap[i - 3], seq: m.seq }
+        m.catalog.request = { type: "cat", index: m.catMap[i - 4], seq: m.seq }
     end if
 end sub
 
@@ -352,6 +401,7 @@ end sub
 
 sub OpenSearch()
     if m.kbOpen then return
+    m.kbMode = "items"
     m.kbOpen = true
     m.kbd.preset = m.query
     m.kbd.visible = true
@@ -360,7 +410,21 @@ sub OpenSearch()
     RestoreFocus()
 end sub
 
+sub OpenCatSearch()
+    if m.kbOpen then return
+    m.kbMode = "cats"
+    m.kbOpen = true
+    m.kbd.preset = m.catFilter
+    m.kbd.visible = true
+    RestoreFocus()
+end sub
+
 sub OnKbText()
+    if m.kbMode = "cats"
+        m.catFilter = m.kbd.text
+        BuildCats()
+        return
+    end if
     m.query = m.kbd.text
     UpdateSearchBar()
     m.searchTimer.control = "stop"
@@ -385,6 +449,13 @@ end sub
 sub OnKbDone()
     m.kbOpen = false
     m.kbd.visible = false
+    if m.kbMode = "cats"
+        m.kbMode = "items"
+        m.area = "cats"
+        if m.catMap.Count() > 0 and m.catFilter <> "" then m.cats.jumpToItem = 4 else m.cats.jumpToItem = 0
+        RestoreFocus()
+        return
+    end if
     m.searchTimer.control = "stop"
     if m.query.Trim() <> "" and not m.searching then RunSearch()
     if HasItems() then m.area = "items" else m.area = "search"
@@ -421,7 +492,7 @@ function ItemIsAdult(compact as String) as Boolean
     if IsAdultName(compact) then return true
     f = compact.Split(Chr(1))
     if f.Count() > 6 and m.adultKeys <> invalid and m.adultKeys[f[6]] = true then return true
-    if m.selCat >= 3 and m.cats.content.getChild(m.selCat).releaseDate = "adult" then return true
+    if m.selCat >= 4 and m.cats.content.getChild(m.selCat).releaseDate = "adult" then return true
     return false
 end function
 
@@ -430,7 +501,7 @@ sub PlayChannel(list as Object, idx as Integer)
     if item = invalid then return
     if not ItemIsAdult(item.description)
         PushCw(m.kind, item.description)
-        if m.cats.content <> invalid then m.cats.content.getChild(1).description = LoadCw(m.kind).Count().ToStr()
+        if m.cats.content <> invalid then m.cats.content.getChild(3).description = LoadCw(m.kind).Count().ToStr()
     end if
     if m.playList <> invalid
         old = m.playList.getChild(m.playIdx)
@@ -700,10 +771,51 @@ sub ToggleFavorite(item as Object)
     if item = invalid or item.description = "" then return
     on = ToggleFav(m.kind, item.description)
     SetFlag(item, "fav", on)
-    favNode = m.cats.content.getChild(0)
+    favNode = m.cats.content.getChild(2)
     favNode.description = LoadFavs(m.kind).Count().ToStr()
     if on then Toast("Adicionado aos favoritos") else Toast("Removido dos favoritos")
     if m.fs then ShowOsd()
+end sub
+
+' Na categoria Continuar assistindo, * remove o item da lista
+sub RemoveFromCw()
+    list = CurrentList()
+    if m.isLive then idx = m.channels.itemFocused else idx = m.grid.itemFocused
+    item = list.getChild(idx)
+    if item = invalid then return
+    RemoveCw(m.kind, item.description)
+    m.cats.content.getChild(3).description = LoadCw(m.kind).Count().ToStr()
+    SelectCategory(3)
+    n = CurrentList().getChildCount()
+    if n > 0
+        if idx >= n then idx = n - 1
+        if m.isLive then m.channels.jumpToItem = idx else m.grid.jumpToItem = idx
+    else
+        m.area = "cats"
+        RestoreFocus()
+    end if
+    Toast("Removido de Continuar assistindo")
+end sub
+
+' Dica da tecla * muda dentro de Continuar assistindo
+sub UpdateStarHints()
+    inCw = (m.selCat = 3)
+    if m.isLive
+        star = "Favoritar / remover canal"
+        if inCw then star = "Remover de Continuar assistindo"
+        m.top.findNode("pvHints").hints = [
+            { k: "ok", t: "Assistir aqui  ·  OK de novo: tela cheia" },
+            { k: "star", t: star },
+            { k: "lr", t: "Ir da lista para o miniplayer" },
+            { k: "back", t: "Voltar às categorias / fechar o player" }
+        ]
+    else
+        okText = "Detalhes"
+        if m.kind = "series" then okText = "Ver episódios"
+        star = "Favoritar"
+        if inCw then star = "Remover da lista"
+        m.top.findNode("gridHints").hints = [{ k: "ok", t: okText }, { k: "star", t: star }, { k: "back", t: "Categorias" }]
+    end if
 end sub
 
 sub Toast(t as String)
@@ -848,6 +960,10 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
+    if key = "options" and m.area = "items" and m.selCat = 3
+        RemoveFromCw()
+        return true
+    end if
     if key = "options"
         if m.area = "items"
             if m.isLive then ToggleFavorite(m.channels.content.getChild(m.channels.itemFocused)) else ToggleFavorite(m.grid.content.getChild(m.grid.itemFocused))
@@ -923,6 +1039,11 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             return true
         else if m.area = "preview"
             StopPreview()
+            return true
+        else if m.area = "cats" and m.catFilter <> ""
+            m.catFilter = ""
+            BuildCats()
+            m.cats.jumpToItem = 0
             return true
         else if m.area = "cats" and m.isLive and m.playList <> invalid
             StopPreview()

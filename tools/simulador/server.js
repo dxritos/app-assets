@@ -51,7 +51,7 @@ function walk(dir, base, out) {
 }
 function buildApp(mode) {
   const files = { manifest: new Uint8Array(fs.readFileSync(path.join(REPO, 'manifest'))) };
-  for (const d of ['source', 'components', 'images', 'fonts']) walk(path.join(REPO, d), d, files);
+  for (const d of ['source', 'components', 'images', 'fonts', 'sounds']) walk(path.join(REPO, d), d, files);
   const utils = 'components/Utils.brs';
   let code = Buffer.from(files[utils]).toString('utf8');
   code = code.replace('return "https://playtv.farias.app.br"', `return "${ORIGIN}/${mode}"`);
