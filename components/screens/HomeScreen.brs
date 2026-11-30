@@ -22,8 +22,8 @@ sub AddTile(root as Object, id as String, title as String, desc as String)
     n.title = title
     n.description = desc
     img = id
-    n.HDPosterUrl = "pkg:/images/tile_" + img + ".png"
-    n.SDPosterUrl = "pkg:/images/ic_" + img + ".png"
+    n.HDPosterUrl = "pkg:/images/hcard_" + img + ".png"
+    n.SDPosterUrl = "pkg:/images/hico_" + img + ".png"
 end sub
 
 sub UpdateClock()

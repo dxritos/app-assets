@@ -123,6 +123,6 @@ sub OnSelect()
 end sub
 
 sub Open(p as Object)
-    SaveLastPlaylist(p.id)
+    SaveLastPlaylistData(p)
     Navigate({ action: "login", creds: PlaylistToCreds(p) })
 end sub

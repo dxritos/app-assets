@@ -69,6 +69,20 @@ jobs.push(['shadow_r.png', 40, 8, `<div style="width:40px;height:8px;background:
 jobs.push(['grad_top.png', 1920, 260, `<div style="width:1920px;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))"></div>`]);
 jobs.push(['empty_pick.png', 120, 120, `<div style="width:120px;height:120px;border-radius:28px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>', 56, 1.8)}</div>`]);
 
+// ---------- Home v2: cards escuros com selo colorido e ícones de traço fino ----------
+const homeIcons = {
+  live: '<rect x="2.5" y="6.5" width="19" height="13" rx="2.5"/><path d="M8 2.5l4 4 4-4"/><circle cx="12" cy="13" r="2.2" fill="#fff" stroke="none"/><path d="M7.6 9.6a5.6 5.6 0 0 0 0 6.8M16.4 9.6a5.6 5.6 0 0 1 0 6.8"/>',
+  vod: '<path d="M4 8.5h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 8.5l1.2-4.3 15 4.3"/><path d="M8.5 5.4l2.4 3.1M13.3 6.8l2.4 3"/>',
+  series: '<rect x="3" y="7" width="15" height="12" rx="2"/><path d="M6.5 4h12a2.5 2.5 0 0 1 2.5 2.5V15"/><path d="M9 10.5v5l4.2-2.5z" fill="#fff" stroke="none"/>',
+  settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+};
+const homeAcc = { live: ['#FF5C7A', '#FF8A3D'], vod: ['#9B7BFF', '#5B6CFF'], series: ['#2DD4BF', '#22C55E'], settings: ['#94A3B8', '#64748B'] };
+for (const [k, d] of Object.entries(homeIcons)) {
+  const [a, b2] = homeAcc[k];
+  jobs.push([`hico_${k}.png`, 120, 120, `<div style="width:120px;height:120px;border-radius:30px;background:linear-gradient(145deg,${a},${b2});box-shadow:inset 0 1px 0 rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg></div>`]);
+  jobs.push([`hcard_${k}.png`, 376, 436, `<div style="width:376px;height:436px;border-radius:26px;background:radial-gradient(420px 300px at 0% 0%, ${a}38, transparent 70%),linear-gradient(180deg,#171a24,#10121a);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.07)"></div>`]);
+}
+
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage();

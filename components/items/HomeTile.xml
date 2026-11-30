@@ -8,12 +8,12 @@
   <children>
     <Poster id="bg" translation="[12,12]" width="376" height="436"/>
     <Poster id="frame" uri="pkg:/images/tile_ring.png" width="400" height="460" opacity="0"/>
-    <Poster id="icon" translation="[130,110]" width="140" height="140"/>
-    <Label id="title" translation="[0,300]" width="400" horizAlign="center" color="0xFFFFFFFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="44"/>
+    <Poster id="icon" translation="[48,48]" width="120" height="120"/>
+    <Label id="title" translation="[48,318]" width="320" color="0xFFFFFFFF">
+      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="40"/>
     </Label>
-    <Label id="desc" translation="[0,362]" width="400" horizAlign="center" color="0xFFFFFFCC">
-      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>
+    <Label id="desc" translation="[48,372]" width="320" color="0x9CA3B4FF">
+      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
     </Label>
   </children>
 </component>

@@ -85,6 +85,21 @@ sub SaveLastPlaylist(id as Integer)
     sec.Flush()
 end sub
 
+sub SaveLastPlaylistData(p as Object)
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Write("last", S(p.id))
+    sec.Write("last_data", FormatJson(p))
+    sec.Flush()
+end sub
+
+function LoadLastPlaylistData() as Dynamic
+    sec = CreateObject("roRegistrySection", "playtv")
+    if not sec.Exists("last_data") then return invalid
+    j = ParseJson(sec.Read("last_data"))
+    if type(j) = "roAssociativeArray" and j.type <> invalid then return j
+    return invalid
+end function
+
 function PlaylistToCreds(p as Object) as Object
     if p.type = "m3u"
         ' Link get.php de servidor Xtream: usa a API (bem mais leve que baixar a lista inteira)

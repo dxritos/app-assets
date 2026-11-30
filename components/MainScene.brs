@@ -8,7 +8,17 @@ sub init()
     m.global.addField("creds", "assocarray", false)
     m.global.addField("focusArea", "string", false)
 
-    Push("DeviceScreen", { autoOpen: true })
+    last = invalid
+    if GetPref("autoopen", "1") = "1" then last = LoadLastPlaylistData()
+    if last = invalid
+        Push("DeviceScreen", { autoOpen: true })
+    else
+        ' Abre direto a última lista (sem esperar o servidor); a tela de listas fica por baixo
+        m.startup = true
+        m.top.findNode("loadingBg").color = "0x0A0B10FF"
+        Push("DeviceScreen", { autoOpen: false })
+        HandleNav({ action: "login", creds: PlaylistToCreds(last) })
+    end if
 end sub
 
 sub DoLogin(creds as Object)
@@ -42,6 +52,10 @@ end sub
 
 sub ShowLoading(show as Boolean)
     m.loading.visible = show
+    if not show and m.startup = true
+        m.startup = false
+        m.top.findNode("loadingBg").color = "0x0B0F1AD9"
+    end if
     if show then m.spinner.control = "start" else m.spinner.control = "stop"
 end sub
 
@@ -76,7 +90,10 @@ sub PopToRoot()
 end sub
 
 sub OnNavigate(ev as Object)
-    nav = ev.getData()
+    HandleNav(ev.getData())
+end sub
+
+sub HandleNav(nav as Object)
     if nav.action = "push"
         Push(nav.screen, nav.params)
     else if nav.action = "back"

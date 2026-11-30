@@ -270,11 +270,11 @@ sub OnPinButton()
         end if
     else
         SetPref("pin", pin)
+        SetPref("adult_pin", "1")
         m.parentalUnlocked = true
-        if m.afterPinSet = "adult_pin" then SetPref("adult_pin", "1")
         m.afterPinSet = ""
         ShowPanel()
-        Feedback("PIN salvo.")
+        Feedback("PIN salvo. As categorias adultas agora pedem PIN.")
     end if
 end sub
 
