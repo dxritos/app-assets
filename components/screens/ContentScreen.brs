@@ -143,11 +143,13 @@ sub OnProgress()
 end sub
 
 sub OnCatalogError()
+    SetPref("opening", "0")
     ShowStatus(m.catalog.error + Chr(10) + "Aperte VOLTAR para sair.", false)
 end sub
 
 ' Ordem fixa: 0 Pesquisar categoria · 1 Todos · 2 Favoritos · 3 Continuar assistindo · 4+ categorias
 sub OnGroups()
+    SetPref("opening", "0")
     groups = m.catalog.groups
     m.allCats = []
     m.excluded = []

@@ -128,12 +128,22 @@ function QueryParam(url as String, name as String) as String
 end function
 
 function M3UToXtream(url as String) as Dynamic
-    i = Instr(1, LCase(url), "/get.php")
-    if i = 0 then return invalid
     user = QueryParam(url, "username")
     pass = QueryParam(url, "password")
     if user = "" or pass = "" then return invalid
-    return { mode: "xtream", dns: Left(url, i - 1), user: user, pass: pass }
+    ' DNS = esquema + servidor (+ porta), ex.: http://servidor.com:8080
+    i = Instr(1, url, "://")
+    if i = 0 then return invalid
+    j = Instr(i + 3, url, "/")
+    q = Instr(i + 3, url, "?")
+    if j = 0 or (q > 0 and q < j) then j = q
+    if j = 0 then return invalid
+    return { mode: "xtream", dns: Left(url, j - 1), user: user, pass: pass }
+end function
+
+' Versão do app (muda a cada pacote que corrige travamentos de abertura)
+function AppBuild() as String
+    return "2026113002"
 end function
 
 ' ---------- Tasks (somente render thread) ----------

@@ -12,7 +12,12 @@ sub init()
     StartIntro()
 
     last = invalid
-    if GetPref("autoopen", "1") = "1" then last = LoadLastPlaylistData()
+    ' Não abre sozinho se: a última abertura não terminou (travou) ou o app acabou de ser atualizado
+    crashed = GetPref("opening", "0") = "1"
+    updated = GetPref("build", "") <> AppBuild()
+    SetPref("opening", "0")
+    SetPref("build", AppBuild())
+    if GetPref("autoopen", "1") = "1" and not crashed and not updated then last = LoadLastPlaylistData()
     if last = invalid
         Push("DeviceScreen", { autoOpen: true })
     else
@@ -42,6 +47,7 @@ sub OnLoginTimeout()
         m.loginTask.control = "stop"
     end if
     ShowLoading(false)
+    SetPref("opening", "0")
     PopToRoot()
     m.stack[0].error = "O servidor da lista demorou demais para responder. Tente de novo."
 end sub
@@ -56,12 +62,14 @@ sub OnLoginResponse(ev as Object)
         m.global.creds = c
         PopToRoot()
         Push("HomeScreen", { userInfo: res.data, name: c.name })
+        SetPref("opening", "0")
     else if c.fallbackUrl <> invalid
         ' API Xtream indisponível: abre como lista M3U normal
         m.global.creds = { mode: "m3u", url: c.fallbackUrl, id: c.id, name: c.name }
         PopToRoot()
         Push("ContentScreen", { kind: "m3u", name: c.name, url: c.fallbackUrl })
     else
+        SetPref("opening", "0")
         PopToRoot()
         m.stack[0].error = res.error
     end if
@@ -111,6 +119,7 @@ sub OnNavigate(ev as Object)
 end sub
 
 sub HandleNav(nav as Object)
+    if nav.action = "login" then SetPref("opening", "1")
     if nav.action = "push"
         Push(nav.screen, nav.params)
     else if nav.action = "back"

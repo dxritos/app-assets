@@ -232,8 +232,15 @@ function LoadM3U() as Boolean
     end if
     m.top.phase = "parse"
     m.count = 0
+    m.skipped = 0
+    m.full = false
     m.pend = invalid
     size = FileSize(path)
+    if size > 120 * 1024 * 1024
+        DeleteFile(path)
+        m.top.error = "Esta lista é grande demais para a TV (" + Int(size / 1048576).ToStr() + " MB). Cadastre no site no formato Xtream (DNS, usuário e senha)."
+        return false
+    end if
     chunk = 524288
     offset = 0
     ba = CreateObject("roByteArray")
@@ -256,7 +263,9 @@ function LoadM3U() as Boolean
         end if
         for each line in ba.ToAsciiString().Split(Chr(10))
             ParseLine(line)
+            if m.full then exit for
         end for
+        if m.full then exit while
         offset = offset + take
     end while
     DeleteFile(path)
@@ -320,6 +329,13 @@ sub ParseLine(line as String)
     if m.pend = invalid then return
     u = line.Trim()
     if u = "" then return
+    ' Na seção da lista M3U entram só canais: filmes/séries de listas mistas ficam de fora (economiza memória)
+    lu = LCase(u)
+    if Instr(1, lu, "/movie/") > 0 or Instr(1, lu, "/series/") > 0 or Right(lu, 4) = ".mp4" or Right(lu, 4) = ".mkv" or Right(lu, 4) = ".avi"
+        m.pend = invalid
+        m.skipped = m.skipped + 1
+        return
+    end if
     g = m.pend.g
     arr = m.items[g]
     if arr = invalid
@@ -331,6 +347,7 @@ sub ParseLine(line as String)
     arr.Push(m.pend.t + sp + m.pend.l + sp + u + sp + FormatFor(u) + sp + "m3u" + sp + "" + sp + g)
     m.pend = invalid
     m.count = m.count + 1
+    if m.count >= 40000 then m.full = true
     if m.count mod 3000 = 0 then m.top.progress = m.count
 end sub
 
