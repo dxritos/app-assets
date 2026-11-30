@@ -49,10 +49,11 @@
 
   // ---------- Engine ----------
   let ready = false;
+  let restarting = false;
   async function init() {
     brs.subscribe('sim', (event, data) => {
-      if (event === 'started') { boot.hidden = true; log(`▶ app iniciado (${mode})`); }
-      else if (event === 'closed') { log(`■ app encerrado: ${data}`); }
+      if (event === 'started') { boot.hidden = true; $('#closed').hidden = true; log(`▶ app iniciado (${mode})`); }
+      else if (event === 'closed') { log(`■ app encerrado: ${data}`); if (!restarting) $('#closed').hidden = false; }
       else if (event === 'error') { log(`✖ ${data}`, true); }
       else if (event === 'debug') { if (data?.level === 'error' || data?.level === 'warning') log(String(data.content ?? data), data.level === 'error'); }
       else if (event === 'print') { log(String(data).replace(/\n$/, '')); }
@@ -86,7 +87,9 @@
     bootText.textContent = mode === 'real' ? 'Abrindo com sua conta (playtv.farias.app.br)…' : 'Abrindo em modo demo…';
     try {
       if (!ready) await init();
+      restarting = true;
       try { brs.terminate('EXIT_USER_NAV'); } catch { /* nada rodando */ }
+      setTimeout(() => { restarting = false; }, 1500);
       const r = await fetch(`app.zip?mode=${mode}&t=${Date.now()}`);
       if (!r.ok) throw new Error(await r.text());
       const zip = await r.arrayBuffer();
@@ -108,6 +111,7 @@
   }
 
   $('#restart').addEventListener('click', run);
+  $('#reopen').addEventListener('click', run);
   $('#full').addEventListener('click', () => $('#tv').requestFullscreen?.());
   $('#shot').addEventListener('click', () => {
     const a = document.createElement('a');

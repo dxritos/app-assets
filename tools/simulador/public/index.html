@@ -29,6 +29,11 @@
         <canvas id="display" width="1920" height="1080"></canvas>
         <video id="player" crossorigin="anonymous" playsinline style="display:none"></video>
         <div class="boot" id="boot"><span class="spin"></span><span id="bootText">Iniciando o simulador…</span></div>
+        <div class="closed" id="closed" hidden>
+          <b>O app foi fechado</b>
+          <span>Na TV, ele voltaria para a tela inicial da Roku.</span>
+          <button type="button" class="btn primary" id="reopen">Abrir de novo</button>
+        </div>
       </div>
       <div class="stand"></div>
     </section>

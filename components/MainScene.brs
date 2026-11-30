@@ -99,9 +99,26 @@ end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
     if m.loading.visible then return true
-    if key = "back" and m.stack.Count() > 1
-        Pop()
+    if key = "back"
+        if m.stack.Count() > 1 then Pop() else ConfirmExit()
         return true
     end if
     return false
 end function
+
+' Voltar na tela inicial: pergunta antes de fechar o app
+sub ConfirmExit()
+    d = CreateObject("roSGNode", "StandardMessageDialog")
+    d.title = "Sair do PlayTV?"
+    d.message = ["Você pode voltar quando quiser."]
+    d.buttons = ["Continuar assistindo", "Sair"]
+    d.observeField("buttonSelected", "OnExitButton")
+    m.exitDialog = d
+    m.top.dialog = d
+end sub
+
+sub OnExitButton()
+    leave = (m.exitDialog.buttonSelected = 1)
+    m.exitDialog.close = true
+    if leave then m.global.exitApp = true
+end sub
