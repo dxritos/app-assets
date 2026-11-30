@@ -80,8 +80,9 @@ const homeIcons = {
 const homeAcc = { live: ['#FF5C7A', '#FF8A3D'], vod: ['#9B7BFF', '#5B6CFF'], series: ['#2DD4BF', '#22C55E'], settings: ['#94A3B8', '#64748B'] };
 for (const [k, d] of Object.entries(homeIcons)) {
   const [a, b2] = homeAcc[k];
-  jobs.push([`hico_${k}.png`, 120, 120, `<div style="width:120px;height:120px;border-radius:30px;background:linear-gradient(145deg,${a},${b2});box-shadow:inset 0 1px 0 rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg></div>`]);
-  jobs.push([`hcard_${k}.png`, 376, 436, `<div style="width:376px;height:436px;border-radius:26px;background:radial-gradient(420px 300px at 0% 0%, ${a}38, transparent 70%),linear-gradient(180deg,#171a24,#10121a);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.07)"></div>`]);
+  // cards/ícones com arte própria vêm de tools/gen_home_art.py (pasta art/)
+  if (k !== 'live') jobs.push([`hico_${k}.png`, 120, 120, `<div style="width:120px;height:120px;border-radius:30px;background:linear-gradient(145deg,${a},${b2});box-shadow:inset 0 1px 0 rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg></div>`]);
+  if (k === 'settings') jobs.push([`hcard_${k}.png`, 376, 436, `<div style="width:376px;height:436px;border-radius:26px;background:radial-gradient(420px 300px at 0% 0%, ${a}38, transparent 70%),linear-gradient(180deg,#171a24,#10121a);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.07)"></div>`]);
 }
 
 (async () => {
