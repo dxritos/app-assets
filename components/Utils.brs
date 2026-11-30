@@ -143,7 +143,13 @@ end function
 function ClockText() as String
     dt = CreateObject("roDateTime")
     dt.ToLocalTime()
-    return TwoDigits(dt.GetHours()) + ":" + TwoDigits(dt.GetMinutes())
+    h = dt.GetHours()
+    if GetPref("clock24", "1") = "1" then return TwoDigits(h) + ":" + TwoDigits(dt.GetMinutes())
+    suffix = " AM"
+    if h >= 12 then suffix = " PM"
+    h = h mod 12
+    if h = 0 then h = 12
+    return h.ToStr() + ":" + TwoDigits(dt.GetMinutes()) + suffix
 end function
 
 ' ---------- Itens compactos: título|pôster|url|formato|tipo|id ----------
@@ -316,3 +322,37 @@ sub ClearResume()
     sec.Delete("resume")
     sec.Flush()
 end sub
+
+' ---------- Controle parental ----------
+function IsAdultName(name as String) as Boolean
+    n = LCase(name)
+    for each k in ["adult", "xxx", "+18", "18+", "porn", "erotic", "erótic", "sexy", "playboy", "hentai", "for adults", "conteudo adulto", "conteúdo adulto"]
+        if Instr(1, n, k) > 0 then return true
+    end for
+    return false
+end function
+
+function ParentalHide() as Boolean
+    return GetPref("adult_hide", "0") = "1"
+end function
+
+function ParentalPin() as Boolean
+    return GetPref("adult_pin", "0") = "1" and GetPref("pin", "") <> ""
+end function
+
+' ---------- EPG ----------
+function B64Text(txt as String) as String
+    if txt = "" then return ""
+    ba = CreateObject("roByteArray")
+    ba.FromBase64String(txt)
+    t = ba.ToAsciiString()
+    if t = "" then return txt
+    return t
+end function
+
+function HourText(secs as Integer) as String
+    dt = CreateObject("roDateTime")
+    dt.FromSeconds(secs)
+    dt.ToLocalTime()
+    return TwoDigits(dt.GetHours()) + ":" + TwoDigits(dt.GetMinutes())
+end function

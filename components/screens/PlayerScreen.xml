@@ -15,7 +15,7 @@
 
     <Group id="loading" visible="false">
       <BusySpinner id="spinner" translation="[912,460]"/>
-      <Label id="loadingLbl" translation="[0,590]" width="1920" horizAlign="center" color="0xFFFFFFFF">
+      <Label id="loadingLbl" translation="[260,590]" width="1400" horizAlign="center" wrap="true" color="0xFFFFFFFF">
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="28"/>
       </Label>
     </Group>
@@ -64,6 +64,7 @@
     </Group>
 
     <Timer id="hideTimer" duration="5" repeat="false"/>
+    <Timer id="slowTimer" duration="20" repeat="false"/>
     <Timer id="saveTimer" duration="15" repeat="true"/>
   </children>
 </component>

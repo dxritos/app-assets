@@ -37,6 +37,25 @@ sub ExecRequest()
             res.error = "Sem detalhes."
         end if
 
+    else if req.cmd = "epg"
+        j = HttpJson(XtBase(c) + "&action=get_simple_data_table&stream_id=" + S(req.streamId))
+        if type(j) = "roAssociativeArray" and type(j.epg_listings) = "roArray"
+            nowS = CreateObject("roDateTime").AsSeconds()
+            items = []
+            for each l in j.epg_listings
+                st = S(l.start_timestamp).ToInt()
+                en = S(l.stop_timestamp).ToInt()
+                if en > nowS - 6 * 3600 and st < nowS + 14 * 3600 and en > st
+                    items.Push({ t: B64Text(S(l.title)), d: B64Text(S(l.description)), s: st, e: en })
+                end if
+            end for
+            items.SortBy("s")
+            if items.Count() > 60 then items = SliceArr(items, 0, 60)
+            res.data = items
+            res.ok = items.Count() > 0
+        end if
+        if not res.ok then res.error = "Programação indisponível para este canal."
+
     else if req.cmd = "seriesinfo"
         j = HttpJson(XtBase(c) + "&action=get_series_info&series_id=" + S(req.seriesId))
         if type(j) = "roAssociativeArray"
@@ -137,4 +156,12 @@ function HttpJson(url as String) as Dynamic
     txt = HttpGet(url, 30000)
     if txt = invalid or txt = "" then return invalid
     return ParseJson(txt)
+end function
+
+function SliceArr(a as Object, start as Integer, count as Integer) as Object
+    out = []
+    for i = start to start + count - 1
+        if i < a.Count() then out.Push(a[i])
+    end for
+    return out
 end function

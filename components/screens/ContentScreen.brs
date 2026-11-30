@@ -31,6 +31,15 @@ sub init()
     m.grid.observeField("itemSelected", "OnGridSelected")
     m.video.observeField("state", "OnVideoState")
     m.osdTimer.observeField("fire", "HideOsd")
+    m.guide = m.top.findNode("guide")
+    m.gList = m.top.findNode("gList")
+    m.gList.observeField("itemFocused", "OnGuideFocus")
+    m.guideOpen = false
+    m.epg = invalid
+    m.epgSeq = 0
+    m.epgTimer = m.top.findNode("epgTimer")
+    m.epgTimer.observeField("fire", "RefreshEpgUi")
+    m.top.findNode("gHints").hints = [{ k: "ud", t: "Ver programas" }, { k: "back", t: "Fechar" }]
 end sub
 
 ' ================= Configuração =================
@@ -53,9 +62,9 @@ sub OnParams()
             { k: "ok", t: "Assistir aqui  ·  OK de novo: tela cheia" },
             { k: "star", t: "Favoritar / remover canal" },
             { k: "lr", t: "Ir da lista para o miniplayer" },
-            { k: "back", t: "Voltar" }
+            { k: "back", t: "Voltar às categorias / fechar o player" }
         ]
-        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "star", t: "Favoritar" }, { k: "ok", t: "Informações" }, { k: "back", t: "Sair da tela cheia" }]
+        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "ok", t: "Programação" }, { k: "star", t: "Favoritar" }, { k: "back", t: "Sair da tela cheia" }]
         m.statusPos = [790, 560]
     else
         m.grid.visible = true
@@ -65,7 +74,7 @@ sub OnParams()
         gh.visible = true
         okText = "Detalhes"
         if m.kind = "series" then okText = "Ver episódios"
-        gh.hints = [{ k: "ok", t: okText }, { k: "star", t: "Favoritar" }, { k: "back", t: "Voltar" }]
+        gh.hints = [{ k: "ok", t: okText }, { k: "star", t: "Favoritar" }, { k: "back", t: "Categorias" }]
         m.statusPos = [890, 520]
     end if
 
@@ -130,14 +139,28 @@ sub OnGroups()
     fav.HDPosterUrl = "pkg:/images/ic_star_cat.png"
     fav.description = LoadFavs(m.kind).Count().ToStr()
     total = 0
+    m.catMap = []
+    m.excluded = []
+    m.adultIdx = []
+    hide = ParentalHide()
+    gi = -1
     for each g in groups.getChildren(-1, 0)
-        n = root.CreateChild("ContentNode")
-        n.title = g.title
-        n.description = g.description
-        total = total + g.description.ToInt()
+        gi = gi + 1
+        adult = IsAdultName(g.title)
+        if adult then m.adultIdx.Push(gi)
+        if adult and hide
+            m.excluded.Push(gi)
+        else
+            n = root.CreateChild("ContentNode")
+            n.title = g.title
+            n.description = g.description
+            if adult then n.releaseDate = "adult"
+            m.catMap.Push(gi)
+            total = total + g.description.ToInt()
+        end if
     end for
     m.cats.content = root
-    info = FormatCount(groups.getChildCount()) + " categorias"
+    info = FormatCount(m.catMap.Count()) + " categorias"
     if total > 0 then info = info + "  ·  " + FormatCount(total) + " itens"
     m.top.findNode("sectionInfo").text = info
     if LoadFavs(m.kind).Count() > 0
@@ -160,7 +183,50 @@ sub OnCatSelected()
     end if
 end sub
 
+function SearchExclude() as Object
+    ex = []
+    for each x in m.excluded
+        ex.Push(x)
+    end for
+    if ParentalPin() and m.adultUnlocked <> true
+        for each x in m.adultIdx
+            ex.Push(x)
+        end for
+    end if
+    return ex
+end function
+
+sub AskAdultPin(i as Integer)
+    d = CreateObject("roSGNode", "StandardPinPadDialog")
+    d.title = "Conteúdo protegido"
+    d.message = ["Digite o PIN do controle parental."]
+    d.buttons = ["OK", "Cancelar"]
+    d.observeField("buttonSelected", "OnAdultPin")
+    m.pendingCat = i
+    m.pinDialog = d
+    m.top.getScene().dialog = d
+end sub
+
+sub OnAdultPin()
+    d = m.pinDialog
+    ok = (d.buttonSelected = 0) and S(d.pin) = GetPref("pin", "")
+    wrong = (d.buttonSelected = 0) and not ok
+    d.close = true
+    RestoreFocus()
+    if ok
+        m.adultUnlocked = true
+        m.focusAfterLoad = true
+        SelectCategory(m.pendingCat)
+    else if wrong
+        Toast("PIN incorreto")
+    end if
+end sub
+
 sub SelectCategory(i as Integer)
+    if i > 0 and m.cats.content.getChild(i).releaseDate = "adult" and ParentalPin() and m.adultUnlocked <> true
+        AskAdultPin(i)
+        return
+    end if
     if m.searching
         m.searching = false
         m.top.findNode("searchLbl").text = "Pesquisar em " + m.sectionName
@@ -179,7 +245,7 @@ sub SelectCategory(i as Integer)
     else
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando...", true)
-        m.catalog.request = { type: "cat", index: i - 1, seq: m.seq }
+        m.catalog.request = { type: "cat", index: m.catMap[i - 1], seq: m.seq }
     end if
 end sub
 
@@ -244,7 +310,7 @@ sub OnSearchButton()
     scope = -1
     scopeName = m.sectionName
     if b = 1 and m.selCat > 0
-        scope = m.selCat - 1
+        scope = m.catMap[m.selCat - 1]
         scopeName = m.cats.content.getChild(m.selCat).title
     end if
     m.query = q
@@ -256,7 +322,7 @@ sub OnSearchButton()
     m.seq = m.seq + 1
     SetItems(CreateObject("roSGNode", "ContentNode"), "")
     ShowStatus("Pesquisando...", true)
-    m.catalog.request = { type: "search", query: q, index: scope, seq: m.seq }
+    m.catalog.request = { type: "search", query: q, index: scope, seq: m.seq, exclude: SearchExclude() }
 end sub
 
 sub ClearSearch()
@@ -299,7 +365,113 @@ sub PlayChannel(list as Object, idx as Integer)
     m.top.findNode("pvSub").text = sub2
     m.top.findNode("pvLive").visible = true
     m.top.findNode("pvLiveLbl").visible = true
+    LoadEpg(item)
     if m.fs then ShowOsd()
+end sub
+
+' ================= Guia de programação (EPG) =================
+sub LoadEpg(item as Object)
+    m.epg = invalid
+    m.epgSeq = m.epgSeq + 1
+    RefreshEpgUi()
+    if item.shortDescriptionLine2 = "live" and item.id <> ""
+        m.epgTask = RunTask({ cmd: "epg", streamId: item.id, seq: m.epgSeq }, "OnEpg")
+    end if
+end sub
+
+sub OnEpg(ev as Object)
+    r = ev.getData()
+    if r.seq <> m.epgSeq then return
+    if r.ok then m.epg = r.data else m.epg = invalid
+    RefreshEpgUi()
+    m.epgTimer.control = "start"
+    if m.guideOpen then OpenGuide()
+end sub
+
+function EpgNowIndex() as Integer
+    if m.epg = invalid then return -1
+    nowS = CreateObject("roDateTime").AsSeconds()
+    for i = 0 to m.epg.Count() - 1
+        if m.epg[i].s <= nowS and nowS < m.epg[i].e then return i
+    end for
+    return -1
+end function
+
+sub RefreshEpgUi()
+    i = EpgNowIndex()
+    pv = m.top.findNode("pvEpg")
+    osd = m.top.findNode("osdEpg")
+    if i < 0
+        pv.visible = false
+        osd.visible = false
+        return
+    end if
+    cur = m.epg[i]
+    nowS = CreateObject("roDateTime").AsSeconds()
+    frac = (nowS - cur.s) / (cur.e - cur.s)
+    nowTxt = "Agora  " + HourText(cur.s) + " - " + HourText(cur.e) + "   " + cur.t
+    nextTxt = ""
+    if i + 1 < m.epg.Count() then nextTxt = "A seguir  " + HourText(m.epg[i + 1].s) + "   " + m.epg[i + 1].t
+    m.top.findNode("pvNow").text = nowTxt
+    m.top.findNode("pvNext").text = nextTxt
+    m.top.findNode("pvProg").width = Int(770 * frac)
+    m.top.findNode("osdNow").text = nowTxt
+    m.top.findNode("osdNext").text = nextTxt
+    m.top.findNode("osdProg").width = Int(400 * frac)
+    pv.visible = true
+    osd.visible = true
+end sub
+
+sub OpenGuide()
+    if m.playList = invalid then return
+    item = m.playList.getChild(m.playIdx)
+    m.guideOpen = true
+    HideOsd()
+    m.guide.visible = true
+    m.top.findNode("gChannel").text = UCase(item.TitleSeason + "  ·  " + item.title)
+    empty = m.top.findNode("gEmpty")
+    if m.epg = invalid
+        m.gList.content = CreateObject("roSGNode", "ContentNode")
+        empty.visible = true
+        if item.shortDescriptionLine2 = "live" then empty.text = "Carregando a programação..." + Chr(10) + "Se não aparecer, o servidor não envia guia para este canal." else empty.text = "Esta lista não traz guia de programação."
+        m.top.findNode("gDesc").text = ""
+        m.keyTrap.setFocus(true)
+        return
+    end if
+    empty.visible = false
+    nowIdx = EpgNowIndex()
+    root = CreateObject("roSGNode", "ContentNode")
+    for i = 0 to m.epg.Count() - 1
+        p = m.epg[i]
+        n = root.CreateChild("ContentNode")
+        n.title = p.t
+        n.description = HourText(p.s)
+        st = "next"
+        if nowIdx >= 0 and i < nowIdx then st = "past"
+        if i = nowIdx then st = "now"
+        n.shortDescriptionLine1 = st
+    end for
+    m.gList.content = root
+    if nowIdx > 0 then m.gList.jumpToItem = nowIdx
+    m.gList.setFocus(true)
+    OnGuideFocus()
+end sub
+
+sub OnGuideFocus()
+    if m.epg = invalid then return
+    i = m.gList.itemFocused
+    if i < 0 or i >= m.epg.Count() then return
+    p = m.epg[i]
+    d = HourText(p.s) + " - " + HourText(p.e)
+    if p.d <> "" then d = d + "   " + p.d
+    m.top.findNode("gDesc").text = d
+end sub
+
+sub CloseGuide()
+    m.guideOpen = false
+    m.guide.visible = false
+    m.keyTrap.setFocus(true)
+    ShowOsd()
 end sub
 
 sub OnVideoState()
@@ -311,8 +483,33 @@ sub OnVideoState()
         msg.text = "Carregando canal..."
     else if st = "error"
         msg.text = "Não foi possível abrir este canal." + Chr(10) + "Tente outro."
-        if m.fs then ExitFullscreen()
+        if m.fs
+            ShowOsd()
+            m.top.findNode("osdSub").text = "Não foi possível abrir este canal. Use os direcionais para trocar."
+        end if
     end if
+end sub
+
+' Fecha o miniplayer sem sair da tela
+sub StopPreview()
+    if m.playList <> invalid
+        old = m.playList.getChild(m.playIdx)
+        if old <> invalid then SetFlag(old, "play", false)
+    end if
+    m.playList = invalid
+    m.playIdx = -1
+    m.video.control = "stop"
+    m.epg = invalid
+    m.epgSeq = m.epgSeq + 1
+    m.epgTimer.control = "stop"
+    m.top.findNode("pvMsg").text = "Player fechado." + Chr(10) + "Escolha um canal e aperte OK"
+    m.top.findNode("pvTitle").text = ""
+    m.top.findNode("pvSub").text = ""
+    m.top.findNode("pvLive").visible = false
+    m.top.findNode("pvLiveLbl").visible = false
+    m.top.findNode("pvEpg").visible = false
+    if m.area = "preview" then m.area = "items"
+    RestoreFocus()
 end sub
 
 sub StopVideo()
@@ -334,6 +531,10 @@ sub EnterFullscreen()
 end sub
 
 sub ExitFullscreen()
+    if m.guideOpen
+        m.guideOpen = false
+        m.guide.visible = false
+    end if
     m.fs = false
     HideOsd()
     m.preview.translation = [1110, 40]
@@ -503,7 +704,18 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
 
     ' ---- Tela cheia ----
+    if m.fs and m.guideOpen
+        if key = "back" or key = "OK" or key = "left"
+            CloseGuide()
+        end if
+        return true
+    end if
+
     if m.fs
+        if key = "OK"
+            OpenGuide()
+            return true
+        end if
         if key = "back" or key = "left" or key = "right"
             if key = "back" then ExitFullscreen()
             return true
@@ -583,6 +795,27 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         end if
     end if
 
+    ' Voltar em camadas: lista/grade -> categorias -> fecha player -> sai da seção
+    if key = "back"
+        if m.area = "items" and m.searching
+            ClearSearch()
+            return true
+        else if m.area = "items" or m.area = "search"
+            m.area = "cats"
+            RestoreFocus()
+            return true
+        else if m.area = "preview"
+            StopPreview()
+            return true
+        else if m.area = "cats" and m.isLive and m.playList <> invalid
+            StopPreview()
+            return true
+        end if
+    end if
+    if key = "play" and m.isLive and m.playList <> invalid
+        if m.video.state = "paused" then m.video.control = "resume" else m.video.control = "pause"
+        return true
+    end if
     if key = "back" and m.searching
         ClearSearch()
         return true

@@ -24,9 +24,6 @@
     </Label>
     <MarkupGrid id="tiles" translation="[80,410]" itemComponentName="HomeTile"
       numColumns="4" numRows="1" itemSize="[400,460]" itemSpacing="[40,0]" drawFocusFeedback="false"/>
-    <Label id="account" translation="[80,960]" width="1760" color="0x5D6680FF">
-      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>
-    </Label>
     <Timer id="clockTimer" duration="20" repeat="true"/>
   </children>
 </component>

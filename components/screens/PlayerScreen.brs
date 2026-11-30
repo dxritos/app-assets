@@ -16,6 +16,8 @@ sub init()
     m.video.observeField("position", "OnPosition")
     m.video.observeField("bufferingStatus", "OnBuffering")
     m.hideTimer.observeField("fire", "HideUi")
+    m.slowTimer = m.top.findNode("slowTimer")
+    m.slowTimer.observeField("fire", "OnSlow")
     m.saveTimer.observeField("fire", "SavePos")
     m.pickerList.observeField("itemSelected", "OnPick")
     m.btnIndex = 1
@@ -67,6 +69,7 @@ end sub
 ' ---------- Estado / progresso ----------
 sub OnState()
     st = m.video.state
+    if st <> "buffering" then m.slowTimer.control = "stop"
     if st = "playing"
         m.loading.visible = false
         if m.pendingSeek > 0
@@ -81,14 +84,21 @@ sub OnState()
         m.hideTimer.control = "stop"
     else if st = "buffering"
         ShowLoading("Carregando...")
+        m.slowTimer.control = "stop"
+        m.slowTimer.control = "start"
     else if st = "error"
         m.loading.visible = false
         ShowLoading("Não foi possível reproduzir este conteúdo." + Chr(10) + m.video.errorMsg)
         m.top.findNode("spinner").visible = false
     else if st = "finished"
         SaveResume(m.item.url, 0, 0)
-        if HasNext() then PlayIndex(m.index + 1, 0) else Navigate({ action: "back" })
+        if HasNext() and GetPref("autonext", "1") = "1" then PlayIndex(m.index + 1, 0) else Navigate({ action: "back" })
     end if
+end sub
+
+sub OnSlow()
+    if m.video.state <> "buffering" then return
+    m.top.findNode("loadingLbl").text = "Está demorando mais que o normal." + Chr(10) + "O servidor pode estar lento ou o formato do arquivo não é compatível." + Chr(10) + "Aperte VOLTAR para escolher outro."
 end sub
 
 sub ShowLoading(t as String)
@@ -100,7 +110,7 @@ end sub
 
 sub OnBuffering()
     b = m.video.bufferingStatus
-    if b <> invalid and m.video.state = "buffering" then m.top.findNode("loadingLbl").text = "Carregando... " + S(b.percentage) + "%"
+    if b <> invalid and m.video.state = "buffering" and m.slowTimer.control <> "stop" then m.top.findNode("loadingLbl").text = "Carregando... " + S(b.percentage) + "%"
 end sub
 
 sub OnPosition()

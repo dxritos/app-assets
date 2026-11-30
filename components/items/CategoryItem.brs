@@ -3,6 +3,24 @@ sub init()
 end sub
 
 ' Estados: normal | selecionada (barra lateral + fundo sutil) | com foco (fundo roxo sólido)
+sub Layout()
+    w = m.top.width
+    if w <= 0 then return
+    m.top.findNode("bg").width = w
+    m.top.findNode("count").translation = [w - 200, 0]
+    m.top.findNode("count").width = 180
+    OnContent()
+end sub
+
+function FocusArea() as String
+    c = m.top.itemContent
+    if c <> invalid
+        p = c.getParent()
+        if p <> invalid and p.shortDescriptionLine2 <> "" then return p.shortDescriptionLine2
+    end if
+    return "cats"
+end function
+
 sub OnContent()
     c = m.top.itemContent
     if c = invalid then return
@@ -15,12 +33,15 @@ sub OnContent()
         icon.uri = c.HDPosterUrl
         icon.visible = true
         nameLbl.translation = [72, 0]
-        nameLbl.width = 254
     else
         icon.visible = false
         nameLbl.translation = [26, 0]
-        nameLbl.width = 280
     end if
+    w = m.top.width
+    if w <= 0 then w = 412
+    countW = 92
+    if c.description <> "" and Len(c.description) > 5 then countW = 180
+    nameLbl.width = w - nameLbl.translation[0] - countW - 30
     Paint()
 end sub
 
@@ -28,7 +49,7 @@ sub Paint()
     c = m.top.itemContent
     if c = invalid then return
     cursor = m.top.focusPercent > 0.5
-    focused = cursor and (m.global.focusArea = "cats")
+    focused = cursor and (m.global.focusArea = FocusArea())
     selected = (c.shortDescriptionLine1 = "sel")
     bg = m.top.findNode("bg")
     nameLbl = m.top.findNode("name")

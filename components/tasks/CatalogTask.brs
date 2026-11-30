@@ -41,7 +41,7 @@ sub ExecCatalog()
             if f = "request"
                 req = msg.getData()
                 if req.type = "search"
-                    list = Search(LCase(S(req.query).Trim()), req.index)
+                    list = Search(LCase(S(req.query).Trim()), req.index, req.exclude)
                 else
                     list = CategoryItems(req.index)
                 end if
@@ -70,16 +70,24 @@ function CategoryItems(idx as Integer) as Dynamic
     return list
 end function
 
-function Search(q as String, idx as Integer) as Dynamic
+function Search(q as String, idx as Integer, exclude as Dynamic) as Dynamic
     if q = "" then return []
+    ex = {}
+    exIds = {}
+    if type(exclude) = "roArray"
+        for each x in exclude
+            ex[x.ToStr()] = true
+            if m.kind <> "m3u" and x < m.ids.Count() then exIds[m.ids[x]] = true
+        end for
+    end if
     pools = []
     if idx >= 0
         p = CategoryItems(idx)
         if p = invalid then return invalid
         pools.Push(p)
     else if m.kind = "m3u"
-        for each n in m.names
-            pools.Push(m.items[n])
+        for i = 0 to m.names.Count() - 1
+            if ex[i.ToStr()] <> true then pools.Push(m.items[m.names[i]])
         end for
     else
         if m.all = invalid
@@ -94,7 +102,11 @@ function Search(q as String, idx as Integer) as Dynamic
     for each pool in pools
         for each it in pool
             t = LCase(Left(it, Instr(1, it, m.SEP) - 1))
-            if Instr(1, t, q) > 0
+            if Instr(1, t, q) > 0 and exIds.Count() > 0
+                f = it.Split(m.SEP)
+                if f.Count() > 6 and exIds[f[6]] = true then t = ""
+            end if
+            if t <> "" and Instr(1, t, q) > 0
                 out.Push(it)
                 if out.Count() >= 400 then return out
             end if
@@ -140,14 +152,14 @@ function FetchXtream(extra as String) as Dynamic
     for each st in j
         if m.kind = "live"
             id = S(st.stream_id)
-            out.Push(S(st.name) + sp + S(st.stream_icon) + sp + base + "/live" + up + id + ".m3u8" + sp + "hls" + sp + "live" + sp + id)
+            out.Push(S(st.name) + sp + S(st.stream_icon) + sp + base + "/live" + up + id + ".m3u8" + sp + "hls" + sp + "live" + sp + id + sp + S(st.category_id))
         else if m.kind = "vod"
             id = S(st.stream_id)
             ext = S(st.container_extension)
             if ext = "" then ext = "mp4"
-            out.Push(S(st.name) + sp + S(st.stream_icon) + sp + base + "/movie" + up + id + "." + ext + sp + FormatFor("x." + ext) + sp + "vod" + sp + id)
+            out.Push(S(st.name) + sp + S(st.stream_icon) + sp + base + "/movie" + up + id + "." + ext + sp + FormatFor("x." + ext) + sp + "vod" + sp + id + sp + S(st.category_id))
         else
-            out.Push(S(st.name) + sp + S(st.cover) + sp + "" + sp + "" + sp + "series" + sp + S(st.series_id))
+            out.Push(S(st.name) + sp + S(st.cover) + sp + "" + sp + "" + sp + "series" + sp + S(st.series_id) + sp + S(st.category_id))
         end if
     end for
     return out

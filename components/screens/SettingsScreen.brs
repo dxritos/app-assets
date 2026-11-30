@@ -1,44 +1,140 @@
+' Configurações. Menu (esquerda) -> painel (direita). Preferências e Controle parental têm opções interativas.
 sub init()
+    m.keyTrap = m.top.findNode("keyTrap")
     m.menu = m.top.findNode("menu")
+    m.opts = m.top.findNode("opts")
     m.menu.observeField("itemFocused", "ShowPanel")
-    m.menu.observeField("itemSelected", "OnSelect")
-    m.top.findNode("hints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: "Confirmar" }, { k: "back", t: "Voltar" }]
+    m.menu.observeField("itemSelected", "OnMenuSelect")
+    m.opts.observeField("itemSelected", "OnOptSelect")
+    m.area = "menu"
+    m.parentalUnlocked = false
+    m.pages = [
+        { id: "account", t: "Minha conta" },
+        { id: "device", t: "Este aparelho" },
+        { id: "prefs", t: "Preferências" },
+        { id: "parental", t: "Controle parental" },
+        { id: "lists", t: "Trocar de lista" },
+        { id: "about", t: "Sobre o PlayTV" }
+    ]
 end sub
 
 sub OnParams()
     m.ui = m.top.params.userInfo
     if type(m.ui) <> "roAssociativeArray" then m.ui = {}
     m.listName = S(m.top.params.name)
-    BuildMenu()
+    root = CreateObject("roSGNode", "ContentNode")
+    for each pg in m.pages
+        n = root.CreateChild("ContentNode")
+        n.title = pg.t
+    end for
+    m.menu.content = root
+    ShowPanel()
 end sub
 
 sub OnActive()
-    if m.top.active
+    if m.top.active then SetArea(m.area)
+end sub
+
+sub SetArea(a as String)
+    m.area = a
+    if a = "opts"
+        m.global.focusArea = "opts"
+        m.opts.setFocus(true)
+        m.top.findNode("hints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: "Alterar" }, { k: "lr", t: "Voltar ao menu" }]
+    else
         m.global.focusArea = "cats"
         m.menu.setFocus(true)
+        hint = "Abrir"
+        m.top.findNode("hints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: hint }, { k: "back", t: "Voltar" }]
     end if
 end sub
 
-sub BuildMenu()
-    m.items = [
-        { id: "account", t: "Minha conta" },
-        { id: "device", t: "Este aparelho" },
-        { id: "lists", t: "Trocar de lista" },
-        { id: "autoopen", t: "Abrir última lista" },
-        { id: "favs", t: "Limpar favoritos" },
-        { id: "resume", t: "Limpar histórico" },
-        { id: "about", t: "Sobre o PlayTV" }
-    ]
-    root = CreateObject("roSGNode", "ContentNode")
-    for each it in m.items
-        n = root.CreateChild("ContentNode")
-        n.title = it.t
-        if it.id = "autoopen" then n.description = OnOff(GetPref("autoopen", "1") = "1")
-    end for
-    focused = m.menu.itemFocused
-    m.menu.content = root
-    if focused > 0 then m.menu.jumpToItem = focused
-    ShowPanel()
+function PageId() as String
+    i = m.menu.itemFocused
+    if i < 0 or i >= m.pages.Count() then return ""
+    return m.pages[i].id
+end function
+
+' ---------------- painel ----------------
+sub ShowPanel()
+    id = PageId()
+    if id = "" then return
+    m.top.findNode("feedback").text = ""
+    c = m.global.creds
+    if c = invalid then c = {}
+    rows = []
+    desc = ""
+    qr = false
+    m.optList = invalid
+    if id = "account"
+        desc = "Dados da lista que está aberta agora."
+        if c.mode = "xtream"
+            rows.Push(["Lista", m.listName])
+            rows.Push(["Tipo", "Xtream Codes"])
+            rows.Push(["Servidor", HostOnly(S(c.dns))])
+            rows.Push(["Usuário", S(c.user)])
+            rows.Push(["Vencimento", ExpText()])
+            if S(m.ui.maxCon) <> "" then rows.Push(["Conexões simultâneas", S(m.ui.maxCon)])
+        else
+            rows.Push(["Lista", m.listName])
+            rows.Push(["Tipo", "Lista M3U"])
+            rows.Push(["Endereço", HostOnly(S(c.url))])
+        end if
+    else if id = "device"
+        desc = "Use estes dados em playtv.farias.app.br para gerenciar as listas pelo celular."
+        k = GetDeviceKey()
+        rows.Push(["Endereço MAC", GetDeviceMac()])
+        rows.Push(["Senha do dispositivo", Left(k, 3) + " " + Mid(k, 4)])
+        rows.Push(["Site", "playtv.farias.app.br"])
+        qr = true
+    else if id = "prefs"
+        desc = "Ajuste o funcionamento do app. Aperte OK no item para alterar."
+        clock = "24 horas"
+        if GetPref("clock24", "1") <> "1" then clock = "12 horas (AM/PM)"
+        m.optList = [
+            { id: "autoopen", t: "Abrir a última lista ao ligar", v: OnOff(GetPref("autoopen", "1") = "1") },
+            { id: "autonext", t: "Tocar o próximo episódio automaticamente", v: OnOff(GetPref("autonext", "1") = "1") },
+            { id: "clock24", t: "Formato do relógio", v: clock },
+            { id: "favs", t: "Limpar favoritos desta lista", v: "" },
+            { id: "resume", t: "Limpar histórico (continuar assistindo)", v: "" }
+        ]
+    else if id = "parental"
+        desc = "Oculte ou proteja com PIN as categorias adultas (detectadas pelo nome: Adultos, XXX, +18...)."
+        pinState = "Não definido"
+        if GetPref("pin", "") <> "" then pinState = "Definido"
+        m.optList = [
+            { id: "adult_hide", t: "Ocultar categorias adultas", v: OnOff(ParentalHide()) },
+            { id: "adult_pin", t: "Pedir PIN para abrir categorias adultas", v: OnOff(GetPref("adult_pin", "0") = "1") },
+            { id: "pin", t: "PIN de 4 dígitos", v: pinState }
+        ]
+    else if id = "lists"
+        desc = "Aperte OK para voltar à tela com todas as listas deste aparelho."
+        rows.Push(["Lista atual", m.listName])
+    else if id = "about"
+        desc = "Player IPTV para Roku, com listas gerenciadas pelo celular."
+        rows.Push(["Versão", CreateObject("roAppInfo").GetVersion()])
+        rows.Push(["Aparelho", CreateObject("roDeviceInfo").GetModelDisplayName()])
+        rows.Push(["Site", "playtv.farias.app.br"])
+    end if
+    m.top.findNode("pTitle").text = m.pages[m.menu.itemFocused].t
+    m.top.findNode("pDesc").text = desc
+    m.top.findNode("qrBox").visible = qr
+    DrawRows(rows)
+    if m.optList <> invalid
+        root = CreateObject("roSGNode", "ContentNode")
+        root.shortDescriptionLine2 = "opts"
+        for each o in m.optList
+            n = root.CreateChild("ContentNode")
+            n.title = o.t
+            n.description = o.v
+        end for
+        keep = m.opts.itemFocused
+        m.opts.content = root
+        if m.area = "opts" and keep > 0 and keep < m.optList.Count() then m.opts.jumpToItem = keep
+        m.opts.visible = true
+    else
+        m.opts.visible = false
+    end if
 end sub
 
 function OnOff(v as Boolean) as String
@@ -46,76 +142,13 @@ function OnOff(v as Boolean) as String
     return "Não"
 end function
 
-sub ShowPanel()
-    i = m.menu.itemFocused
-    if i < 0 or i >= m.items.Count() then return
-    id = m.items[i].id
-    c = m.global.creds
-    if c = invalid then c = {}
-    rows = []
-    desc = ""
-    action = ""
-    qr = false
-    if id = "account"
-        desc = "Dados da lista que está aberta agora."
-        tipo = "Lista M3U"
-        if c.mode = "xtream" then tipo = "Xtream Codes"
-        rows.Push(["Lista", m.listName])
-        rows.Push(["Tipo", tipo])
-        if c.mode = "xtream"
-            rows.Push(["Servidor", HostOnly(S(c.dns))])
-            rows.Push(["Usuário", S(c.user)])
-        else
-            rows.Push(["Endereço", HostOnly(S(c.url))])
-        end if
-        exp = "Ilimitado"
-        if S(m.ui.exp).ToInt() > 0
-            dt = CreateObject("roDateTime")
-            dt.FromSeconds(S(m.ui.exp).ToInt())
-            dt.ToLocalTime()
-            exp = TwoDigits(dt.GetDayOfMonth()) + "/" + TwoDigits(dt.GetMonth()) + "/" + dt.GetYear().ToStr()
-        end if
-        if c.mode = "xtream"
-            rows.Push(["Vencimento", exp])
-            if S(m.ui.maxCon) <> "" then rows.Push(["Conexões", S(m.ui.maxCon)])
-        end if
-    else if id = "device"
-        desc = "Use estes dados em playtv.farias.app.br para gerenciar as listas pelo celular."
-        k = GetDeviceKey()
-        rows.Push(["Endereço MAC", GetDeviceMac()])
-        rows.Push(["Senha", Left(k, 3) + " " + Mid(k, 4)])
-        rows.Push(["Site", "playtv.farias.app.br"])
-        qr = true
-    else if id = "lists"
-        desc = "Volta para a tela inicial com todas as listas cadastradas neste aparelho."
-        action = "Ir para minhas listas"
-    else if id = "autoopen"
-        on = GetPref("autoopen", "1") = "1"
-        desc = "Quando ligado, o app abre direto a última lista usada ao iniciar."
-        rows.Push(["Situação atual", OnOff(on)])
-        if on then action = "Desligar" else action = "Ligar"
-    else if id = "favs"
-        desc = "Remove os canais, filmes e séries favoritados desta lista."
-        action = "Limpar favoritos"
-    else if id = "resume"
-        desc = "Apaga o continuar assistindo: posições salvas de filmes e episódios."
-        action = "Limpar histórico"
-    else if id = "about"
-        desc = "Player IPTV para Roku. Listas gerenciadas pelo celular."
-        info = CreateObject("roAppInfo")
-        di = CreateObject("roDeviceInfo")
-        rows.Push(["Versão", info.GetVersion()])
-        rows.Push(["Aparelho", di.GetModelDisplayName()])
-        rows.Push(["Site", "playtv.farias.app.br"])
-    end if
-    m.top.findNode("pTitle").text = m.items[i].t
-    m.top.findNode("pDesc").text = desc
-    m.top.findNode("qrBox").visible = qr
-    DrawRows(rows)
-    a = m.top.findNode("action")
-    a.visible = action <> ""
-    m.top.findNode("actionLbl").text = action + "   (OK)"
-end sub
+function ExpText() as String
+    if S(m.ui.exp).ToInt() <= 0 then return "Ilimitado"
+    dt = CreateObject("roDateTime")
+    dt.FromSeconds(S(m.ui.exp).ToInt())
+    dt.ToLocalTime()
+    return TwoDigits(dt.GetDayOfMonth()) + "/" + TwoDigits(dt.GetMonth()) + "/" + dt.GetYear().ToStr()
+end function
 
 function HostOnly(u as String) as String
     i = Instr(1, u, "://")
@@ -125,42 +158,127 @@ function HostOnly(u as String) as String
     return u
 end function
 
+' Linhas em duas colunas (rótulo pequeno + valor)
 sub DrawRows(rows as Object)
     g = m.top.findNode("rows")
     g.removeChildrenIndex(g.getChildCount(), 0)
-    y = 0
-    for each r in rows
+    for i = 0 to rows.Count() - 1
+        r = rows[i]
+        col = i mod 2
+        lin = Int(i / 2)
+        x = col * 440
+        y = lin * 104
         k = g.createChild("Label")
-        k.translation = [0, y]
+        k.translation = [x, y]
         k.text = UCase(r[0])
         k.color = "0x6A6F7CFF"
-        f1 = CreateObject("roSGNode", "Font") : f1.uri = "pkg:/fonts/Inter-Bold.otf" : f1.size = 20
+        f1 = CreateObject("roSGNode", "Font") : f1.uri = "pkg:/fonts/Inter-Bold.otf" : f1.size = 19
         k.font = f1
         v = g.createChild("Label")
-        v.translation = [0, y + 30]
-        v.width = 740
+        v.translation = [x, y + 30]
+        v.width = 420
         v.text = r[1]
         v.color = "0xFFFFFFFF"
-        f2 = CreateObject("roSGNode", "Font") : f2.uri = "pkg:/fonts/Inter-Bold.otf" : f2.size = 34
+        f2 = CreateObject("roSGNode", "Font") : f2.uri = "pkg:/fonts/Inter-Bold.otf" : f2.size = 32
         v.font = f2
-        y = y + 96
     end for
 end sub
 
-sub OnSelect()
-    id = m.items[m.menu.itemSelected].id
+' ---------------- ações ----------------
+sub OnMenuSelect()
+    id = PageId()
     if id = "lists"
         Navigate({ action: "root" })
-    else if id = "autoopen"
-        if GetPref("autoopen", "1") = "1" then SetPref("autoopen", "0") else SetPref("autoopen", "1")
-        BuildMenu()
+    else if m.optList <> invalid
+        SetArea("opts")
+    end if
+end sub
+
+sub OnOptSelect()
+    o = m.optList[m.opts.itemSelected]
+    page = PageId()
+    if page = "parental" and GetPref("pin", "") <> "" and not m.parentalUnlocked
+        m.pendingOpt = o.id
+        AskPin("Digite o PIN", "Para alterar o controle parental.", "unlock")
+        return
+    end if
+    RunOpt(o.id)
+end sub
+
+sub RunOpt(id as String)
+    if id = "autoopen" or id = "autonext"
+        TogglePref(id, "1")
+    else if id = "clock24"
+        TogglePref("clock24", "1")
     else if id = "favs"
         Confirm("Limpar favoritos?", "Os favoritos desta lista serão removidos.", "favs")
     else if id = "resume"
         Confirm("Limpar histórico?", "As posições de filmes e episódios serão apagadas.", "resume")
+    else if id = "adult_hide"
+        TogglePref("adult_hide", "0")
+    else if id = "adult_pin"
+        if GetPref("pin", "") = ""
+            m.afterPinSet = "adult_pin"
+            AskPin("Crie um PIN", "4 dígitos para proteger o conteúdo adulto.", "new")
+        else
+            TogglePref("adult_pin", "0")
+        end if
+    else if id = "pin"
+        AskPin("Novo PIN", "Digite 4 dígitos.", "new")
     end if
 end sub
 
+sub TogglePref(key as String, def as String)
+    if GetPref(key, def) = "1" then SetPref(key, "0") else SetPref(key, "1")
+    ShowPanel()
+    Feedback("Preferência salva.")
+end sub
+
+sub Feedback(t as String)
+    m.top.findNode("feedback").text = t
+end sub
+
+' ---------------- PIN ----------------
+sub AskPin(title as String, msg as String, mode as String)
+    d = CreateObject("roSGNode", "StandardPinPadDialog")
+    d.title = title
+    d.message = [msg]
+    d.buttons = ["OK", "Cancelar"]
+    d.observeField("buttonSelected", "OnPinButton")
+    m.pinMode = mode
+    m.pinDialog = d
+    m.top.getScene().dialog = d
+end sub
+
+sub OnPinButton()
+    d = m.pinDialog
+    okBtn = (d.buttonSelected = 0)
+    pin = S(d.pin)
+    d.close = true
+    SetArea(m.area)
+    if not okBtn then return
+    if Len(pin) <> 4
+        Feedback("O PIN precisa ter 4 dígitos.")
+        return
+    end if
+    if m.pinMode = "unlock"
+        if pin = GetPref("pin", "")
+            m.parentalUnlocked = true
+            RunOpt(m.pendingOpt)
+        else
+            Feedback("PIN incorreto.")
+        end if
+    else
+        SetPref("pin", pin)
+        m.parentalUnlocked = true
+        if m.afterPinSet = "adult_pin" then SetPref("adult_pin", "1")
+        m.afterPinSet = ""
+        ShowPanel()
+        Feedback("PIN salvo.")
+    end if
+end sub
+
+' ---------------- confirmação ----------------
 sub Confirm(title as String, msg as String, what as String)
     d = CreateObject("roSGNode", "StandardMessageDialog")
     d.title = title
@@ -175,10 +293,22 @@ end sub
 sub OnConfirm()
     ok = (m.dialog.buttonSelected = 0)
     m.dialog.close = true
+    SetArea(m.area)
     if ok
         if m.confirmWhat = "favs" then ClearFavs()
         if m.confirmWhat = "resume" then ClearResume()
-        m.top.findNode("pDesc").text = "Pronto! Dados apagados."
+        Feedback("Pronto, dados apagados.")
     end if
-    m.menu.setFocus(true)
 end sub
+
+function onKeyEvent(key as String, press as Boolean) as Boolean
+    if not press then return false
+    if m.area = "menu" and key = "right" and m.optList <> invalid
+        SetArea("opts")
+        return true
+    else if m.area = "opts" and (key = "left" or key = "back")
+        SetArea("menu")
+        return true
+    end if
+    return false
+end function

@@ -28,6 +28,7 @@ end sub
 
 sub UpdateClock()
     m.clock.text = ClockText()
+    if m.listName <> invalid then UpdateGreeting()
     dt = CreateObject("roDateTime")
     dt.ToLocalTime()
     days = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"]
@@ -39,19 +40,17 @@ sub OnParams()
     if type(ui) <> "roAssociativeArray" then ui = {}
     m.userInfo = ui
     m.listName = S(m.top.params.name)
-    user = S(ui.username)
-    if user = "" then m.top.findNode("greet").text = "Olá!" else m.top.findNode("greet").text = "Olá, " + user + "!"
-    listName = S(m.top.params.name)
-    exp = "Ilimitado"
-    if S(ui.exp).ToInt() > 0
-        dt = CreateObject("roDateTime")
-        dt.FromSeconds(S(ui.exp).ToInt())
-        dt.ToLocalTime()
-        exp = TwoDigits(dt.GetDayOfMonth()) + "/" + TwoDigits(dt.GetMonth()) + "/" + dt.GetYear().ToStr()
-    end if
-    txt = "Lista: " + listName + "     Conta: " + user + "     Vencimento: " + exp
-    if S(ui.maxCon) <> "" then txt = txt + "     Conexões: " + S(ui.maxCon)
-    m.top.findNode("account").text = txt
+    UpdateGreeting()
+end sub
+
+sub UpdateGreeting()
+    dt = CreateObject("roDateTime")
+    dt.ToLocalTime()
+    h = dt.GetHours()
+    g = "Boa noite!"
+    if h >= 5 and h < 12 then g = "Bom dia!"
+    if h >= 12 and h < 18 then g = "Boa tarde!"
+    m.top.findNode("greet").text = g
 end sub
 
 sub OnActive()

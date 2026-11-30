@@ -63,7 +63,7 @@ function buildApp(mode) {
 // ---------------------------------------------------------------- dados de demonstração
 const pick = (arr, i) => arr[i % arr.length];
 const COLORS = ['7C5CFF', 'FF4D6D', '12B5A6', 'FF8A3D', '4B6BFF', 'E2B714', '2BD47E', '00C2FF'];
-const LIVE_CATS = ['Abertos', 'Esportes', 'Notícias', 'Filmes e Séries', 'Infantil', 'Documentários', 'Música', 'Variedades', 'Religiosos', 'Internacionais', 'Regionais', '24 Horas'];
+const LIVE_CATS = ['Abertos', 'Esportes', 'Notícias', 'Filmes e Séries', 'Infantil', 'Documentários', 'Música', 'Variedades', 'Religiosos', 'Internacionais', 'Regionais', '24 Horas', 'Adultos +18'];
 const VOD_CATS = ['Lançamentos', 'Ação', 'Aventura', 'Animação', 'Comédia', 'Drama', 'Ficção Científica', 'Suspense', 'Terror', 'Nacionais'];
 const SERIES_CATS = ['Animes', 'Desenhos', 'Doramas', 'Drama', 'Comédia', 'Policial', 'Novelas BR', 'Documentários'];
 const W1 = ['A Última', 'O Grande', 'Código', 'Operação', 'Horizonte', 'Cidade', 'Noite', 'Zona', 'Linha', 'Fogo', 'Sombras', 'O Retorno', 'Alvo', 'Missão', 'Terra', 'Projeto'];
@@ -95,6 +95,21 @@ function demoApi(q, res) {
     case 'get_live_streams': return json(res, byCat(DEMO.live));
     case 'get_vod_streams': return json(res, byCat(DEMO.vod));
     case 'get_series': return json(res, byCat(DEMO.series));
+    case 'get_simple_data_table':
+    case 'get_short_epg': {
+      const id = Number(q.get('stream_id')) || 1;
+      const PROGS = ['Jornal da Manhã', 'Bom Dia Cidade', 'Esporte Total', 'Sessão da Tarde', 'Novela das Seis', 'Jornal Local', 'Novela das Sete', 'Jornal Nacional', 'Novela das Nove', 'Futebol Ao Vivo', 'Programa de Auditório', 'Filme da Noite', 'Corujão', 'Documentário'];
+      const b64 = (t) => Buffer.from(t, 'utf8').toString('base64');
+      const now = Math.floor(Date.now() / 1000);
+      const start0 = now - (now % 3600) - 6 * 3600;
+      const list = [];
+      for (let k = 0; k < 20; k++) {
+        const st = start0 + k * 3600 + (k % 3 === 1 ? 1800 : 0) * 0;
+        const t = PROGS[(id + k) % PROGS.length];
+        list.push({ id: String(k), title: b64(t), description: b64(`${t}: programa de exemplo do modo demo, com sinopse curta para testar o guia.`), start_timestamp: String(st), stop_timestamp: String(st + 3600), now_playing: st <= now && now < st + 3600 ? 1 : 0, has_archive: 0 });
+      }
+      return json(res, { epg_listings: list });
+    }
     case 'get_vod_info': {
       const v = DEMO.vod.find((x) => String(x.stream_id) === q.get('vod_id')) || DEMO.vod[0];
       return json(res, { info: { plot: 'Um ex-piloto é forçado a atravessar o país em uma única noite para salvar a filha, enquanto é perseguido por uma organização que sabe cada um dos seus passos.', releasedate: '2025-03-14', duration: '01:58:00', rating: v.rating, genre: 'Ação, Suspense', cast: 'R. Costa, L. Prado, J. Mendes', director: 'M. Andrade', movie_image: v.stream_icon, backdrop_path: [`https://picsum.photos/seed/bd${v.stream_id}/1920/1080.jpg`] } });
@@ -118,10 +133,12 @@ function demoM3U() {
 // ---------------------------------------------------------------- proxy CORS
 async function proxy(req, res, target) {
   if (req.method === 'OPTIONS') return send(res, 204, '');
+  const ac = new AbortController();
+  res.on('close', () => ac.abort()); // navegador cancelou (seek/troca de vídeo): para o download
   try {
     const headers = { 'User-Agent': 'PlayTV/1.0 (Roku)' };
     if (req.headers.range) headers.Range = req.headers.range;
-    const r = await fetch(target, { headers, redirect: 'follow' });
+    const r = await fetch(target, { headers, redirect: 'follow', signal: ac.signal });
     const type = r.headers.get('content-type') || 'application/octet-stream';
     const finalUrl = r.url || target;
     const isPlaylist = /mpegurl/i.test(type) || /\.m3u8(\?|$)/i.test(new URL(finalUrl).pathname);
@@ -138,11 +155,17 @@ async function proxy(req, res, target) {
     }
     const extra = {};
     for (const h of ['content-range', 'accept-ranges', 'content-length']) if (r.headers.get(h)) extra[h] = r.headers.get(h);
+    if (!extra['accept-ranges'] && r.status === 200) extra['accept-ranges'] = 'bytes';
     isolation(res);
     res.writeHead(r.status, { 'Content-Type': type, ...extra });
-    if (r.body) for await (const chunk of r.body) res.write(chunk);
-    res.end();
+    if (!r.body) return res.end();
+    const { Readable } = require('stream');
+    const stream = Readable.fromWeb(r.body);
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
   } catch (e) {
+    if (res.headersSent || res.writableEnded) { res.destroy(); return; }
+    if (e.name === 'AbortError') { res.destroy(); return; }
     send(res, 502, `Proxy: ${e.message}`);
   }
 }
@@ -197,6 +220,9 @@ const server = http.createServer(async (req, res) => {
     send(res, 200, data, TYPES[path.extname(file)] || 'application/octet-stream');
   });
 });
+
+process.on('uncaughtException', (e) => console.error('  [aviso]', e.message));
+process.on('unhandledRejection', (e) => console.error('  [aviso]', e && e.message));
 
 server.listen(PORT, () => {
   console.log(`\n  PlayTV — simulador de TV rodando em ${ORIGIN}\n`);
