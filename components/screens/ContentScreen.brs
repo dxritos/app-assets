@@ -1,218 +1,566 @@
-' Lista de categorias (esquerda) + grade de canais/filmes/séries (direita).
+' Seção de conteúdo.
+'  - Categorias à esquerda: carregam só com OK. Índice 0 = Favoritos.
+'  - Busca no topo: na seção inteira ou só na categoria selecionada.
+'  - TV ao vivo / M3U: lista de canais + miniplayer (OK de novo = tela cheia).
+'  - Filmes / Séries: grade de pôsteres -> detalhes / episódios.
 sub init()
     m.cats = m.top.findNode("cats")
+    m.channels = m.top.findNode("channels")
     m.grid = m.top.findNode("grid")
+    m.video = m.top.findNode("video")
+    m.preview = m.top.findNode("preview")
     m.status = m.top.findNode("status")
-    m.catTitle = m.top.findNode("catTitle")
-    m.count = m.top.findNode("count")
-    m.debounce = m.top.findNode("debounce")
-    m.area = "cats"
-    m.loadedCat = -1
-    m.seq = 0
-    m.cats.observeField("itemFocused", "OnCatFocused")
-    m.grid.observeField("itemSelected", "OnItemSelected")
-    m.debounce.observeField("fire", "OnDebounce")
     m.spinner = m.top.findNode("spinner")
     m.spinner.poster.uri = "pkg:/images/spinner.png"
+    m.emptyIcon = m.top.findNode("emptyIcon")
+    m.osd = m.top.findNode("osd")
+    m.osdTimer = m.top.findNode("osdTimer")
+    m.area = "cats"
+    m.selCat = -1
+    m.seq = 0
+    m.fs = false
+    m.playList = invalid
+    m.playIdx = -1
+    m.searching = false
+    m.query = ""
+    m.isLive = false
+    m.cats.observeField("itemSelected", "OnCatSelected")
+    m.channels.observeField("itemSelected", "OnChannelSelected")
+    m.grid.observeField("itemSelected", "OnGridSelected")
+    m.video.observeField("state", "OnVideoState")
+    m.osdTimer.observeField("fire", "HideOsd")
 end sub
 
+' ================= Configuração =================
 sub OnParams()
-    m.kind = m.top.params.kind
-    titles = { live: "TV AO VIVO", vod: "FILMES", series: "SÉRIES", m3u: "MINHA LISTA" }
-    m.top.findNode("section").text = titles[m.kind]
-    hint = "◀ ▶ navegar     OK assistir     VOLTAR sair"
-    if m.kind = "m3u" then hint = hint + "     ✱ trocar lista"
-    if m.kind = "series" then hint = "◀ ▶ navegar     OK ver episódios     VOLTAR sair"
-    m.top.findNode("hint").text = hint
+    p = m.top.params
+    m.kind = p.kind
+    m.isLive = (m.kind = "live" or m.kind = "m3u")
+    names = { live: "TV ao Vivo", vod: "Filmes", series: "Séries", m3u: "Minha lista" }
+    m.sectionName = names[m.kind]
+    if m.kind = "m3u" and S(p.name) <> "" then m.sectionName = S(p.name)
+    m.top.findNode("section").text = UCase(m.sectionName)
+    m.top.findNode("searchLbl").text = "Pesquisar em " + m.sectionName
+    m.top.findNode("catHints").hints = [{ k: "ok", t: "Abrir" }, { k: "star", t: "Menu" }]
 
-    if m.kind = "vod" or m.kind = "series"
-        m.grid.numColumns = 6
-        m.grid.numRows = 2
-        m.grid.itemSize = [190, 340]
-        m.grid.itemSpacing = [20, 30]
+    if m.isLive
+        m.channels.visible = true
+        m.preview.visible = true
+        m.top.findNode("searchBg").width = 580
+        m.top.findNode("pvHints").hints = [
+            { k: "ok", t: "Assistir aqui  ·  OK de novo: tela cheia" },
+            { k: "star", t: "Favoritar / remover canal" },
+            { k: "lr", t: "Ir da lista para o miniplayer" },
+            { k: "back", t: "Voltar" }
+        ]
+        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "star", t: "Favoritar" }, { k: "ok", t: "Informações" }, { k: "back", t: "Sair da tela cheia" }]
+        m.statusPos = [500, 580]
     else
-        m.grid.numColumns = 4
-        m.grid.numRows = 3
-        m.grid.itemSize = [280, 230]
-        m.grid.itemSpacing = [24, 30]
+        m.grid.visible = true
+        m.top.findNode("searchBg").width = 1300
+        m.top.findNode("catTitle").width = 1300
+        gh = m.top.findNode("gridHints")
+        gh.visible = true
+        okText = "Detalhes"
+        if m.kind = "series" then okText = "Ver episódios"
+        gh.hints = [{ k: "ok", t: okText }, { k: "star", t: "Favoritar" }, { k: "back", t: "Voltar" }]
+        m.statusPos = [890, 520]
     end if
 
-    if m.kind = "m3u"
-        name = S(m.top.params.name)
-        if name <> "" then m.top.findNode("section").text = UCase(name)
-        m.catTitle.text = "Carregando lista"
-        SetStatus("Baixando lista...", true)
-        m.m3u = CreateObject("roSGNode", "M3UTask")
-        m.m3u.url = m.top.params.url
-        m.m3u.observeField("phase", "OnM3UPhase")
-        m.m3u.observeField("progress", "OnM3UProgress")
-        m.m3u.observeField("error", "OnM3UError")
-        m.m3u.observeField("groups", "OnM3UGroups")
-        m.m3u.observeField("response", "OnM3UResponse")
-        m.m3u.control = "RUN"
+    ShowStatus("Carregando " + LCase(m.sectionName) + "...", true)
+    m.top.findNode("catTitle").text = ""
+    m.catalog = CreateObject("roSGNode", "CatalogTask")
+    m.catalog.kind = m.kind
+    m.catalog.creds = m.global.creds
+    m.catalog.url = S(p.url)
+    m.catalog.observeField("phase", "OnPhase")
+    m.catalog.observeField("progress", "OnProgress")
+    m.catalog.observeField("error", "OnCatalogError")
+    m.catalog.observeField("groups", "OnGroups")
+    m.catalog.observeField("response", "OnResponse")
+    m.catalog.control = "RUN"
+end sub
+
+sub OnActive()
+    if m.top.active
+        if m.cats.content <> invalid and m.cats.content.getChildCount() > 0
+            m.cats.content.getChild(0).description = LoadFavs(m.kind).Count().ToStr()
+            if not m.isLive and m.grid.content <> invalid
+                it = m.grid.content.getChild(m.grid.itemFocused)
+                if it <> invalid then SetFlag(it, "fav", FavSet(m.kind)[FavIdOf(it.description)] = true)
+            end if
+        end if
+        RestoreFocus()
     else
-        SetStatus("Carregando categorias...", true)
-        m.catTask = RunTask({ cmd: "categories", kind: m.kind }, "OnCats")
+        if m.isLive then StopVideo()
     end if
-end sub
-
-sub OnM3UPhase()
-    if m.m3u.phase = "parse" then SetStatus("Organizando canais...", true)
-end sub
-
-sub OnM3UProgress()
-    SetStatus("Organizando canais...  " + FormatCount(m.m3u.progress) + " itens", true)
-end sub
-
-sub OnM3UError()
-    m.catTitle.text = "Erro"
-    SetStatus(m.m3u.error + Chr(10) + "Aperte VOLTAR para escolher outra lista.", false)
-end sub
-
-sub OnM3UGroups()
-    total = 0
-    for each g in m.m3u.groups.getChildren(-1, 0)
-        total = total + g.description.ToInt()
-    end for
-    m.top.findNode("section").text = m.top.findNode("section").text + "  ·  " + FormatCount(total) + " itens"
-    SetCats(m.m3u.groups)
-end sub
-
-sub OnM3UResponse(ev as Object)
-    if ev.getData().seq <> m.seq then return
-    SetGrid(m.m3u.content)
 end sub
 
 sub OnClosed()
-    if m.m3u <> invalid
-        m.m3u.quit = true
-        m.m3u.control = "stop"
-        m.m3u = invalid
+    StopVideo()
+    if m.catalog <> invalid
+        m.catalog.quit = true
+        m.catalog.control = "stop"
+        m.catalog = invalid
     end if
 end sub
 
-function FormatCount(n as Integer) as String
-    digits = n.ToStr()
-    out = ""
-    while Len(digits) > 3
-        out = "." + Right(digits, 3) + out
-        digits = Left(digits, Len(digits) - 3)
-    end while
-    return digits + out
-end function
-
-sub OnActive()
-    if not m.top.active then return
-    if m.area = "grid" then m.grid.setFocus(true) else m.cats.setFocus(true)
+' ================= Catálogo =================
+sub OnPhase()
+    ph = m.catalog.phase
+    if ph = "parse" then ShowStatus("Organizando canais...", true)
+    if ph = "searchload" then ShowStatus("Preparando a busca na seção inteira..." + Chr(10) + "(só na primeira vez)", true)
 end sub
 
-sub OnCats(ev as Object)
-    res = ev.getData()
-    if res.ok then SetCats(ev.getRoSGNode().content) else SetStatus(res.error)
+sub OnProgress()
+    ShowStatus("Organizando canais..." + Chr(10) + FormatCount(m.catalog.progress) + " itens", true)
 end sub
 
-sub SetCats(root as Object)
-    if root = invalid or root.getChildCount() = 0
-        SetStatus("Nenhuma categoria encontrada.")
+sub OnCatalogError()
+    ShowStatus(m.catalog.error + Chr(10) + "Aperte VOLTAR para sair.", false)
+end sub
+
+sub OnGroups()
+    groups = m.catalog.groups
+    root = CreateObject("roSGNode", "ContentNode")
+    fav = root.CreateChild("ContentNode")
+    fav.title = "Favoritos"
+    fav.HDPosterUrl = "pkg:/images/ic_star_cat.png"
+    fav.description = LoadFavs(m.kind).Count().ToStr()
+    total = 0
+    for each g in groups.getChildren(-1, 0)
+        n = root.CreateChild("ContentNode")
+        n.title = g.title
+        n.description = g.description
+        total = total + g.description.ToInt()
+    end for
+    m.cats.content = root
+    info = FormatCount(groups.getChildCount()) + " categorias"
+    if total > 0 then info = info + "  ·  " + FormatCount(total) + " itens"
+    m.top.findNode("sectionInfo").text = info
+    if LoadFavs(m.kind).Count() > 0
+        SelectCategory(0)
+    else
+        m.top.findNode("catTitle").text = "Escolha uma categoria"
+        m.top.findNode("count").text = ""
+        ShowEmpty("Escolha uma categoria na lista ao lado" + Chr(10) + "e aperte OK para ver o conteúdo.")
+    end if
+    m.area = "cats"
+    RestoreFocus()
+end sub
+
+sub OnCatSelected()
+    SelectCategory(m.cats.itemSelected)
+    if CurrentList() <> invalid and CurrentList().getChildCount() > 0 then FocusItems()
+end sub
+
+sub SelectCategory(i as Integer)
+    if m.searching
+        m.searching = false
+        m.top.findNode("searchLbl").text = "Pesquisar em " + m.sectionName
+        m.top.findNode("searchLbl").color = "0x7D8396FF"
+    end if
+    root = m.cats.content
+    if m.selCat >= 0 and m.selCat < root.getChildCount() then root.getChild(m.selCat).shortDescriptionLine1 = ""
+    m.selCat = i
+    cat = root.getChild(i)
+    cat.shortDescriptionLine1 = "sel"
+    m.top.findNode("catTitle").text = cat.title
+    m.top.findNode("count").text = ""
+    m.seq = m.seq + 1
+    if i = 0
+        SetItems(BuildNodesFrom(LoadFavs(m.kind), m.kind), "Nenhum favorito ainda." + Chr(10) + "Aperte a tecla de asterisco (*) em um item para favoritar.")
+    else
+        SetItems(CreateObject("roSGNode", "ContentNode"), "")
+        ShowStatus("Carregando...", true)
+        m.catalog.request = { type: "cat", index: i - 1, seq: m.seq }
+    end if
+end sub
+
+sub OnResponse(ev as Object)
+    r = ev.getData()
+    if r.seq <> m.seq then return
+    if not r.ok
+        ShowStatus(r.error, false)
         return
     end if
-    m.cats.content = root
-    LoadCategory(0)
+    msg = "Nenhum item nesta categoria."
+    if m.searching then msg = "Nada encontrado para " + Chr(34) + m.query + Chr(34) + "."
+    SetItems(m.catalog.content, msg)
+    if r.total >= 400 and m.searching then m.top.findNode("count").text = "Mostrando os 400 primeiros resultados"
+    if m.area = "cats" and m.searching then FocusItems()
 end sub
 
-sub OnCatFocused()
-    m.pendingCat = m.cats.itemFocused
-    m.debounce.control = "stop"
-    m.debounce.control = "start"
-end sub
+function CurrentList() as Dynamic
+    if m.isLive then return m.channels.content
+    return m.grid.content
+end function
 
-sub OnDebounce()
-    LoadCategory(m.pendingCat)
-end sub
-
-sub LoadCategory(i as Integer)
-    if i = m.loadedCat or m.cats.content = invalid then return
-    cat = m.cats.content.getChild(i)
-    if cat = invalid then return
-    m.loadedCat = i
-    m.catTitle.text = cat.title
-    m.grid.content = CreateObject("roSGNode", "ContentNode")
-    m.count.text = ""
-    SetStatus("Carregando...", true)
-    m.seq = m.seq + 1
-    if m.kind = "m3u"
-        m.m3u.request = { index: i, seq: m.seq }
-    else
-        m.itemTask = RunTask({ cmd: "streams", kind: m.kind, categoryId: cat.id, seq: m.seq }, "OnItems")
-    end if
-end sub
-
-sub OnItems(ev as Object)
-    res = ev.getData()
-    if res.seq <> m.seq then return
-    if res.ok then SetGrid(ev.getRoSGNode().content) else SetStatus(res.error)
-end sub
-
-sub SetGrid(node as Object)
-    m.grid.content = node
+sub SetItems(node as Object, emptyMsg as String)
+    if m.isLive then m.channels.content = node else m.grid.content = node
     n = node.getChildCount()
-    m.count.text = n.ToStr() + " itens"
-    if n = 0
-        SetStatus("Nenhum item nesta categoria.", false)
-    else
-        m.status.visible = false
-        m.spinner.visible = false
-        m.spinner.control = "stop"
+    if m.isLive and m.playList <> invalid and m.playIdx >= 0
+        ' marca o canal tocando se estiver nesta lista
+        cur = m.playList.getChild(m.playIdx)
+        for each c in node.getChildren(-1, 0)
+            if cur <> invalid and c.url = cur.url then SetFlag(c, "play", true)
+        end for
+    end if
+    if n = 1 then m.top.findNode("count").text = "1 item" else m.top.findNode("count").text = FormatCount(n) + " itens"
+    if n = 0 and emptyMsg <> ""
+        ShowEmpty(emptyMsg)
+    else if n > 0
+        HideStatus()
     end if
 end sub
 
-sub SetStatus(t as String, loading = false as Boolean)
-    m.status.text = t
-    m.status.visible = true
-    m.spinner.visible = loading
-    if loading then m.spinner.control = "start" else m.spinner.control = "stop"
+' ================= Busca =================
+sub OpenSearch()
+    kb = CreateObject("roSGNode", "StandardKeyboardDialog")
+    kb.title = "Pesquisar em " + m.sectionName
+    if m.query <> "" then kb.text = m.query
+    btns = ["Buscar em toda a seção"]
+    if m.selCat > 0 then btns.Push("Buscar só em " + m.cats.content.getChild(m.selCat).title)
+    btns.Push("Cancelar")
+    kb.buttons = btns
+    kb.observeField("buttonSelected", "OnSearchButton")
+    m.kb = kb
+    m.top.getScene().dialog = kb
 end sub
 
-sub OnItemSelected()
-    list = m.grid.content
-    idx = m.grid.itemSelected
+sub OnSearchButton()
+    b = m.kb.buttonSelected
+    q = m.kb.text.Trim()
+    cancel = (b = m.kb.buttons.Count() - 1)
+    m.kb.close = true
+    if cancel or q = "" then return
+    scope = -1
+    scopeName = m.sectionName
+    if b = 1 and m.selCat > 0
+        scope = m.selCat - 1
+        scopeName = m.cats.content.getChild(m.selCat).title
+    end if
+    m.query = q
+    m.searching = true
+    m.top.findNode("searchLbl").text = Chr(34) + q + Chr(34) + "  em " + scopeName
+    m.top.findNode("searchLbl").color = "0xFFFFFFFF"
+    m.top.findNode("catTitle").text = "Resultados para " + Chr(34) + q + Chr(34)
+    m.top.findNode("count").text = ""
+    m.seq = m.seq + 1
+    SetItems(CreateObject("roSGNode", "ContentNode"), "")
+    ShowStatus("Pesquisando...", true)
+    m.catalog.request = { type: "search", query: q, index: scope, seq: m.seq }
+end sub
+
+sub ClearSearch()
+    m.searching = false
+    m.top.findNode("searchLbl").text = "Pesquisar em " + m.sectionName
+    m.top.findNode("searchLbl").color = "0x7D8396FF"
+    if m.selCat >= 0 then SelectCategory(m.selCat)
+end sub
+
+' ================= TV ao vivo: miniplayer / tela cheia =================
+sub OnChannelSelected()
+    idx = m.channels.itemSelected
+    list = m.channels.content
+    if m.playList <> invalid and m.playList.isSameNode(list) and idx = m.playIdx and m.video.state <> "error"
+        EnterFullscreen()
+    else
+        PlayChannel(list, idx)
+    end if
+end sub
+
+sub PlayChannel(list as Object, idx as Integer)
     item = list.getChild(idx)
     if item = invalid then return
-    if m.kind = "series"
-        Navigate({ action: "push", screen: "EpisodesScreen", params: { seriesId: item.id, title: item.title, poster: item.HDPosterUrl } })
-    else
-        Navigate({ action: "push", screen: "PlayerScreen", params: { list: list, index: idx } })
+    if m.playList <> invalid
+        old = m.playList.getChild(m.playIdx)
+        if old <> invalid then SetFlag(old, "play", false)
+    end if
+    m.playList = list
+    m.playIdx = idx
+    SetFlag(item, "play", true)
+    c = CreateObject("roSGNode", "ContentNode")
+    c.setFields({ title: item.title, url: item.url, streamFormat: item.streamFormat, live: true })
+    m.video.control = "stop"
+    m.video.content = c
+    m.video.control = "play"
+    m.top.findNode("pvMsg").text = "Carregando canal..."
+    m.top.findNode("pvTitle").text = item.title
+    sub2 = "Canal " + item.TitleSeason
+    if m.selCat >= 0 and not m.searching then sub2 = sub2 + "  ·  " + m.cats.content.getChild(m.selCat).title
+    m.top.findNode("pvSub").text = sub2
+    m.top.findNode("pvLive").visible = true
+    m.top.findNode("pvLiveLbl").visible = true
+    if m.fs then ShowOsd()
+end sub
+
+sub OnVideoState()
+    st = m.video.state
+    msg = m.top.findNode("pvMsg")
+    if st = "playing"
+        msg.text = ""
+    else if st = "buffering"
+        msg.text = "Carregando canal..."
+    else if st = "error"
+        msg.text = "Não foi possível abrir este canal." + Chr(10) + "Tente outro."
+        if m.fs then ExitFullscreen()
     end if
 end sub
 
-sub ShowOptions()
+sub StopVideo()
+    if m.video <> invalid then m.video.control = "stop"
+end sub
+
+sub EnterFullscreen()
+    if m.playList = invalid then return
+    m.fs = true
+    m.top.findNode("ui").visible = false
+    m.top.findNode("pvChrome").visible = false
+    m.top.findNode("pvInfo").visible = false
+    m.top.findNode("bg").color = "0x000000FF"
+    m.preview.translation = [0, 0]
+    m.video.width = 1920
+    m.video.height = 1080
+    m.top.setFocus(true)
+    ShowOsd()
+end sub
+
+sub ExitFullscreen()
+    m.fs = false
+    HideOsd()
+    m.preview.translation = [1110, 40]
+    m.video.width = 770
+    m.video.height = 433
+    m.top.findNode("bg").color = "0x0A0B10FF"
+    m.top.findNode("ui").visible = true
+    m.top.findNode("pvChrome").visible = true
+    m.top.findNode("pvInfo").visible = true
+    if m.playList <> invalid and m.playList.isSameNode(m.channels.content) then m.channels.jumpToItem = m.playIdx
+    m.area = "items"
+    RestoreFocus()
+end sub
+
+sub ShowOsd()
+    item = m.playList.getChild(m.playIdx)
+    if item = invalid then return
+    m.top.findNode("osdNum").text = item.TitleSeason
+    m.top.findNode("osdTitle").text = item.title
+    isFav = Instr(1, item.shortDescriptionLine1, "fav") > 0
+    m.top.findNode("osdFav").visible = isFav
+    sub2 = (m.playIdx + 1).ToStr() + " de " + m.playList.getChildCount().ToStr()
+    if isFav then m.top.findNode("osdSub").translation = [276, 922] else m.top.findNode("osdSub").translation = [230, 922]
+    m.top.findNode("osdSub").text = sub2
+    m.top.findNode("osdClock").text = ClockText()
+    m.osd.visible = true
+    m.osdTimer.control = "stop"
+    m.osdTimer.control = "start"
+end sub
+
+sub HideOsd()
+    m.osd.visible = false
+end sub
+
+sub Zap(delta as Integer)
+    n = m.playList.getChildCount()
+    if n = 0 then return
+    PlayChannel(m.playList, (m.playIdx + delta + n) mod n)
+end sub
+
+' ================= Filmes / Séries =================
+sub OnGridSelected()
+    item = m.grid.content.getChild(m.grid.itemSelected)
+    if item = invalid then return
+    if m.kind = "series"
+        Navigate({ action: "push", screen: "EpisodesScreen", params: { seriesId: item.id, title: item.title, poster: item.HDPosterUrl, compact: item.description } })
+    else
+        Navigate({ action: "push", screen: "DetailsScreen", params: { item: item } })
+    end if
+end sub
+
+' ================= Favoritos =================
+sub ToggleFavorite(item as Object)
+    if item = invalid or item.description = "" then return
+    on = ToggleFav(m.kind, item.description)
+    SetFlag(item, "fav", on)
+    favNode = m.cats.content.getChild(0)
+    favNode.description = LoadFavs(m.kind).Count().ToStr()
+    if on then Toast("Adicionado aos favoritos") else Toast("Removido dos favoritos")
+    if m.fs then ShowOsd()
+end sub
+
+sub Toast(t as String)
+    m.top.findNode("count").text = t
+end sub
+
+' ================= Menu (*) =================
+sub ShowMenu()
     d = CreateObject("roSGNode", "StandardMessageDialog")
-    d.title = "Opções"
-    d.message = ["Voltar para a tela de listas?"]
-    d.buttons = ["Trocar lista", "Cancelar"]
-    d.observeField("buttonSelected", "OnOptionsButton")
+    d.title = m.sectionName
+    d.message = ["O que você quer fazer?"]
+    btns = ["Pesquisar"]
+    if m.searching then btns.Push("Limpar pesquisa")
+    btns.Push("Trocar de lista")
+    btns.Push("Cancelar")
+    d.buttons = btns
+    d.observeField("buttonSelected", "OnMenuButton")
     m.dialog = d
     m.top.getScene().dialog = d
 end sub
 
-sub OnOptionsButton()
-    sel = m.dialog.buttonSelected
+sub OnMenuButton()
+    label = m.dialog.buttons[m.dialog.buttonSelected]
     m.dialog.close = true
-    if sel = 0 then Navigate({ action: "root" })
+    if label = "Pesquisar" then OpenSearch()
+    if label = "Limpar pesquisa" then ClearSearch()
+    if label = "Trocar de lista" then Navigate({ action: "root" })
 end sub
+
+' ================= Estados visuais =================
+sub ShowStatus(t as String, loading as Boolean)
+    x = m.statusPos[0]
+    y = m.statusPos[1]
+    m.emptyIcon.visible = false
+    m.status.text = t
+    m.status.translation = [x - 280, y]
+    m.status.visible = true
+    m.spinner.translation = [x - 48, y - 120]
+    m.spinner.visible = loading
+    if loading then m.spinner.control = "start" else m.spinner.control = "stop"
+end sub
+
+sub ShowEmpty(t as String)
+    ShowStatus(t, false)
+    m.emptyIcon.translation = [m.statusPos[0] - 60, m.statusPos[1] - 150]
+    m.emptyIcon.visible = true
+end sub
+
+sub HideStatus()
+    m.status.visible = false
+    m.emptyIcon.visible = false
+    m.spinner.visible = false
+    m.spinner.control = "stop"
+end sub
+
+' ================= Foco =================
+sub FocusItems()
+    m.area = "items"
+    RestoreFocus()
+end sub
+
+sub RestoreFocus()
+    if m.fs
+        m.top.setFocus(true)
+        return
+    end if
+    m.top.findNode("searchBg").color = "0x161922FF"
+    m.top.findNode("pvRing").visible = false
+    if m.area = "items"
+        if m.isLive then m.channels.setFocus(true) else m.grid.setFocus(true)
+    else if m.area = "search"
+        m.top.findNode("searchBg").color = "0x7C5CFFFF"
+        m.top.findNode("searchLbl").color = "0xFFFFFFFF"
+        m.top.setFocus(true)
+    else if m.area = "preview"
+        m.top.findNode("pvRing").visible = true
+        m.top.setFocus(true)
+    else
+        m.cats.setFocus(true)
+    end if
+    if m.area <> "search" and not m.searching then m.top.findNode("searchLbl").color = "0x7D8396FF"
+end sub
+
+function HasItems() as Boolean
+    l = CurrentList()
+    return l <> invalid and l.getChildCount() > 0
+end function
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
-    if key = "right" and m.cats.hasFocus() and m.grid.content <> invalid and m.grid.content.getChildCount() > 0
-        m.area = "grid"
-        m.grid.setFocus(true)
+
+    ' ---- Tela cheia ----
+    if m.fs
+        if key = "back" or key = "left" or key = "right"
+            if key = "back" then ExitFullscreen()
+            return true
+        else if key = "up" or key = "channelUp"
+            Zap(1)
+        else if key = "down" or key = "channelDown"
+            Zap(-1)
+        else if key = "options"
+            ToggleFavorite(m.playList.getChild(m.playIdx))
+        else
+            ShowOsd()
+        end if
         return true
-    else if key = "left" and m.grid.hasFocus()
-        m.area = "cats"
-        m.cats.setFocus(true)
+    end if
+
+    if key = "options"
+        if m.area = "items"
+            if m.isLive then ToggleFavorite(m.channels.content.getChild(m.channels.itemFocused)) else ToggleFavorite(m.grid.content.getChild(m.grid.itemFocused))
+        else if m.area = "preview" and m.playList <> invalid
+            ToggleFavorite(m.playList.getChild(m.playIdx))
+        else
+            ShowMenu()
+        end if
         return true
-    else if key = "options"
-        ShowOptions()
+    end if
+
+    if m.area = "cats"
+        if key = "right"
+            if HasItems() then m.area = "items" else m.area = "search"
+            RestoreFocus()
+            return true
+        end if
+    else if m.area = "items"
+        if key = "left"
+            m.area = "cats"
+            RestoreFocus()
+            return true
+        else if key = "up"
+            m.area = "search"
+            RestoreFocus()
+            return true
+        else if key = "right" and m.isLive
+            m.area = "preview"
+            RestoreFocus()
+            return true
+        end if
+    else if m.area = "search"
+        if key = "OK"
+            OpenSearch()
+            return true
+        else if key = "down"
+            if HasItems() then m.area = "items" else m.area = "cats"
+            RestoreFocus()
+            return true
+        else if key = "left"
+            m.area = "cats"
+            RestoreFocus()
+            return true
+        else if key = "right" and m.isLive
+            m.area = "preview"
+            RestoreFocus()
+            return true
+        end if
+    else if m.area = "preview"
+        if key = "OK"
+            if m.playList <> invalid then EnterFullscreen()
+            return true
+        else if key = "left"
+            if HasItems() then m.area = "items" else m.area = "cats"
+            RestoreFocus()
+            return true
+        else if key = "up" or key = "down"
+            if m.playList <> invalid
+                if key = "up" then Zap(-1) else Zap(1)
+            end if
+            return true
+        end if
+    end if
+
+    if key = "back" and m.searching
+        ClearSearch()
         return true
     end if
     return false

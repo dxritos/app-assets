@@ -1,0 +1,129 @@
+sub init()
+    m.btnIndex = 0
+    m.top.findNode("hints").hints = [{ k: "lr", t: "Escolher" }, { k: "ok", t: "Confirmar" }, { k: "star", t: "Favoritar" }, { k: "back", t: "Voltar" }]
+end sub
+
+sub OnParams()
+    m.item = m.top.params.item
+    it = m.item
+    m.top.findNode("title").text = it.title
+    m.top.findNode("poster").uri = it.HDPosterUrl
+    m.top.findNode("backdrop").uri = it.HDPosterUrl
+    m.top.findNode("meta").text = ""
+    BuildButtons()
+    if it.shortDescriptionLine2 = "vod" and it.id <> ""
+        m.task = RunTask({ cmd: "vodinfo", vodId: it.id }, "OnInfo")
+    end if
+end sub
+
+sub OnActive()
+    if m.top.active
+        BuildButtons()
+        m.top.setFocus(true)
+    end if
+end sub
+
+sub OnInfo(ev as Object)
+    r = ev.getData()
+    if not r.ok then return
+    d = r.data
+    meta = []
+    if d.year <> "" then meta.Push(d.year)
+    if d.duration <> "" then meta.Push(d.duration)
+    if d.rating <> "" and d.rating <> "0" then meta.Push("Nota " + d.rating)
+    if d.genre <> "" then meta.Push(d.genre)
+    m.top.findNode("meta").text = meta.Join("   ·   ")
+    m.top.findNode("plot").text = d.plot
+    cr = []
+    if d.director <> "" then cr.Push("Direção: " + d.director)
+    if d.cast <> "" then cr.Push("Elenco: " + d.cast)
+    m.top.findNode("credits").text = cr.Join("     ")
+    if d.backdrop <> "" then m.top.findNode("backdrop").uri = d.backdrop
+    if d.poster <> "" and m.item.HDPosterUrl = "" then m.top.findNode("poster").uri = d.poster
+end sub
+
+sub BuildButtons()
+    m.resume = LoadResume(m.item.url)
+    m.btns = []
+    if m.resume > 0
+        m.btns.Push({ id: "resume", t: "Continuar " + FormatTime(m.resume) })
+        m.btns.Push({ id: "start", t: "Do início" })
+        m.top.findNode("resumeInfo").text = "Você parou em " + FormatTime(m.resume) + "."
+    else
+        m.btns.Push({ id: "start", t: "Assistir" })
+        m.top.findNode("resumeInfo").text = ""
+    end if
+    isFav = FavSet("vod")[FavIdOf(m.item.description)] = true
+    if isFav then m.btns.Push({ id: "fav", t: "Remover favorito" }) else m.btns.Push({ id: "fav", t: "Favoritar" })
+    if m.btnIndex >= m.btns.Count() then m.btnIndex = 0
+    Paint()
+end sub
+
+sub Paint()
+    g = m.top.findNode("buttons")
+    g.removeChildrenIndex(g.getChildCount(), 0)
+    x = 0
+    for i = 0 to m.btns.Count() - 1
+        b = m.btns[i]
+        w = 120 + Len(b.t) * 15
+        f = (i = m.btnIndex)
+        r = g.createChild("Rectangle")
+        r.translation = [x, 0]
+        r.width = w
+        r.height = 76
+        if f then r.color = "0xFFFFFFFF" else r.color = "0xFFFFFF1F"
+        lbl = g.createChild("Label")
+        lbl.translation = [x, 0]
+        lbl.width = w
+        lbl.height = 76
+        lbl.horizAlign = "center"
+        lbl.vertAlign = "center"
+        lbl.text = b.t
+        if f then lbl.color = "0x0B0B0CFF" else lbl.color = "0xFFFFFFFF"
+        fnt = CreateObject("roSGNode", "Font")
+        fnt.uri = "font:BoldSystemFontFile"
+        fnt.size = 28
+        lbl.font = fnt
+        x = x + w + 20
+    end for
+end sub
+
+sub Activate()
+    id = m.btns[m.btnIndex].id
+    if id = "fav"
+        ToggleFav("vod", m.item.description)
+        BuildButtons()
+        return
+    end if
+    list = CreateObject("roSGNode", "ContentNode")
+    c = list.CreateChild("ContentNode")
+    c.setFields({ title: m.item.title, url: m.item.url, streamFormat: m.item.streamFormat, HDPosterUrl: m.item.HDPosterUrl, shortDescriptionLine2: "vod" })
+    startAt = 0
+    if id = "resume" then startAt = m.resume
+    Navigate({ action: "push", screen: "PlayerScreen", params: { list: list, index: 0, startAt: startAt } })
+end sub
+
+function onKeyEvent(key as String, press as Boolean) as Boolean
+    if not press then return false
+    if key = "left" and m.btnIndex > 0
+        m.btnIndex = m.btnIndex - 1
+        Paint()
+        return true
+    else if key = "right" and m.btnIndex < m.btns.Count() - 1
+        m.btnIndex = m.btnIndex + 1
+        Paint()
+        return true
+    else if key = "OK"
+        Activate()
+        return true
+    else if key = "play"
+        m.btnIndex = 0
+        Activate()
+        return true
+    else if key = "options"
+        ToggleFav("vod", m.item.description)
+        BuildButtons()
+        return true
+    end if
+    return false
+end function

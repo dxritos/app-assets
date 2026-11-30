@@ -11,7 +11,7 @@ Dois componentes:
 |----|------|
 | `mockups/1_tv_ativacao.png` | `mockups/site_celular_1_login.png` |
 | `mockups/2_tv_minhas_listas.png` | `mockups/site_celular_2_listas.png` |
-| `mockups/3_home.png` … `7_player.png` | `mockups/site_celular_3_nova_lista.png`, `site_desktop_*` |
+| `mockups/3_home.png` … `9_series_episodios.png` | `mockups/site_celular_3_nova_lista.png`, `site_desktop_*` |
 
 ## Publicar o site na Cloudflare (Workers + static assets + D1)
 Projeto Worker conectado ao GitHub (Workers Builds):
@@ -36,6 +36,13 @@ API: `GET /api/device?mac=&key=` (TV) · `/api/auth` (login do site) · `/api/pl
 1. Na Roku: `Home ×3, ↑ ×2, → ← → ← →` → ativar **Developer Mode** (define senha).
 2. `./build.sh` → gera `out/playtv.zip`.
 3. Abrir `http://IP_DA_ROKU` no navegador (usuário `rokudev`) → **Upload** do zip → **Install**.
+
+## Recursos
+- Categorias carregam só ao apertar OK; **Favoritos** no topo de cada seção (tecla ✱ em canal/filme/série)
+- **Busca** na seção inteira ou só na categoria (barra no topo)
+- **TV ao vivo**: lista + miniplayer; OK de novo (ou OK no miniplayer) = tela cheia; ▲▼ troca canal
+- **Filmes**: tela de detalhes (sinopse, elenco, nota) + continuar de onde parou
+- **Player**: barra de progresso, ±10 s (◀▶) / ±30 s (⏪⏩), pausar, do início, legendas, áudio/dublagem, próximo episódio automático
 
 ## Controles
 - Tela inicial: ▲ ▼ escolhe lista · OK abre

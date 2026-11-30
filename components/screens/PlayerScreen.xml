@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Player de filmes/episódios com controles próprios: progresso, ±10s, pausa, legendas, áudio, próximo -->
 <component name="PlayerScreen" extends="Group">
   <interface>
     <field id="params" type="assocarray" onChange="OnParams"/>
@@ -9,32 +10,59 @@
   <script type="text/brightscript" uri="pkg:/components/screens/PlayerScreen.brs"/>
   <children>
     <Rectangle width="1920" height="1080" color="0x000000FF"/>
-    <Video id="video" width="1920" height="1080"/>
-    <Group id="osd" visible="false">
-      <Poster uri="pkg:/images/osd_grad.png" translation="[0,760]" width="1920" height="320"/>
-      <Rectangle id="numBox" translation="[80,900]" width="120" height="96" color="0x7C5CFFFF"/>
-      <Label id="num" translation="[80,900]" width="120" height="96" horizAlign="center" vertAlign="center" color="0xFFFFFFFF">
-        <Font role="font" uri="font:BoldSystemFontFile" size="44"/>
-      </Label>
-      <Label id="chTitle" translation="[230,898]" width="1300" color="0xFFFFFFFF">
-        <Font role="font" uri="font:BoldSystemFontFile" size="48"/>
-      </Label>
-      <Label id="chSub" translation="[230,960]" width="1300" color="0xB8C0D4FF">
-        <Font role="font" uri="font:SystemFontFile" size="26"/>
-      </Label>
-      <Group id="liveBadge" translation="[1640,60]">
-        <Rectangle width="176" height="52" color="0x000000AA"/>
-        <Label translation="[0,0]" width="176" height="52" horizAlign="center" vertAlign="center" text="● AO VIVO" color="0xFFFFFFFF">
-          <Font role="font" uri="font:BoldSystemFontFile" size="26"/>
-        </Label>
-      </Group>
-      <Label id="clock" translation="[1440,912]" width="400" horizAlign="right" color="0xFFFFFFFF">
-        <Font role="font" uri="font:BoldSystemFontFile" size="40"/>
+    <Video id="video" width="1920" height="1080" enableUI="false"/>
+
+    <Group id="loading" visible="false">
+      <BusySpinner id="spinner" translation="[912,460]"/>
+      <Label id="loadingLbl" translation="[0,590]" width="1920" horizAlign="center" color="0xFFFFFFFF">
+        <Font role="font" uri="font:SystemFontFile" size="28"/>
       </Label>
     </Group>
-    <Label id="err" translation="[160,500]" width="1600" horizAlign="center" wrap="true" color="0xFF6B6BFF" visible="false">
-      <Font role="font" uri="font:SystemFontFile" size="34"/>
-    </Label>
-    <Timer id="osdTimer" duration="5" repeat="false"/>
+
+    <Group id="ui">
+      <Poster uri="pkg:/images/grad_top.png" width="1920" height="260"/>
+      <Label id="title" translation="[100,60]" width="1500" color="0xFFFFFFFF">
+        <Font role="font" uri="font:BoldSystemFontFile" size="44"/>
+      </Label>
+      <Label id="subtitle" translation="[100,118]" width="1500" color="0xB8C0D4FF">
+        <Font role="font" uri="font:SystemFontFile" size="26"/>
+      </Label>
+      <Label id="clock" translation="[1420,64]" width="400" horizAlign="right" color="0xFFFFFFFF">
+        <Font role="font" uri="font:BoldSystemFontFile" size="36"/>
+      </Label>
+
+      <Poster uri="pkg:/images/osd_grad.png" translation="[0,680]" width="1920" height="400"/>
+      <Rectangle translation="[100,860]" width="1720" height="8" color="0xFFFFFF40"/>
+      <Rectangle id="buffered" translation="[100,860]" width="0" height="8" color="0xFFFFFF66"/>
+      <Rectangle id="played" translation="[100,860]" width="0" height="8" color="0x8B6CFFFF"/>
+      <Rectangle id="knob" translation="[92,852]" width="24" height="24" color="0xFFFFFFFF"/>
+      <Label id="posLbl" translation="[100,810]" width="300" color="0xFFFFFFFF">
+        <Font role="font" uri="font:BoldSystemFontFile" size="26"/>
+      </Label>
+      <Label id="durLbl" translation="[1520,810]" width="300" horizAlign="right" color="0xB8C0D4FF">
+        <Font role="font" uri="font:SystemFontFile" size="26"/>
+      </Label>
+
+      <Group id="buttons" translation="[0,906]"/>
+      <Label id="btnLabel" translation="[0,1000]" width="1920" horizAlign="center" color="0xFFFFFFFF">
+        <Font role="font" uri="font:SystemFontFile" size="24"/>
+      </Label>
+    </Group>
+
+    <!-- Painel lateral de legendas / áudio -->
+    <Group id="picker" visible="false">
+      <Rectangle translation="[1340,0]" width="580" height="1080" color="0x0F1118F2"/>
+      <Label id="pickerTitle" translation="[1390,80]" width="480" color="0xFFFFFFFF">
+        <Font role="font" uri="font:BoldSystemFontFile" size="40"/>
+      </Label>
+      <LabelList id="pickerList" translation="[1380,170]" itemSize="[500,70]" numRows="11"
+        color="0xC9CED9FF" focusedColor="0xFFFFFFFF" focusBitmapUri="pkg:/images/focus_accent.png">
+        <Font role="font" uri="font:SystemFontFile" size="28"/>
+        <Font role="focusedFont" uri="font:BoldSystemFontFile" size="28"/>
+      </LabelList>
+    </Group>
+
+    <Timer id="hideTimer" duration="5" repeat="false"/>
+    <Timer id="saveTimer" duration="15" repeat="true"/>
   </children>
 </component>

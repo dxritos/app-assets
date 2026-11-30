@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Barra de dicas com ícones de teclas (a fonte da Roku não tem setas/estrela). -->
+<component name="HintBar" extends="Group">
+  <interface>
+    <!-- [{k:"ok", t:"Assistir"}, ...]  k: ok | lr | ud | star | back | play | ffrew -->
+    <field id="hints" type="array" onChange="Build"/>
+    <field id="vertical" type="boolean" value="false"/>
+    <field id="textColor" type="string" value="0xB8C0D4FF"/>
+    <field id="fontSize" type="integer" value="24"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/widgets/HintBar.brs"/>
+  <children>
+    <LayoutGroup id="row" layoutDirection="horiz" itemSpacings="[36]" vertAlignment="center"/>
+  </children>
+</component>

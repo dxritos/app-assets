@@ -34,6 +34,39 @@ for (const [k, svg] of Object.entries(icons))
 for (const [k, [a, b]] of Object.entries(tiles))
   jobs.push([`tile_${k}.png`, 400, 460, `<div style="width:400px;height:460px;border-radius:28px;background:linear-gradient(150deg,${a},${b});box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)"></div>`]);
 
+// ---------- Ícones de teclas (pílulas) e do player ----------
+const pill = (w, inner) => `<div style="width:${w}px;height:40px;border-radius:10px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 2px rgba(255,255,255,.38);display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;font:700 19px Inter,sans-serif">${inner}</div>`;
+const tri = (rot, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 10 10" style="transform:rotate(${rot}deg)"><path d="M2 1l7 4-7 4z" fill="#fff"/></svg>`;
+const ico = (d, s = 22, sw = 2.2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const keys = {
+  ok: [64, 'OK'],
+  lr: [76, tri(180) + tri(0)],
+  ud: [76, tri(-90) + tri(90)],
+  star: [52, ico('<path d="M12 4v16M5 8l14 8M19 8L5 16"/>', 22, 2.6)],
+  back: [64, ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>')],
+  play: [76, tri(0) + ico('<path d="M9 5v14M15 5v14"/>', 18, 3)],
+  ffrew: [84, tri(180, 12) + tri(180, 12) + '&nbsp;' + tri(0, 12) + tri(0, 12)],
+};
+for (const [k, [w, inner]] of Object.entries(keys)) jobs.push([`key_${k}.png`, w, 40, pill(w, inner)]);
+const big = (d, s = 56, sw = 1.9) => `<div style="width:${s}px;height:${s}px;display:flex;align-items:center;justify-content:center">${ico(d, s - 8, sw)}</div>`;
+const pl = {
+  play: '<path d="M7 4.5v15l12.5-7.5z" fill="#fff" stroke="none"/>',
+  pause: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="#fff" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="#fff" stroke="none"/>',
+  rew: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/><text x="12" y="15.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" stroke="none" font-family="Inter">10</text>',
+  fwd: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/><text x="12" y="15.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" stroke="none" font-family="Inter">10</text>',
+  sub: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/>',
+  audio: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+  next: '<path d="M5 4.5v15l11-7.5z" fill="#fff" stroke="none"/><path d="M19 5v14" stroke-width="2.6"/>',
+  restart: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/>',
+};
+for (const [k, d] of Object.entries(pl)) jobs.push([`pl_${k}.png`, 56, 56, big(d)]);
+jobs.push(['ic_search.png', 40, 40, `<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center">${ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 30, 2.4)}</div>`]);
+jobs.push(['ic_star.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="#FFC533"/></svg>`]);
+jobs.push(['ic_star_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="#FFC533" stroke-width="2"/></svg>`]);
+jobs.push(['shadow_r.png', 40, 8, `<div style="width:40px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,0))"></div>`]);
+jobs.push(['grad_top.png', 1920, 260, `<div style="width:1920px;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))"></div>`]);
+jobs.push(['empty_pick.png', 120, 120, `<div style="width:120px;height:120px;border-radius:28px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>', 56, 1.8)}</div>`]);
+
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage();

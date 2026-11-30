@@ -43,6 +43,7 @@
       <Font role="font" uri="font:SystemFontFile" size="30"/>
       <Font role="focusedFont" uri="font:BoldSystemFontFile" size="30"/>
     </LabelList>
+    <HintBar id="hints" translation="[460,1000]" fontSize="22"/>
     <Label id="status" translation="[460,500]" width="1300" color="0x8A93A6FF" text="Carregando...">
       <Font role="font" uri="font:SystemFontFile" size="30"/>
     </Label>

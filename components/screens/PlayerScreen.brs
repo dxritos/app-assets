@@ -1,99 +1,347 @@
+' Player de filmes e episódios.
+' Overlay escondido: ◀/▶ = -10s/+10s, OK/play = pausar, rewind/ff = -30s/+30s.
+' Overlay visível: ◀/▶ escolhem botão, OK ativa. Posição salva para "continuar assistindo".
 sub init()
     m.video = m.top.findNode("video")
-    m.osd = m.top.findNode("osd")
-    m.err = m.top.findNode("err")
-    m.osdTimer = m.top.findNode("osdTimer")
-    m.osdTimer.observeField("fire", "HideOsd")
+    m.ui = m.top.findNode("ui")
+    m.picker = m.top.findNode("picker")
+    m.pickerList = m.top.findNode("pickerList")
+    m.loading = m.top.findNode("loading")
+    m.top.findNode("spinner").poster.uri = "pkg:/images/spinner.png"
+    m.hideTimer = m.top.findNode("hideTimer")
+    m.saveTimer = m.top.findNode("saveTimer")
+    m.video.notificationInterval = 1
     m.video.observeField("state", "OnState")
+    m.video.observeField("position", "OnPosition")
+    m.video.observeField("bufferingStatus", "OnBuffering")
+    m.hideTimer.observeField("fire", "HideUi")
+    m.saveTimer.observeField("fire", "SavePos")
+    m.pickerList.observeField("itemSelected", "OnPick")
+    m.btnIndex = 1
+    m.pendingSeek = 0
 end sub
 
 sub OnParams()
     m.list = m.top.params.list
     m.index = m.top.params.index
-    PlayIndex(m.index)
+    startAt = m.top.params.startAt
+    if startAt = invalid then startAt = -1
+    PlayIndex(m.index, startAt)
 end sub
 
 sub OnActive()
     if m.top.active
-        m.video.setFocus(true)
+        m.top.setFocus(true)
     else
+        SavePos()
+        m.saveTimer.control = "stop"
         m.video.control = "stop"
     end if
 end sub
 
-function IsZappable() as Boolean
-    item = m.list.getChild(m.index)
-    if item = invalid then return false
-    k = item.shortDescriptionLine2
-    return k = "live" or k = "m3u"
-end function
-
-sub PlayIndex(i as Integer)
+' startAt: -1 = retomar automaticamente se houver posição salva
+sub PlayIndex(i as Integer, startAt as Integer)
     item = m.list.getChild(i)
     if item = invalid then return
     m.index = i
-    m.err.visible = false
+    m.item = item
+    if startAt < 0 then startAt = LoadResume(item.url)
+    m.pendingSeek = startAt
     c = CreateObject("roSGNode", "ContentNode")
-    c.title = item.title
-    c.url = item.url
-    c.streamFormat = item.streamFormat
-    c.HDPosterUrl = item.HDPosterUrl
-    if IsZappable() then c.live = true
+    c.setFields({ title: item.title, url: item.url, streamFormat: item.streamFormat, HDPosterUrl: item.HDPosterUrl })
     m.video.control = "stop"
     m.video.content = c
     m.video.control = "play"
-    ShowOsd()
+    m.top.findNode("title").text = item.title
+    sub2 = ""
+    if item.shortDescriptionLine2 = "episode" then sub2 = "Episódio " + (i + 1).ToStr() + " de " + m.list.getChildCount().ToStr()
+    if startAt > 0 then sub2 = sub2 + "   Continuando de " + FormatTime(startAt)
+    m.top.findNode("subtitle").text = sub2.Trim()
+    ShowLoading("Carregando...")
+    BuildButtons()
+    ShowUi()
+    m.saveTimer.control = "start"
 end sub
 
-sub ShowOsd()
-    item = m.list.getChild(m.index)
-    m.top.findNode("num").text = (m.index + 1).ToStr()
-    m.top.findNode("chTitle").text = item.title
-    if IsZappable()
-        m.top.findNode("chSub").text = "▲ ▼ trocar canal     " + (m.index + 1).ToStr() + " de " + m.list.getChildCount().ToStr()
-    else
-        m.top.findNode("chSub").text = "OK pausar     ◀ ▶ avançar/voltar"
-    end if
-    m.top.findNode("clock").text = ClockText()
-    m.top.findNode("liveBadge").visible = IsZappable()
-    m.osd.visible = true
-    m.osdTimer.control = "stop"
-    m.osdTimer.control = "start"
-end sub
-
-sub HideOsd()
-    m.osd.visible = false
-end sub
-
+' ---------- Estado / progresso ----------
 sub OnState()
     st = m.video.state
-    if st = "error"
-        m.err.text = "Não foi possível reproduzir este conteúdo." + Chr(10) + m.video.errorMsg
-        m.err.visible = true
-    else if st = "playing"
-        m.err.visible = false
-    else if st = "finished" and not IsZappable()
-        Navigate({ action: "back" })
+    if st = "playing"
+        m.loading.visible = false
+        if m.pendingSeek > 0
+            m.video.seek = m.pendingSeek
+            m.pendingSeek = 0
+        end if
+        BuildButtons()
+        if m.picker.visible = false then m.hideTimer.control = "start"
+    else if st = "paused"
+        BuildButtons()
+        ShowUi()
+        m.hideTimer.control = "stop"
+    else if st = "buffering"
+        ShowLoading("Carregando...")
+    else if st = "error"
+        m.loading.visible = false
+        ShowLoading("Não foi possível reproduzir este conteúdo." + Chr(10) + m.video.errorMsg)
+        m.top.findNode("spinner").visible = false
+    else if st = "finished"
+        SaveResume(m.item.url, 0, 0)
+        if HasNext() then PlayIndex(m.index + 1, 0) else Navigate({ action: "back" })
     end if
+end sub
+
+sub ShowLoading(t as String)
+    m.loading.visible = true
+    m.top.findNode("spinner").visible = true
+    m.top.findNode("spinner").control = "start"
+    m.top.findNode("loadingLbl").text = t
+end sub
+
+sub OnBuffering()
+    b = m.video.bufferingStatus
+    if b <> invalid and m.video.state = "buffering" then m.top.findNode("loadingLbl").text = "Carregando... " + S(b.percentage) + "%"
+end sub
+
+sub OnPosition()
+    cur = Int(m.video.position)
+    dur = Int(m.video.duration)
+    m.top.findNode("posLbl").text = FormatTime(cur)
+    if dur > 0
+        m.top.findNode("durLbl").text = "-" + FormatTime(dur - cur) + "  /  " + FormatTime(dur)
+        w = Int(1720 * cur / dur)
+        if w > 1720 then w = 1720
+        m.top.findNode("played").width = w
+        m.top.findNode("knob").translation = [100 + w - 12, 852]
+    else
+        m.top.findNode("durLbl").text = ""
+    end if
+end sub
+
+sub SavePos()
+    if m.item = invalid then return
+    SaveResume(m.item.url, Int(m.video.position), Int(m.video.duration))
+end sub
+
+function HasNext() as Boolean
+    return m.item <> invalid and m.item.shortDescriptionLine2 = "episode" and m.index + 1 < m.list.getChildCount()
+end function
+
+' ---------- Botões ----------
+sub BuildButtons()
+    playIcon = "pl_pause"
+    playText = "Pausar"
+    if m.video.state = "paused"
+        playIcon = "pl_play"
+        playText = "Continuar"
+    end if
+    m.btns = [
+        { id: "rew", icon: "pl_rew", t: "Voltar 10 s" },
+        { id: "play", icon: playIcon, t: playText },
+        { id: "fwd", icon: "pl_fwd", t: "Avançar 10 s" },
+        { id: "restart", icon: "pl_restart", t: "Do início" },
+        { id: "sub", icon: "pl_sub", t: "Legendas" + TrackCount(m.video.availableSubtitleTracks) },
+        { id: "audio", icon: "pl_audio", t: "Áudio / dublagem" + TrackCount(m.video.availableAudioTracks) }
+    ]
+    if HasNext() then m.btns.Push({ id: "next", icon: "pl_next", t: "Próximo episódio" })
+    if m.btnIndex >= m.btns.Count() then m.btnIndex = 1
+    PaintButtons()
+end sub
+
+function TrackCount(tracks as Dynamic) as String
+    if type(tracks) = "roArray" and tracks.Count() > 0 then return " (" + tracks.Count().ToStr() + ")"
+    return ""
+end function
+
+sub PaintButtons()
+    g = m.top.findNode("buttons")
+    g.removeChildrenIndex(g.getChildCount(), 0)
+    size = 80
+    gap = 28
+    total = m.btns.Count() * size + (m.btns.Count() - 1) * gap
+    x = Int((1920 - total) / 2)
+    for i = 0 to m.btns.Count() - 1
+        f = (i = m.btnIndex)
+        r = g.createChild("Rectangle")
+        r.translation = [x, 0]
+        r.width = size
+        r.height = size
+        if f then r.color = "0x8B6CFFFF" else r.color = "0xFFFFFF1F"
+        p = g.createChild("Poster")
+        p.uri = "pkg:/images/" + m.btns[i].icon + ".png"
+        p.translation = [x + 12, 12]
+        p.width = 56
+        p.height = 56
+        x = x + size + gap
+    end for
+    m.top.findNode("btnLabel").text = m.btns[m.btnIndex].t
+end sub
+
+sub Activate(id as String)
+    if id = "rew"
+        SeekBy(-10)
+    else if id = "fwd"
+        SeekBy(10)
+    else if id = "play"
+        TogglePause()
+    else if id = "restart"
+        m.video.seek = 0
+    else if id = "sub"
+        OpenPicker("sub")
+    else if id = "audio"
+        OpenPicker("audio")
+    else if id = "next"
+        SavePos()
+        PlayIndex(m.index + 1, 0)
+    end if
+end sub
+
+sub SeekBy(delta as Integer)
+    p = m.video.position + delta
+    if p < 0 then p = 0
+    if m.video.duration > 0 and p > m.video.duration - 5 then p = m.video.duration - 5
+    m.video.seek = p
+    ShowUi()
+end sub
+
+sub TogglePause()
+    if m.video.state = "paused" then m.video.control = "resume" else m.video.control = "pause"
+end sub
+
+' ---------- Legendas / áudio ----------
+sub OpenPicker(kind as String)
+    m.pickerKind = kind
+    root = CreateObject("roSGNode", "ContentNode")
+    m.pickerValues = []
+    focusIdx = 0
+    if kind = "sub"
+        m.top.findNode("pickerTitle").text = "Legendas"
+        n = root.CreateChild("ContentNode") : n.title = "Desligadas"
+        m.pickerValues.Push("")
+        tracks = m.video.availableSubtitleTracks
+        if type(tracks) = "roArray"
+            for each t in tracks
+                n = root.CreateChild("ContentNode")
+                n.title = TrackLabel(t.Language, t.Description, "Legenda")
+                m.pickerValues.Push(t.TrackName)
+                if m.video.globalCaptionMode = "On" and m.video.subtitleTrack = t.TrackName then focusIdx = m.pickerValues.Count() - 1
+            end for
+        end if
+    else
+        m.top.findNode("pickerTitle").text = "Áudio / dublagem"
+        tracks = m.video.availableAudioTracks
+        if type(tracks) = "roArray"
+            for each t in tracks
+                n = root.CreateChild("ContentNode")
+                n.title = TrackLabel(t.Language, t.Name, "Faixa " + S(t.Track))
+                m.pickerValues.Push(t.Track)
+                if m.video.currentAudioTrack = t.Track then focusIdx = m.pickerValues.Count() - 1
+            end for
+        end if
+        if m.pickerValues.Count() = 0
+            n = root.CreateChild("ContentNode") : n.title = "Só há um áudio disponível"
+            m.pickerValues.Push(invalid)
+        end if
+    end if
+    m.pickerList.content = root
+    m.pickerList.jumpToItem = focusIdx
+    m.picker.visible = true
+    m.hideTimer.control = "stop"
+    m.pickerList.setFocus(true)
+end sub
+
+function TrackLabel(lang as Dynamic, desc as Dynamic, fallback as String) as String
+    names = { por: "Português", pt: "Português", "pt-br": "Português (BR)", eng: "Inglês", en: "Inglês", spa: "Espanhol", es: "Espanhol", fre: "Francês", fra: "Francês", ita: "Italiano", ger: "Alemão", deu: "Alemão", jpn: "Japonês", kor: "Coreano" }
+    l = LCase(S(lang))
+    label = names[l]
+    if label = invalid then label = UCase(S(lang))
+    d = S(desc)
+    if d <> "" and LCase(d) <> l then label = (label + "  " + d).Trim()
+    if label = "" then label = fallback
+    return label
+end function
+
+sub OnPick()
+    v = m.pickerValues[m.pickerList.itemSelected]
+    if m.pickerKind = "sub"
+        if v = ""
+            m.video.globalCaptionMode = "Off"
+        else
+            m.video.subtitleTrack = v
+            m.video.globalCaptionMode = "On"
+        end if
+    else if v <> invalid
+        m.video.audioTrack = v
+    end if
+    ClosePicker()
+end sub
+
+sub ClosePicker()
+    m.picker.visible = false
+    m.top.setFocus(true)
+    ShowUi()
+end sub
+
+' ---------- Overlay ----------
+sub ShowUi()
+    m.top.findNode("clock").text = ClockText()
+    m.ui.visible = true
+    m.hideTimer.control = "stop"
+    if m.video.state <> "paused" then m.hideTimer.control = "start"
+end sub
+
+sub HideUi()
+    if m.video.state = "paused" or m.picker.visible then return
+    m.ui.visible = false
 end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
-    if IsZappable()
-        n = m.list.getChildCount()
-        if key = "up" or key = "channelUp"
-            PlayIndex((m.index + 1) mod n)
-            return true
-        else if key = "down" or key = "channelDown"
-            PlayIndex((m.index - 1 + n) mod n)
-            return true
-        else if key = "OK" or key = "info"
-            ShowOsd()
+    if m.picker.visible
+        if key = "back" or key = "left"
+            ClosePicker()
             return true
         end if
-    else if key = "info"
-        ShowOsd()
+        return false
+    end if
+
+    if key = "back"
+        SavePos()
+        return false
+    end if
+    if key = "play"
+        TogglePause()
+        ShowUi()
+        return true
+    else if key = "rewind"
+        SeekBy(-30)
+        return true
+    else if key = "fastforward"
+        SeekBy(30)
+        return true
+    else if key = "replay"
+        SeekBy(-10)
         return true
     end if
-    return false
+
+    if not m.ui.visible
+        if key = "left" then SeekBy(-10)
+        if key = "right" then SeekBy(10)
+        ShowUi()
+        return true
+    end if
+
+    if key = "left" and m.btnIndex > 0
+        m.btnIndex = m.btnIndex - 1
+        PaintButtons()
+    else if key = "right" and m.btnIndex < m.btns.Count() - 1
+        m.btnIndex = m.btnIndex + 1
+        PaintButtons()
+    else if key = "OK"
+        Activate(m.btns[m.btnIndex].id)
+    else if key = "down"
+        HideUi()
+        return true
+    end if
+    ShowUi()
+    return true
 end function

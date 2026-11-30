@@ -133,3 +133,147 @@ function ClockText() as String
     dt.ToLocalTime()
     return TwoDigits(dt.GetHours()) + ":" + TwoDigits(dt.GetMinutes())
 end function
+
+' ---------- Itens compactos: título|pôster|url|formato|tipo|id ----------
+function BuildNodesFrom(list as Object, kind as String) as Object
+    sep = Chr(1)
+    root = CreateObject("roSGNode", "ContentNode")
+    favs = FavSet(kind)
+    i = 0
+    for each it in list
+        f = it.Split(sep)
+        while f.Count() < 6
+            f.Push("")
+        end while
+        i = i + 1
+        flags = ""
+        if favs[FavIdOf(it)] = true then flags = "fav"
+        n = root.CreateChild("ContentNode")
+        n.setFields({ title: f[0], HDPosterUrl: f[1], url: f[2], streamFormat: f[3], shortDescriptionLine2: f[4], id: f[5], description: it, TitleSeason: i.ToStr(), shortDescriptionLine1: flags })
+    end for
+    return root
+end function
+
+sub SetFlag(node as Object, flag as String, on as Boolean)
+    parts = []
+    for each p in node.shortDescriptionLine1.Split(",")
+        if p <> "" and p <> flag then parts.Push(p)
+    end for
+    if on then parts.Push(flag)
+    node.shortDescriptionLine1 = parts.Join(",")
+end sub
+
+' ---------- Favoritos (por lista e por seção) ----------
+function FavKey(kind as String) as String
+    id = "0"
+    c = m.global.creds
+    if c <> invalid and c.id <> invalid then id = S(c.id)
+    return "fav_" + id + "_" + kind
+end function
+
+function LoadFavs(kind as String) as Object
+    sec = CreateObject("roRegistrySection", "playtv")
+    k = FavKey(kind)
+    if not sec.Exists(k) then return []
+    j = ParseJson(sec.Read(k))
+    if type(j) = "roArray" then return j
+    return []
+end function
+
+function FavIdOf(compact as String) as String
+    f = compact.Split(Chr(1))
+    if f.Count() > 2 and f[2] <> "" then return f[2]
+    if f.Count() > 5 then return "s" + f[5]
+    return compact
+end function
+
+function FavSet(kind as String) as Object
+    out = {}
+    for each it in LoadFavs(kind)
+        out[FavIdOf(it)] = true
+    end for
+    return out
+end function
+
+' Retorna o novo estado (true = favoritado). Máximo 40 por seção (o mais antigo sai).
+function ToggleFav(kind as String, compact as String) as Boolean
+    favs = LoadFavs(kind)
+    id = FavIdOf(compact)
+    out = []
+    removed = false
+    for each it in favs
+        if FavIdOf(it) = id then removed = true else out.Push(it)
+    end for
+    if not removed
+        out.Push(compact)
+        while out.Count() > 40
+            out.Shift()
+        end while
+    end if
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Write(FavKey(kind), FormatJson(out))
+    sec.Flush()
+    return not removed
+end function
+
+' ---------- Continuar assistindo ----------
+function ResumeKey(url as String) as String
+    ba = CreateObject("roByteArray")
+    ba.FromAsciiString(url)
+    d = CreateObject("roEVPDigest")
+    d.Setup("md5")
+    return Left(d.Process(ba), 16)
+end function
+
+function LoadResumeMap() as Object
+    sec = CreateObject("roRegistrySection", "playtv")
+    if not sec.Exists("resume") then return {}
+    j = ParseJson(sec.Read("resume"))
+    if type(j) = "roAssociativeArray" then return j
+    return {}
+end function
+
+function LoadResume(url as String) as Integer
+    e = LoadResumeMap()[ResumeKey(url)]
+    if type(e) = "roArray" and e.Count() > 0 then return e[0]
+    return 0
+end function
+
+sub SaveResume(url as String, position as Integer, duration as Integer)
+    mp = LoadResumeMap()
+    k = ResumeKey(url)
+    if position < 30 or (duration > 0 and duration - position < 90)
+        mp.Delete(k)
+    else
+        mp[k] = [position, CreateObject("roDateTime").AsSeconds()]
+    end if
+    while mp.Count() > 40
+        oldK = "" : oldT = 2147483647
+        for each kk in mp
+            if mp[kk][1] < oldT then oldT = mp[kk][1] : oldK = kk
+        end for
+        mp.Delete(oldK)
+    end while
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Write("resume", FormatJson(mp))
+    sec.Flush()
+end sub
+
+function FormatTime(sec as Integer) as String
+    if sec < 0 then sec = 0
+    h = Int(sec / 3600)
+    mi = Int((sec mod 3600) / 60)
+    s2 = sec mod 60
+    if h > 0 then return h.ToStr() + ":" + TwoDigits(mi) + ":" + TwoDigits(s2)
+    return mi.ToStr() + ":" + TwoDigits(s2)
+end function
+
+function FormatCount(n as Integer) as String
+    digits = n.ToStr()
+    out = ""
+    while Len(digits) > 3
+        out = "." + Right(digits, 3) + out
+        digits = Left(digits, Len(digits) - 3)
+    end while
+    return digits + out
+end function

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="CategoryItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="OnContent"/>
+    <field id="focusPercent" type="float" onChange="Paint"/>
+    <field id="width" type="float"/>
+    <field id="height" type="float"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/items/CategoryItem.brs"/>
+  <children>
+    <Rectangle id="bg" width="412" height="64" color="0x00000000"/>
+    <Rectangle id="bar" width="6" height="64" color="0x8B6CFFFF" visible="false"/>
+    <Poster id="icon" translation="[22,14]" width="36" height="36" visible="false"/>
+    <Label id="name" translation="[26,0]" width="300" height="64" vertAlign="center" color="0xC9CED9FF">
+      <Font role="font" uri="font:SystemFontFile" size="27"/>
+    </Label>
+    <Label id="count" translation="[300,0]" width="92" height="64" vertAlign="center" horizAlign="right" color="0x6A6F7CFF">
+      <Font role="font" uri="font:SystemFontFile" size="22"/>
+    </Label>
+  </children>
+</component>

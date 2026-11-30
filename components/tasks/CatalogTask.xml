@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<component name="M3UTask" extends="Task">
+<component name="CatalogTask" extends="Task">
   <interface>
+    <field id="kind" type="string"/>          <!-- live | vod | series | m3u -->
+    <field id="creds" type="assocarray"/>
     <field id="url" type="string"/>
     <field id="phase" type="string"/>
     <field id="progress" type="integer"/>
     <field id="error" type="string"/>
     <field id="groups" type="node"/>
-    <field id="request" type="assocarray"/>
+    <field id="request" type="assocarray"/>   <!-- {type:"cat"|"search", index, query, seq} -->
     <field id="content" type="node"/>
     <field id="response" type="assocarray"/>
     <field id="quit" type="boolean"/>
   </interface>
   <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
-  <script type="text/brightscript" uri="pkg:/components/tasks/M3UTask.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/tasks/CatalogTask.brs"/>
 </component>

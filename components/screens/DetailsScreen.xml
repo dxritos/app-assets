@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Detalhes do filme: pôster, sinopse, ficha e ações (assistir / continuar / favoritar) -->
+<component name="DetailsScreen" extends="Group">
+  <interface>
+    <field id="params" type="assocarray" onChange="OnParams"/>
+    <field id="active" type="boolean" onChange="OnActive"/>
+    <field id="navigate" type="assocarray" alwaysNotify="true"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/screens/DetailsScreen.brs"/>
+  <children>
+    <Rectangle width="1920" height="1080" color="0x0A0B10FF"/>
+    <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0.28"/>
+    <Poster uri="pkg:/images/fade.png" width="1920" height="1080"/>
+    <Poster id="poster" translation="[100,120]" width="400" height="600" loadDisplayMode="scaleToZoom"
+      loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png"/>
+    <Label translation="[580,120]" text="FILME" color="0x9B85FFFF">
+      <Font role="font" uri="font:BoldSystemFontFile" size="24"/>
+    </Label>
+    <Label id="title" translation="[580,158]" width="1240" wrap="true" maxLines="2" color="0xFFFFFFFF">
+      <Font role="font" uri="font:BoldSystemFontFile" size="60"/>
+    </Label>
+    <Label id="meta" translation="[580,300]" width="1240" color="0xB8C0D4FF">
+      <Font role="font" uri="font:SystemFontFile" size="28"/>
+    </Label>
+    <Label id="plot" translation="[580,360]" width="1200" wrap="true" maxLines="5" lineSpacing="6" color="0xC9CED9FF">
+      <Font role="font" uri="font:SystemFontFile" size="29"/>
+    </Label>
+    <Label id="credits" translation="[580,600]" width="1200" wrap="true" maxLines="2" color="0x7D8396FF">
+      <Font role="font" uri="font:SystemFontFile" size="24"/>
+    </Label>
+    <Group id="buttons" translation="[580,700]"/>
+    <Label id="resumeInfo" translation="[580,800]" width="1200" color="0x8A90A2FF">
+      <Font role="font" uri="font:SystemFontFile" size="24"/>
+    </Label>
+    <HintBar id="hints" translation="[100,1000]" fontSize="22"/>
+  </children>
+</component>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ChannelItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="OnContent"/>
+    <field id="focusPercent" type="float" onChange="Paint"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/items/ChannelItem.brs"/>
+  <children>
+    <Rectangle id="bg" width="580" height="84" color="0x12141BFF"/>
+    <Rectangle id="playing" width="6" height="84" color="0x59D499FF" visible="false"/>
+    <Label id="num" translation="[14,0]" width="60" height="84" vertAlign="center" horizAlign="center" color="0x6A6F7CFF">
+      <Font role="font" uri="font:BoldSystemFontFile" size="24"/>
+    </Label>
+    <Rectangle id="logoBg" translation="[82,12]" width="96" height="60" color="0x1D2030FF"/>
+    <Poster id="logo" translation="[88,16]" width="84" height="52" loadDisplayMode="scaleToFit"/>
+    <Label id="name" translation="[196,0]" width="320" height="84" vertAlign="center" color="0xE4E7EEFF">
+      <Font role="font" uri="font:SystemFontFile" size="27"/>
+    </Label>
+    <Poster id="fav" translation="[528,26]" width="32" height="32" uri="pkg:/images/ic_star.png" visible="false"/>
+  </children>
+</component>

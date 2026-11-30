@@ -5,6 +5,13 @@ sub init()
     m.area = "seasons"
     m.seasons.observeField("itemFocused", "OnSeasonFocused")
     m.episodes.observeField("itemSelected", "OnEpisodeSelected")
+    UpdateHints()
+end sub
+
+sub UpdateHints()
+    favText = "Favoritar série"
+    if m.compact <> invalid and FavSet("series")[FavIdOf(m.compact)] = true then favText = "Remover dos favoritos"
+    m.top.findNode("hints").hints = [{ k: "lr", t: "Temporadas / episódios" }, { k: "ok", t: "Assistir" }, { k: "star", t: favText }, { k: "back", t: "Voltar" }]
 end sub
 
 sub OnParams()
@@ -12,6 +19,8 @@ sub OnParams()
     m.top.findNode("title").text = p.title
     m.top.findNode("poster").uri = p.poster
     m.top.findNode("backdrop").uri = p.poster
+    m.compact = p.compact
+    UpdateHints()
     m.task = RunTask({ cmd: "seriesinfo", seriesId: p.seriesId }, "OnInfo")
 end sub
 
@@ -49,11 +58,16 @@ sub OnSeasonFocused()
 end sub
 
 sub OnEpisodeSelected()
-    Navigate({ action: "push", screen: "PlayerScreen", params: { list: m.episodes.content, index: m.episodes.itemSelected } })
+    Navigate({ action: "push", screen: "PlayerScreen", params: { list: m.episodes.content, index: m.episodes.itemSelected, startAt: -1 } })
 end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if key = "options" and m.compact <> invalid and m.compact <> ""
+        ToggleFav("series", m.compact)
+        UpdateHints()
+        return true
+    end if
     if key = "right" and m.seasons.hasFocus() and m.episodes.content <> invalid
         m.area = "episodes"
         m.episodes.setFocus(true)

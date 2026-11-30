@@ -1,48 +1,49 @@
 sub init()
-    m.frame = m.top.findNode("frame")
     m.bg = m.top.findNode("bg")
     m.img = m.top.findNode("img")
     m.title = m.top.findNode("title")
+    m.card = m.top.findNode("card")
 end sub
 
 sub Layout()
     w = m.top.width
     h = m.top.height
     if w = 0 or h = 0 then return
-    m.top.scaleRotateCenter = [w / 2, h / 2]
-    if h >= 300
-        ' Pôster (filmes / séries)
-        ph = h - 55
-        m.bg.width = w : m.bg.height = ph
-        m.img.width = w : m.img.height = ph
-        m.img.translation = [0, 0]
-        m.img.loadDisplayMode = "scaleToZoom"
-        m.frame.translation = [-4, -4] : m.frame.width = w + 8 : m.frame.height = ph + 8
-        m.title.translation = [0, ph + 8]
-    else
-        ' Logo de canal
-        ph = h - 60
-        m.bg.width = w : m.bg.height = ph
-        m.img.width = w - 60 : m.img.height = ph - 40
-        m.img.translation = [30, 20]
-        m.img.loadDisplayMode = "scaleToFit"
-        m.frame.translation = [-4, -4] : m.frame.width = w + 8 : m.frame.height = ph + 8
-        m.title.translation = [0, ph + 8]
-    end if
+    ph = h - 50
+    m.bg.width = w : m.bg.height = ph
+    m.img.width = w : m.img.height = ph
+    m.card.scaleRotateCenter = [w / 2, ph / 2]
+    b = 5
+    t = m.top.findNode("bT") : t.width = w : t.height = b
+    t = m.top.findNode("bB") : t.width = w : t.height = b : t.translation = [0, ph - b]
+    t = m.top.findNode("bL") : t.width = b : t.height = ph
+    t = m.top.findNode("bR") : t.width = b : t.height = ph : t.translation = [w - b, 0]
+    m.top.findNode("fav").translation = [w - 46, 10]
+    m.title.translation = [0, ph + 10]
     m.title.width = w
-    m.title.height = 52
 end sub
 
 sub OnContent()
     c = m.top.itemContent
+    if c = invalid then return
+    c.observeField("shortDescriptionLine1", "OnFlags")
     m.img.uri = c.HDPosterUrl
     m.title.text = c.title
+    OnFlags()
+end sub
+
+sub OnFlags()
+    c = m.top.itemContent
+    if c <> invalid then m.top.findNode("fav").visible = Instr(1, c.shortDescriptionLine1, "fav") > 0
 end sub
 
 sub OnFocus()
     f = m.top.focusPercent
-    m.frame.opacity = f
-    s = 1 + 0.04 * f
-    m.top.scale = [s, s]
-    if f > 0.5 then m.title.color = "0xFFFFFFFF" else m.title.color = "0xB8C0D4FF"
+    on = f > 0.5
+    for each id in ["bT", "bB", "bL", "bR"]
+        m.top.findNode(id).visible = on
+    end for
+    s = 1 + 0.06 * f
+    m.card.scale = [s, s]
+    if on then m.title.color = "0xFFFFFFFF" else m.title.color = "0x8E95A6FF"
 end sub

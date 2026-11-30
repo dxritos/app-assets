@@ -25,31 +25,16 @@ sub ExecRequest()
     else if req.cmd = "login"
         LoginXtream(c, res)
 
-    else if req.cmd = "categories"
-        j = HttpJson(XtBase(c) + "&action=get_" + req.kind + "_categories")
-        if type(j) = "roArray"
-            root = CreateObject("roSGNode", "ContentNode")
-            for each cat in j
-                n = root.CreateChild("ContentNode")
-                n.id = S(cat.category_id)
-                n.title = S(cat.category_name)
-            end for
-            m.top.content = root
+    else if req.cmd = "vodinfo"
+        j = HttpJson(XtBase(c) + "&action=get_vod_info&vod_id=" + S(req.vodId))
+        if type(j) = "roAssociativeArray" and type(j.info) = "roAssociativeArray"
+            i = j.info
+            backdrop = ""
+            if type(i.backdrop_path) = "roArray" and i.backdrop_path.Count() > 0 then backdrop = S(i.backdrop_path[0])
+            res.data = { plot: S(i.plot), year: Left(S(i.releasedate), 4), duration: S(i.duration), rating: S(i.rating), genre: S(i.genre), cast: S(i.cast), director: S(i.director), poster: S(i.movie_image), backdrop: backdrop }
             res.ok = true
         else
-            res.error = "Falha ao carregar categorias."
-        end if
-
-    else if req.cmd = "streams"
-        action = "get_live_streams"
-        if req.kind = "vod" then action = "get_vod_streams"
-        if req.kind = "series" then action = "get_series"
-        j = HttpJson(XtBase(c) + "&action=" + action + "&category_id=" + S(req.categoryId))
-        if type(j) = "roArray"
-            m.top.content = BuildStreams(j, req.kind, c)
-            res.ok = true
-        else
-            res.error = "Falha ao carregar conteúdo."
+            res.error = "Sem detalhes."
         end if
 
     else if req.cmd = "seriesinfo"
@@ -93,32 +78,6 @@ end sub
 function XtBase(c as Object) as String
     ut = CreateObject("roUrlTransfer")
     return c.dns + "/player_api.php?username=" + ut.Escape(c.user) + "&password=" + ut.Escape(c.pass)
-end function
-
-function BuildStreams(list as Object, kind as String, c as Object) as Object
-    root = CreateObject("roSGNode", "ContentNode")
-    for each st in list
-        n = root.CreateChild("ContentNode")
-        n.shortDescriptionLine2 = kind
-        n.title = S(st.name)
-        if kind = "live"
-            n.id = S(st.stream_id)
-            n.HDPosterUrl = S(st.stream_icon)
-            n.url = c.dns + "/live/" + c.user + "/" + c.pass + "/" + n.id + ".m3u8"
-            n.streamFormat = "hls"
-        else if kind = "vod"
-            ext = S(st.container_extension)
-            if ext = "" then ext = "mp4"
-            n.id = S(st.stream_id)
-            n.HDPosterUrl = S(st.stream_icon)
-            n.url = c.dns + "/movie/" + c.user + "/" + c.pass + "/" + n.id + "." + ext
-            n.streamFormat = FormatFor("x." + ext)
-        else
-            n.id = S(st.series_id)
-            n.HDPosterUrl = S(st.cover)
-        end if
-    end for
-    return root
 end function
 
 function BuildEpisodes(j as Object, c as Object) as Object
