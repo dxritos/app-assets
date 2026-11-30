@@ -25,6 +25,7 @@ sub init()
     m.searching = false
     m.query = ""
     m.kbOpen = false
+    m.sbW = "580"
     m.kbMode = "items"
     m.catFilter = ""
     m.selKey = invalid
@@ -74,6 +75,7 @@ sub OnParams()
         m.preview.visible = true
         m.top.findNode("divider").visible = true
         m.top.findNode("searchBg").width = 580
+        m.sbW = "580"
         m.top.findNode("pvHints").hints = [
             { k: "ok", t: "Assistir aqui  ·  OK de novo: tela cheia" },
             { k: "star", t: "Favoritar / remover canal" },
@@ -85,6 +87,7 @@ sub OnParams()
     else
         m.grid.visible = true
         m.top.findNode("searchBg").width = 1300
+        m.sbW = "1300"
         m.top.findNode("catTitle").width = 1300
         gh = m.top.findNode("gridHints")
         gh.visible = true
@@ -401,7 +404,7 @@ sub UpdateSearchBar()
         lbl.color = "0xFFFFFFFF"
     else
         lbl.text = "Pesquisar em " + ScopeName()
-        if m.area = "search" then lbl.color = "0xFFFFFFFF" else lbl.color = "0x7D8396FF"
+        if m.area = "search" then lbl.color = "0xFFFFFFFF" else lbl.color = "0x8A90A2FF"
     end if
 end sub
 
@@ -411,7 +414,7 @@ sub OpenSearch()
     m.kbOpen = true
     m.kbd.preset = m.query
     m.kbd.visible = true
-    m.top.findNode("searchBg").color = "0x7C5CFFFF"
+    m.top.findNode("searchBg").uri = "pkg:/images/search_box_on_" + m.sbW + ".png"
     UpdateSearchBar()
     RestoreFocus()
 end sub
@@ -932,12 +935,12 @@ sub RestoreFocus()
         return
     end if
     m.global.focusArea = m.area
-    m.top.findNode("searchBg").color = "0x161922FF"
+    m.top.findNode("searchBg").uri = "pkg:/images/search_box_" + m.sbW + ".png"
     m.top.findNode("pvRing").visible = false
     if m.area = "items"
         if m.isLive then m.channels.setFocus(true) else m.grid.setFocus(true)
     else if m.area = "search"
-        m.top.findNode("searchBg").color = "0x7C5CFFFF"
+        m.top.findNode("searchBg").uri = "pkg:/images/search_box_on_" + m.sbW + ".png"
         UpdateSearchBar()
         m.keyTrap.setFocus(true)
     else if m.area = "preview"
