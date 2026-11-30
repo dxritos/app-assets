@@ -24,7 +24,7 @@
       <Rectangle width="56" height="56" color="0x17181BFF"/>
       <Label width="56" height="56" horizAlign="center" vertAlign="center" text="1" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="28"/></Label>
       <Label translation="[84,0]" text="Escaneie o QR code com o celular" color="0xF4F4F6FF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="32"/></Label>
-      <Label translation="[84,42]" text="ou acesse playtv.farias.app.br" color="0x9C9C9DFF"><Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/></Label>
+      <Label translation="[84,42]" text="ou acesse nexotv.farias.app.br" color="0x9C9C9DFF"><Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/></Label>
       <Rectangle translation="[0,130]" width="56" height="56" color="0x17181BFF"/>
       <Label translation="[0,130]" width="56" height="56" horizAlign="center" vertAlign="center" text="2" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="28"/></Label>
       <Label translation="[84,130]" text="Entre com o MAC e a senha ao lado" color="0xF4F4F6FF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="32"/></Label>
@@ -59,7 +59,7 @@
     </Label>
     <Rectangle translation="[1260,262]" width="360" height="360" color="0xFFFFFFFF"/>
     <Poster uri="pkg:/images/qr.png" translation="[1270,272]" width="340" height="340"/>
-    <Label translation="[1080,646]" width="720" horizAlign="center" text="playtv.farias.app.br" color="0xB39DFFFF">
+    <Label translation="[1080,646]" width="720" horizAlign="center" text="nexotv.farias.app.br" color="0xB39DFFFF">
       <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="34"/>
     </Label>
 

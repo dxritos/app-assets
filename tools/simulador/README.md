@@ -18,7 +18,7 @@ A cada clique em **Reiniciar app**, o simulador reempacota o código atual do re
 ## Modos
 - **Demo**: servidor IPTV falso (canais, filmes, séries, capas e vídeos de teste com legendas e áudios).
   Ótimo para ajustar layout sem depender da sua lista.
-- **Minha conta**: usa o site/API reais (playtv.farias.app.br). O simulador vira um "aparelho" com MAC e
+- **Minha conta**: usa o site/API reais (nexotv.farias.app.br). O simulador vira um "aparelho" com MAC e
   senha próprios — cadastre esses dados no site como se fosse uma TV nova.
 
 ### Vídeo local (opcional, sem internet)

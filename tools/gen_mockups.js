@@ -17,7 +17,7 @@ function device(withLists) {
     at(1080, 140, 'width:720px;text-align:center;font-size:40px;font-weight:700;color:#F4F4F6', 'Gerencie pelo celular') +
     at(1080, 196, 'width:720px;text-align:center;font-size:26px;color:#9C9C9D', 'Escaneie para adicionar ou editar listas') +
     at(1260, 262, 'width:360px;height:360px;background:#fff') + img(1270, 272, 340, 340, 'qr.png') +
-    at(1080, 646, 'width:720px;text-align:center;font-size:34px;font-weight:700;color:#B39DFF', 'playtv.farias.app.br') +
+    at(1080, 646, 'width:720px;text-align:center;font-size:34px;font-weight:700;color:#B39DFF', 'nexotv.farias.app.br') +
     at(1140, 730, 'width:600px;height:1px;background:#242728') +
     at(1140, 760, 'font-size:22px;font-weight:700;color:#6A6B6C;letter-spacing:.06em', 'ENDEREÇO MAC') +
     at(1140, 790, 'font-size:46px;font-weight:700', '7C:E9:41:0B:5A:D2') +
@@ -28,7 +28,7 @@ function device(withLists) {
     const step = (y, n, t, d) => at(120, y, 'display:flex;gap:28px', `<div style="width:56px;height:56px;background:#17181B;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700">${n}</div><div><div style="font-size:32px;font-weight:700;color:#F4F4F6">${t}</div><div style="font-size:26px;color:#9C9C9D">${d}</div></div>`);
     left = at(120, 230, 'font-size:60px;font-weight:700', 'Vamos começar') +
       at(120, 310, 'width:840px;font-size:30px;color:#9C9C9D', 'Adicione suas listas pelo celular. Nada de digitar no controle.') +
-      step(420, 1, 'Escaneie o QR code com o celular', 'ou acesse playtv.farias.app.br') +
+      step(420, 1, 'Escaneie o QR code com o celular', 'ou acesse nexotv.farias.app.br') +
       step(550, 2, 'Entre com o MAC e a senha ao lado', 'exatamente como aparecem na tela') +
       step(680, 3, 'Adicione sua lista M3U ou Xtream', 'ela aparece aqui automaticamente');
   } else {

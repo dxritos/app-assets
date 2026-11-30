@@ -84,7 +84,7 @@
   async function run() {
     syncNote();
     boot.hidden = false;
-    bootText.textContent = mode === 'real' ? 'Abrindo com sua conta (playtv.farias.app.br)…' : 'Abrindo em modo demo…';
+    bootText.textContent = mode === 'real' ? 'Abrindo com sua conta (nexotv.farias.app.br)…' : 'Abrindo em modo demo…';
     try {
       if (!ready) await init();
       restarting = true;

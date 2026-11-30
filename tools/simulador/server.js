@@ -2,7 +2,7 @@
 // - Serve o emulador brs-engine + extensão SceneGraph com os headers COOP/COEP exigidos.
 // - Empacota o app do repositório na hora (/app.zip), apontando a API para este servidor.
 // - Modo "demo": servidor Xtream/M3U falso com canais, filmes, séries e vídeos de teste.
-// - Modo "real": repassa a API para https://playtv.farias.app.br (sua conta de verdade).
+// - Modo "real": repassa a API para https://nexotv.farias.app.br (sua conta de verdade).
 // - /proxy/<url>: proxy CORS para listas/imagens/vídeos de servidores externos.
 const http = require('http');
 const fs = require('fs');
@@ -14,7 +14,7 @@ const ORIGIN = `http://localhost:${PORT}`;
 const REPO = path.resolve(__dirname, '..', '..');
 const NM = path.join(__dirname, 'node_modules');
 const PUBLIC = path.join(__dirname, 'public');
-const REAL_API = 'https://playtv.farias.app.br';
+const REAL_API = 'https://nexotv.farias.app.br';
 
 const STATIC = {
   '/lib/brs.api.js': path.join(NM, 'brs-engine/lib/brs.api.js'),
@@ -54,7 +54,7 @@ function buildApp(mode) {
   for (const d of ['source', 'components', 'images', 'fonts', 'sounds']) walk(path.join(REPO, d), d, files);
   const utils = 'components/Utils.brs';
   let code = Buffer.from(files[utils]).toString('utf8');
-  code = code.replace('return "https://playtv.farias.app.br"', `return "${ORIGIN}/${mode}"`);
+  code = code.replace('return "https://nexotv.farias.app.br"', `return "${ORIGIN}/${mode}"`);
   code = code.replace(/function MediaProxy\(\) as String\s*\n\s*return ""/, `function MediaProxy() as String\n    return "${ORIGIN}/proxy/"`);
   files[utils] = new TextEncoder().encode(code);
   return Buffer.from(zipSync(files, { level: 1 }));

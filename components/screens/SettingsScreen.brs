@@ -83,11 +83,11 @@ sub ShowPanel()
             rows.Push(["Endereço", HostOnly(S(c.url))])
         end if
     else if id = "device"
-        desc = "Use estes dados em playtv.farias.app.br para gerenciar as listas pelo celular."
+        desc = "Use estes dados em nexotv.farias.app.br para gerenciar as listas pelo celular."
         k = GetDeviceKey()
         rows.Push(["Endereço MAC", GetDeviceMac()])
         rows.Push(["Senha do dispositivo", Left(k, 3) + " " + Mid(k, 4)])
-        rows.Push(["Site", "playtv.farias.app.br"])
+        rows.Push(["Site", "nexotv.farias.app.br"])
         qr = true
     else if id = "prefs"
         desc = "Ajuste o funcionamento do app. Aperte OK no item para alterar."
@@ -110,7 +110,7 @@ sub ShowPanel()
             { id: "pin", t: "PIN de 4 dígitos", v: pinState }
         ]
     else if id = "lists"
-        desc = "Escolha a lista para abrir. Para adicionar ou editar listas, use o celular em playtv.farias.app.br."
+        desc = "Escolha a lista para abrir. Para adicionar ou editar listas, use o celular em nexotv.farias.app.br."
         if m.playlists = invalid
             rows.Push(["Lista atual", m.listName])
             rows.Push(["Outras listas", "Carregando..."])
@@ -131,7 +131,7 @@ sub ShowPanel()
         desc = "Player IPTV para Roku, com listas gerenciadas pelo celular."
         rows.Push(["Versão", CreateObject("roAppInfo").GetVersion()])
         rows.Push(["Aparelho", CreateObject("roDeviceInfo").GetModelDisplayName()])
-        rows.Push(["Site", "playtv.farias.app.br"])
+        rows.Push(["Site", "nexotv.farias.app.br"])
     end if
     m.top.findNode("pTitle").text = m.pages[m.menu.itemFocused].t
     m.top.findNode("pDesc").text = desc

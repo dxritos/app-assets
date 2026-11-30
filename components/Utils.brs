@@ -31,7 +31,7 @@ end function
 
 ' ---------- Servidor / identidade do dispositivo ----------
 function ApiBase() as String
-    return "https://playtv.farias.app.br"
+    return "https://nexotv.farias.app.br"
 end function
 
 ' Simulador local (tools/simulador): o build do simulador troca o retorno por "http://localhost:PORT/proxy/".

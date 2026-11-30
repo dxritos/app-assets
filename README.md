@@ -2,7 +2,7 @@
 
 Dois componentes:
 - **App Roku** (`manifest`, `source/`, `components/`, `images/`): na tela inicial mostra **QR code + link + MAC + senha do dispositivo** e as listas cadastradas. Atualiza sozinho a cada 15 s.
-- **Site** (`site/`, Cloudflare Pages + D1) em **https://playtv.farias.app.br**: entra com MAC + senha da TV e gerencia listas **M3U** ou **Xtream Codes** (DNS, usuário, senha).
+- **Site** (`site/`, Cloudflare Pages + D1) em **https://nexotv.farias.app.br**: entra com MAC + senha da TV e gerencia listas **M3U** ou **Xtream Codes** (DNS, usuário, senha).
 
 > A Roku não expõe o MAC real ao app; o "MAC" exibido é um identificador estável derivado do ID do dispositivo. A senha (6 dígitos) também é estável e sobrevive à reinstalação.
 
@@ -19,7 +19,7 @@ Projeto Worker conectado ao GitHub (Workers Builds):
 - **Root directory:** vazio (usa `wrangler.jsonc` da raiz) — ou `site` (usa `site/wrangler.jsonc`)
 - **Deploy command:** `npx wrangler deploy`
 - **Variables and Secrets:** secret `KEY_PEPPER` (texto aleatório longo; defina antes da 1ª TV se registrar)
-- **Domains & Routes:** `playtv.farias.app.br`
+- **Domains & Routes:** `nexotv.farias.app.br`
 
 O banco D1 `playtv` é criado/vinculado automaticamente no deploy (binding `DB`).
 Se o deploy pedir `database_id`, crie o banco em **D1** e cole o ID em `wrangler.jsonc` e `site/wrangler.jsonc`.
@@ -28,7 +28,7 @@ As tabelas são criadas sozinhas no primeiro acesso.
 
 Pelo terminal: `cd site && npm i && npx wrangler deploy` · Rodar local: `cd site && npx wrangler dev` → http://localhost:8787
 
-Teste: `https://playtv.farias.app.br/api/device?mac=AABBCCDDEEFF&key=123456` deve responder JSON.
+Teste: `https://nexotv.farias.app.br/api/device?mac=AABBCCDDEEFF&key=123456` deve responder JSON.
 
 API: `GET /api/device?mac=&key=` (TV) · `/api/auth` (login do site) · `/api/playlists` (CRUD).
 
