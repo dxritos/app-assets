@@ -104,6 +104,9 @@
       </Group>
     </Group>
 
+    <!-- Teclado do app (busca) -->
+    <AppKeyboard id="kbd" translation="[460,750]" visible="false"/>
+
     <!-- OSD da tela cheia -->
     <Group id="osd" visible="false">
       <Poster uri="pkg:/images/osd_grad.png" translation="[0,720]" width="1920" height="360"/>
@@ -159,6 +162,7 @@
     <Timer id="osdTimer" duration="5" repeat="false"/>
     <Timer id="epgTimer" duration="30" repeat="true"/>
     <Timer id="slowTimer" duration="15" repeat="false"/>
+    <Timer id="searchTimer" duration="0.35" repeat="false"/>
     <Timer id="toastTimer" duration="2.5" repeat="false"/>
   </children>
 </component>

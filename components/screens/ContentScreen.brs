@@ -24,6 +24,12 @@ sub init()
     m.playIdx = -1
     m.searching = false
     m.query = ""
+    m.kbOpen = false
+    m.kbd = m.top.findNode("kbd")
+    m.kbd.observeField("text", "OnKbText")
+    m.kbd.observeField("done", "OnKbDone")
+    m.searchTimer = m.top.findNode("searchTimer")
+    m.searchTimer.observeField("fire", "RunSearch")
     m.isLive = false
     m.focusAfterLoad = false
     m.cats.observeField("itemSelected", "OnCatSelected")
@@ -54,6 +60,7 @@ sub OnParams()
     if m.kind = "m3u" and S(p.name) <> "" then m.sectionName = S(p.name)
     m.top.findNode("section").text = UCase(m.sectionName)
     m.top.findNode("searchLbl").text = "Pesquisar em " + m.sectionName
+    m.selCat = -1
     m.top.findNode("catHints").hints = [{ k: "ok", t: "Abrir" }, { k: "star", t: "Menu" }]
 
     if m.isLive
@@ -140,6 +147,9 @@ sub OnGroups()
     fav.title = "Favoritos"
     fav.HDPosterUrl = "pkg:/images/ic_star_cat.png"
     fav.description = LoadFavs(m.kind).Count().ToStr()
+    allNode = root.CreateChild("ContentNode")
+    allNode.title = AllLabel()
+    allNode.HDPosterUrl = "pkg:/images/ic_all_cat.png"
     total = 0
     m.catMap = []
     m.excluded = []
@@ -161,6 +171,7 @@ sub OnGroups()
             total = total + g.description.ToInt()
         end if
     end for
+    if total > 0 then allNode.description = FormatCount(total)
     m.cats.content = root
     info = FormatCount(m.catMap.Count()) + " categorias"
     if total > 0 then info = info + "  ·  " + FormatCount(total) + " itens"
@@ -175,6 +186,23 @@ sub OnGroups()
     m.area = "cats"
     RestoreFocus()
 end sub
+
+function AllLabel() as String
+    if m.kind = "vod" then return "Todos os filmes"
+    if m.kind = "series" then return "Todas as séries"
+    return "Todos os canais"
+end function
+
+' Escopo da busca: categoria selecionada ou seção inteira (Favoritos / Todos)
+function ScopeIndex() as Integer
+    if m.selCat >= 2 then return m.catMap[m.selCat - 2]
+    return -1
+end function
+
+function ScopeName() as String
+    if m.selCat >= 2 then return m.cats.content.getChild(m.selCat).title
+    return m.sectionName
+end function
 
 sub OnCatSelected()
     m.focusAfterLoad = true
@@ -229,25 +257,26 @@ sub SelectCategory(i as Integer)
         AskAdultPin(i)
         return
     end if
-    if m.searching
-        m.searching = false
-        m.top.findNode("searchLbl").text = "Pesquisar em " + m.sectionName
-        m.top.findNode("searchLbl").color = "0x7D8396FF"
-    end if
+    m.searching = false
     root = m.cats.content
     if m.selCat >= 0 and m.selCat < root.getChildCount() then root.getChild(m.selCat).shortDescriptionLine1 = ""
     m.selCat = i
     cat = root.getChild(i)
     cat.shortDescriptionLine1 = "sel"
+    if not m.kbOpen then UpdateSearchBar()
     m.top.findNode("catTitle").text = cat.title
     m.top.findNode("count").text = ""
     m.seq = m.seq + 1
     if i = 0
         SetItems(BuildNodesFrom(LoadFavs(m.kind), m.kind), "Nenhum favorito ainda." + Chr(10) + "Aperte a tecla de asterisco (*) em um item para favoritar.")
+    else if i = 1
+        SetItems(CreateObject("roSGNode", "ContentNode"), "")
+        ShowStatus("Carregando " + LCase(AllLabel()) + "...", true)
+        m.catalog.request = { type: "all", exclude: SearchExclude(), seq: m.seq }
     else
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando...", true)
-        m.catalog.request = { type: "cat", index: m.catMap[i - 1], seq: m.seq }
+        m.catalog.request = { type: "cat", index: m.catMap[i - 2], seq: m.seq }
     end if
 end sub
 
@@ -261,8 +290,12 @@ sub OnResponse(ev as Object)
     msg = "Nenhum item nesta categoria."
     if m.searching then msg = "Nada encontrado para " + Chr(34) + m.query + Chr(34) + "."
     SetItems(m.catalog.content, msg)
-    if r.total >= 400 and m.searching then m.top.findNode("count").text = "Mostrando os 400 primeiros resultados"
-    if (m.focusAfterLoad = true or m.searching) and m.area <> "items" and HasItems() then FocusItems()
+    if m.searching
+        if r.total >= 400 then m.top.findNode("count").text = "400+ resultados em " + ScopeName() else m.top.findNode("count").text = FormatCount(r.total) + " resultado(s) em " + ScopeName()
+    else if r.total > 5000
+        m.top.findNode("count").text = "Mostrando 5.000 de " + FormatCount(r.total) + "  ·  use a pesquisa para achar o resto"
+    end if
+    if m.focusAfterLoad = true and not m.kbOpen and m.area <> "items" and HasItems() then FocusItems()
     m.focusAfterLoad = false
 end sub
 
@@ -289,49 +322,74 @@ sub SetItems(node as Object, emptyMsg as String)
     end if
 end sub
 
-' ================= Busca =================
-sub OpenSearch()
-    kb = CreateObject("roSGNode", "StandardKeyboardDialog")
-    kb.title = "Pesquisar em " + m.sectionName
-    if m.query <> "" then kb.text = m.query
-    btns = ["Buscar em toda a seção"]
-    if m.selCat > 0 then btns.Push("Buscar só em " + m.cats.content.getChild(m.selCat).title)
-    btns.Push("Cancelar")
-    kb.buttons = btns
-    kb.observeField("buttonSelected", "OnSearchButton")
-    m.kb = kb
-    m.top.getScene().dialog = kb
+' ================= Busca (teclado do app) =================
+sub UpdateSearchBar()
+    lbl = m.top.findNode("searchLbl")
+    if m.kbOpen
+        lbl.text = m.query + "|"
+        lbl.color = "0xFFFFFFFF"
+    else if m.searching
+        lbl.text = Chr(34) + m.query + Chr(34) + "  em " + ScopeName()
+        lbl.color = "0xFFFFFFFF"
+    else
+        lbl.text = "Pesquisar em " + ScopeName()
+        if m.area = "search" then lbl.color = "0xFFFFFFFF" else lbl.color = "0x7D8396FF"
+    end if
 end sub
 
-sub OnSearchButton()
-    b = m.kb.buttonSelected
-    q = m.kb.text.Trim()
-    cancel = (b = m.kb.buttons.Count() - 1)
-    m.kb.close = true
-    if cancel or q = "" then return
-    scope = -1
-    scopeName = m.sectionName
-    if b = 1 and m.selCat > 0
-        scope = m.catMap[m.selCat - 1]
-        scopeName = m.cats.content.getChild(m.selCat).title
+sub OpenSearch()
+    if m.kbOpen then return
+    m.kbOpen = true
+    m.kbd.preset = m.query
+    m.kbd.visible = true
+    m.top.findNode("searchBg").color = "0x7C5CFFFF"
+    UpdateSearchBar()
+    RestoreFocus()
+end sub
+
+sub OnKbText()
+    m.query = m.kbd.text
+    UpdateSearchBar()
+    m.searchTimer.control = "stop"
+    m.searchTimer.control = "start"
+end sub
+
+sub RunSearch()
+    q = m.query.Trim()
+    if q = ""
+        if m.searching and m.selCat >= 0 then SelectCategory(m.selCat)
+        m.searching = false
+        UpdateSearchBar()
+        return
     end if
-    m.query = q
     m.searching = true
-    m.top.findNode("searchLbl").text = Chr(34) + q + Chr(34) + "  em " + scopeName
-    m.top.findNode("searchLbl").color = "0xFFFFFFFF"
     m.top.findNode("catTitle").text = "Resultados para " + Chr(34) + q + Chr(34)
-    m.top.findNode("count").text = ""
+    m.top.findNode("count").text = "Pesquisando em " + ScopeName() + "..."
     m.seq = m.seq + 1
-    SetItems(CreateObject("roSGNode", "ContentNode"), "")
-    ShowStatus("Pesquisando...", true)
-    m.catalog.request = { type: "search", query: q, index: scope, seq: m.seq, exclude: SearchExclude() }
+    m.catalog.request = { type: "search", query: q, index: ScopeIndex(), seq: m.seq, exclude: SearchExclude() }
+end sub
+
+sub OnKbDone()
+    m.kbOpen = false
+    m.kbd.visible = false
+    m.searchTimer.control = "stop"
+    if m.query.Trim() <> "" and not m.searching then RunSearch()
+    if HasItems() then m.area = "items" else m.area = "search"
+    RestoreFocus()
+    UpdateSearchBar()
 end sub
 
 sub ClearSearch()
     m.searching = false
-    m.top.findNode("searchLbl").text = "Pesquisar em " + m.sectionName
-    m.top.findNode("searchLbl").color = "0x7D8396FF"
+    m.query = ""
+    m.kbOpen = false
+    m.kbd = m.top.findNode("kbd")
+    m.kbd.observeField("text", "OnKbText")
+    m.kbd.observeField("done", "OnKbDone")
+    m.searchTimer = m.top.findNode("searchTimer")
+    m.searchTimer.observeField("fire", "RunSearch")
     if m.selCat >= 0 then SelectCategory(m.selCat)
+    UpdateSearchBar()
 end sub
 
 ' ================= TV ao vivo: miniplayer / tela cheia =================
@@ -693,6 +751,11 @@ sub RestoreFocus()
         m.keyTrap.setFocus(true)
         return
     end if
+    if m.kbOpen
+        m.global.focusArea = "kbd"
+        m.kbd.setFocus(true)
+        return
+    end if
     m.global.focusArea = m.area
     m.top.findNode("searchBg").color = "0x161922FF"
     m.top.findNode("pvRing").visible = false
@@ -700,7 +763,7 @@ sub RestoreFocus()
         if m.isLive then m.channels.setFocus(true) else m.grid.setFocus(true)
     else if m.area = "search"
         m.top.findNode("searchBg").color = "0x7C5CFFFF"
-        m.top.findNode("searchLbl").color = "0xFFFFFFFF"
+        UpdateSearchBar()
         m.keyTrap.setFocus(true)
     else if m.area = "preview"
         m.top.findNode("pvRing").visible = true
@@ -708,7 +771,7 @@ sub RestoreFocus()
     else
         m.cats.setFocus(true)
     end if
-    if m.area <> "search" and not m.searching then m.top.findNode("searchLbl").color = "0x7D8396FF"
+    UpdateSearchBar()
 end sub
 
 function HasItems() as Boolean
@@ -718,6 +781,7 @@ end function
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if m.kbOpen then return true
 
     ' ---- Tela cheia ----
     if m.fs and m.guideOpen

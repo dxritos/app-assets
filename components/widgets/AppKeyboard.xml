@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teclado do app (fica na parte de baixo; resultados atualizam a cada letra) -->
+<component name="AppKeyboard" extends="Group">
+  <interface>
+    <field id="text" type="string" alwaysNotify="true"/>
+    <field id="done" type="boolean" alwaysNotify="true"/>
+    <field id="preset" type="string" alwaysNotify="true" onChange="OnPreset"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/widgets/AppKeyboard.brs"/>
+  <children>
+    <Rectangle id="panel" width="1460" height="330" color="0x12141CFA"/>
+    <Rectangle width="1460" height="2" color="0x7C5CFFFF"/>
+    <Group id="keys" translation="[24,20]"/>
+    <HintBar id="hints" translation="[24,286]" fontSize="20"/>
+  </children>
+</component>

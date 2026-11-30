@@ -42,14 +42,24 @@ sub ExecCatalog()
                 req = msg.getData()
                 if req.type = "search"
                     list = Search(LCase(S(req.query).Trim()), req.index, req.exclude)
+                else if req.type = "all"
+                    list = AllItems(req.exclude)
                 else
                     list = CategoryItems(req.index)
                 end if
                 if list = invalid
                     m.top.response = { seq: req.seq, ok: false, error: "Falha ao carregar. Tente novamente." }
                 else
-                    m.top.content = BuildNodesFrom(list, m.kind)
-                    m.top.response = { seq: req.seq, ok: true, total: list.Count() }
+                    total = list.Count()
+                    shown = list
+                    if total > 5000
+                        shown = []
+                        for k = 0 to 4999
+                            shown.Push(list[k])
+                        end for
+                    end if
+                    m.top.content = BuildNodesFrom(shown, m.kind)
+                    m.top.response = { seq: req.seq, ok: true, total: total }
                 end if
             end if
         end if
@@ -70,8 +80,8 @@ function CategoryItems(idx as Integer) as Dynamic
     return list
 end function
 
-function Search(q as String, idx as Integer, exclude as Dynamic) as Dynamic
-    if q = "" then return []
+' Itens da seção inteira, sem as categorias excluídas (controle parental)
+function SectionPools(exclude as Dynamic) as Dynamic
     ex = {}
     exIds = {}
     if type(exclude) = "roArray"
@@ -81,11 +91,7 @@ function Search(q as String, idx as Integer, exclude as Dynamic) as Dynamic
         end for
     end if
     pools = []
-    if idx >= 0
-        p = CategoryItems(idx)
-        if p = invalid then return invalid
-        pools.Push(p)
-    else if m.kind = "m3u"
+    if m.kind = "m3u"
         for i = 0 to m.names.Count() - 1
             if ex[i.ToStr()] <> true then pools.Push(m.items[m.names[i]])
         end for
@@ -96,17 +102,51 @@ function Search(q as String, idx as Integer, exclude as Dynamic) as Dynamic
             m.top.phase = "ready"
             if m.all = invalid then return invalid
         end if
-        pools.Push(m.all)
+        if exIds.Count() = 0
+            pools.Push(m.all)
+        else
+            keep = []
+            for each it in m.all
+                f = it.Split(m.SEP)
+                if not (f.Count() > 6 and exIds[f[6]] = true) then keep.Push(it)
+            end for
+            pools.Push(keep)
+        end if
+    end if
+    return pools
+end function
+
+' "Todos": seção inteira de A a Z (cache por filtro)
+function AllItems(exclude as Dynamic) as Dynamic
+    sig = FormatJson(exclude)
+    if m.allSorted <> invalid and m.allSig = sig then return m.allSorted
+    pools = SectionPools(exclude)
+    if pools = invalid then return invalid
+    out = []
+    for each pool in pools
+        out.Append(pool)
+    end for
+    out.Sort("i")
+    m.allSorted = out
+    m.allSig = sig
+    return out
+end function
+
+function Search(q as String, idx as Integer, exclude as Dynamic) as Dynamic
+    if q = "" then return []
+    if idx >= 0
+        p = CategoryItems(idx)
+        if p = invalid then return invalid
+        pools = [p]
+    else
+        pools = SectionPools(exclude)
+        if pools = invalid then return invalid
     end if
     out = []
     for each pool in pools
         for each it in pool
             t = LCase(Left(it, Instr(1, it, m.SEP) - 1))
-            if Instr(1, t, q) > 0 and exIds.Count() > 0
-                f = it.Split(m.SEP)
-                if f.Count() > 6 and exIds[f[6]] = true then t = ""
-            end if
-            if t <> "" and Instr(1, t, q) > 0
+            if Instr(1, t, q) > 0
                 out.Push(it)
                 if out.Count() >= 400 then return out
             end if
