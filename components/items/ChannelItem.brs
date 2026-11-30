@@ -17,7 +17,10 @@ sub Paint()
     c = m.top.itemContent
     if c = invalid then return
     flags = c.shortDescriptionLine1
-    m.top.findNode("fav").visible = Instr(1, flags, "fav") > 0
+    isFav = Instr(1, flags, "fav") > 0
+    m.top.findNode("fav").visible = isFav
+    ' sem estrela, o nome usa o espaço dela
+    if isFav then m.top.findNode("name").width = 320 else m.top.findNode("name").width = 366
     m.top.findNode("playing").visible = Instr(1, flags, "play") > 0
     cursor = m.top.focusPercent > 0.5
     f = cursor and (m.global.focusArea = "items")

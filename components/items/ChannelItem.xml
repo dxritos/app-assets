@@ -13,8 +13,8 @@
     </Label>
     <Rectangle id="logoBg" translation="[82,12]" width="96" height="60" color="0x1D2030FF"/>
     <Poster id="logo" translation="[88,16]" width="84" height="52" loadDisplayMode="scaleToFit"/>
-    <Label id="name" translation="[196,0]" width="320" height="84" vertAlign="center" color="0xE4E7EEFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="27"/>
+    <Label id="name" translation="[196,0]" width="330" height="84" vertAlign="center" wrap="true" maxLines="2" lineSpacing="0" color="0xE4E7EEFF">
+      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
     </Label>
     <Poster id="fav" translation="[528,26]" width="32" height="32" uri="pkg:/images/ic_star.png" visible="false"/>
   </children>

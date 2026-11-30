@@ -79,31 +79,31 @@
       </Group>
       <Video id="video" width="748" height="421" enableUI="false"/>
       <Group id="pvInfo">
-        <Rectangle id="pvLive" translation="[0,446]" width="108" height="34" color="0xFF4D6DFF" visible="false"/>
-        <Label id="pvLiveLbl" translation="[0,446]" width="108" height="34" horizAlign="center" vertAlign="center" text="AO VIVO" color="0xFFFFFFFF" visible="false">
+        <Rectangle id="pvLive" translation="[0,452]" width="108" height="34" color="0xFF4D6DFF" visible="false"/>
+        <Label id="pvLiveLbl" translation="[0,452]" width="108" height="34" horizAlign="center" vertAlign="center" text="AO VIVO" color="0xFFFFFFFF" visible="false">
           <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="18"/>
         </Label>
-        <Label id="pvTitle" translation="[0,490]" width="748" color="0xFFFFFFFF">
-          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="36"/>
+        <Label id="pvTitle" translation="[0,502]" width="748" color="0xFFFFFFFF">
+          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="32"/>
         </Label>
-        <Label id="pvSub" translation="[0,536]" width="748" color="0x8A90A2FF">
+        <Label id="pvSub" translation="[0,554]" width="748" color="0x8A90A2FF">
           <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
         </Label>
-        <Group id="pvEpg" translation="[0,582]" visible="false">
+        <Group id="pvEpg" translation="[0,606]" visible="false">
           <Label id="pvNow" width="748" color="0xFFFFFFFF">
             <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="24"/>
           </Label>
-          <Rectangle translation="[0,28]" width="748" height="6" color="0xFFFFFF26"/>
-          <Rectangle id="pvProg" translation="[0,28]" width="0" height="6" color="0xFF4D6DFF"/>
-          <Label id="pvNext" translation="[0,46]" width="748" color="0x8A90A2FF">
+          <Rectangle translation="[0,42]" width="748" height="6" color="0xFFFFFF26"/>
+          <Rectangle id="pvProg" translation="[0,42]" width="0" height="6" color="0xFF4D6DFF"/>
+          <Label id="pvNext" translation="[0,62]" width="748" color="0x8A90A2FF">
             <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
           </Label>
         </Group>
-        <Rectangle translation="[0,694]" width="748" height="1" color="0x262935FF"/>
-        <Label translation="[0,716]" text="COMO USAR" color="0x6A6F7CFF">
+        <Rectangle translation="[0,726]" width="748" height="1" color="0x262935FF"/>
+        <Label translation="[0,746]" text="COMO USAR" color="0x6A6F7CFF">
           <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="20"/>
         </Label>
-        <HintBar id="pvHints" translation="[0,754]" vertical="true" fontSize="22"/>
+        <HintBar id="pvHints" translation="[0,784]" vertical="true" fontSize="22"/>
       </Group>
     </Group>
 
