@@ -25,8 +25,13 @@ sub OnParams()
 end sub
 
 sub OnActive()
-    if not m.top.active then return
-    if m.area = "episodes" then m.episodes.setFocus(true) else m.seasons.setFocus(true)
+    if m.top.active then SetArea(m.area)
+end sub
+
+sub SetArea(a as String)
+    m.area = a
+    m.global.focusArea = a
+    if a = "episodes" then m.episodes.setFocus(true) else m.seasons.setFocus(true)
 end sub
 
 sub OnInfo(ev as Object)
@@ -48,14 +53,25 @@ sub OnInfo(ev as Object)
         return
     end if
     m.status.visible = false
+    root.shortDescriptionLine2 = "seasons"
+    for each season in root.getChildren(-1, 0)
+        season.shortDescriptionLine2 = "episodes"
+    end for
+    root.getChild(0).shortDescriptionLine1 = "sel"
     m.seasons.content = root
     m.episodes.content = root.getChild(0)
+    SetArea(m.area)
 end sub
 
 sub OnSeasonFocused()
     if m.seasons.content = invalid then return
     season = m.seasons.content.getChild(m.seasons.itemFocused)
-    if season <> invalid then m.episodes.content = season
+    if season = invalid then return
+    for each x in m.seasons.content.getChildren(-1, 0)
+        x.shortDescriptionLine1 = ""
+    end for
+    season.shortDescriptionLine1 = "sel"
+    m.episodes.content = season
 end sub
 
 sub OnEpisodeSelected()
@@ -70,12 +86,10 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
     if key = "right" and m.seasons.hasFocus() and m.episodes.content <> invalid
-        m.area = "episodes"
-        m.episodes.setFocus(true)
+        SetArea("episodes")
         return true
     else if key = "left" and m.episodes.hasFocus()
-        m.area = "seasons"
-        m.seasons.setFocus(true)
+        SetArea("seasons")
         return true
     end if
     return false

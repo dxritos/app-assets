@@ -119,7 +119,11 @@ function BuildEpisodes(j as Object, c as Object) as Object
                 it = season.CreateChild("ContentNode")
                 it.shortDescriptionLine2 = "episode"
                 it.id = S(e.id)
-                it.title = "E" + S(e.episode_num) + "  ·  " + S(e.title)
+                t = S(e.title)
+                rx = CreateObject("roRegex", "^.*S\d+\s*E\d+\s*-\s*", "i")
+                if rx.IsMatch(t) then t = rx.Replace(t, "")
+                if t = "" then t = "Episódio " + S(e.episode_num)
+                it.title = "E" + S(e.episode_num) + "  ·  " + t
                 it.url = c.dns + "/series/" + c.user + "/" + c.pass + "/" + it.id + "." + ext
                 it.streamFormat = FormatFor("x." + ext)
                 if type(e.info) = "roAssociativeArray" then it.HDPosterUrl = S(e.info.movie_image)

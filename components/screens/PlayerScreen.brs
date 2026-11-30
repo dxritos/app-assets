@@ -18,6 +18,9 @@ sub init()
     m.hideTimer.observeField("fire", "HideUi")
     m.slowTimer = m.top.findNode("slowTimer")
     m.slowTimer.observeField("fire", "OnSlow")
+    m.scrubTimer = m.top.findNode("scrubTimer")
+    m.scrubTimer.observeField("fire", "CommitScrub")
+    m.scrubResume = false
     m.saveTimer.observeField("fire", "SavePos")
     m.pickerList.observeField("itemSelected", "OnPick")
     m.btnIndex = 1
@@ -127,7 +130,7 @@ sub OnPosition()
         w = Int(1720 * cur / dur)
         if w > 1720 then w = 1720
         m.top.findNode("played").width = w
-        if m.focus = "timeline" then kh = 32 else kh = 24
+        if m.focus = "timeline" then kh = 30 else kh = 24
         m.top.findNode("knob").translation = [100 + w - kh / 2, 864 - kh / 2]
     else
         m.top.findNode("durLbl").text = ""
@@ -148,16 +151,18 @@ sub EnterTimeline()
     if m.video.duration <= 0 then return
     m.focus = "timeline"
     m.scrubPos = Int(m.video.position)
+    m.scrubOrigin = m.scrubPos
     m.scrubCount = 0
     t = m.top.findNode("track") : t.height = 12 : t.translation = [100, 858]
     m.top.findNode("played").height = 12 : m.top.findNode("played").translation = [100, 858]
     m.top.findNode("buffered").height = 12 : m.top.findNode("buffered").translation = [100, 858]
-    k = m.top.findNode("knob") : k.width = 32 : k.height = 32
-    k.color = "0x8B6CFFFF"
+    k = m.top.findNode("knob") : k.width = 30 : k.height = 30
+    m.top.findNode("posLbl").visible = false
+    m.top.findNode("durLbl").visible = false
     m.top.findNode("scrub").visible = true
     PaintButtons()
     DrawScrub()
-    m.top.findNode("btnLabel").text = "Direcionais para escolher o ponto   ·   OK para ir   ·   Baixo para os botões"
+    m.top.findNode("btnLabel").text = "Direcionais para escolher o ponto   ·   Baixo para os botões"
     m.hideTimer.control = "stop"
 end sub
 
@@ -167,7 +172,8 @@ sub LeaveTimeline()
     m.top.findNode("played").height = 8 : m.top.findNode("played").translation = [100, 860]
     m.top.findNode("buffered").height = 8 : m.top.findNode("buffered").translation = [100, 860]
     k = m.top.findNode("knob") : k.width = 24 : k.height = 24
-    k.color = "0xFFFFFFFF"
+    m.top.findNode("posLbl").visible = true
+    m.top.findNode("durLbl").visible = true
     m.top.findNode("scrub").visible = false
     PaintButtons()
     ShowUi()
@@ -190,18 +196,42 @@ sub MoveScrub(dir as String)
     if m.scrubPos < 0 then m.scrubPos = 0
     if m.scrubPos > dur - 3 then m.scrubPos = dur - 3
     DrawScrub()
+    ' pausa enquanto o usuário escolhe; retoma sozinho quando ele para de mexer
+    if m.video.state = "playing"
+        m.scrubResume = true
+        m.video.control = "pause"
+    end if
+    m.scrubTimer.control = "stop"
+    ' até 60 s de distância: aplica sozinho ao parar de mexer; mais que isso: precisa de OK
+    if Abs(m.scrubPos - m.scrubOrigin) <= 60
+        m.scrubTimer.control = "start"
+        m.top.findNode("btnLabel").text = "Solte para continuar em " + FormatTime(m.scrubPos)
+    else
+        m.top.findNode("btnLabel").text = "Aperte OK para ir para " + FormatTime(m.scrubPos) + "   ·   Baixo cancela"
+    end if
+end sub
+
+sub CommitScrub()
+    m.scrubTimer.control = "stop"
+    m.video.seek = m.scrubPos
+    m.scrubOrigin = m.scrubPos
+    if m.scrubResume
+        m.scrubResume = false
+        m.video.control = "resume"
+    end if
+    m.top.findNode("btnLabel").text = "Indo para " + FormatTime(m.scrubPos) + "..."
 end sub
 
 sub DrawScrub()
     dur = Int(m.video.duration)
     if dur <= 0 then return
     x = 100 + Int(1720 * m.scrubPos / dur)
-    m.top.findNode("scrubLine").translation = [x - 2, 846]
-    bx = x - 75
+    m.top.findNode("scrubLine").translation = [x - 1, 850]
+    bx = x - 70
     if bx < 60 then bx = 60
-    if bx > 1710 then bx = 1710
-    m.top.findNode("scrubBox").translation = [bx, 790]
-    m.top.findNode("scrubLbl").translation = [bx, 790]
+    if bx > 1720 then bx = 1720
+    m.top.findNode("scrubBox").translation = [bx, 784]
+    m.top.findNode("scrubLbl").translation = [bx, 784]
     m.top.findNode("scrubLbl").text = FormatTime(m.scrubPos)
 end sub
 
@@ -387,9 +417,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if key = "left" or key = "right"
             MoveScrub(key)
         else if key = "OK"
-            m.video.seek = m.scrubPos
-            m.top.findNode("btnLabel").text = "Indo para " + FormatTime(m.scrubPos) + "..."
+            CommitScrub()
         else if key = "down" or key = "back"
+            if m.scrubTimer.control = "start"
+                CommitScrub()
+            else if m.scrubResume
+                ' cancelou um salto longo: volta a tocar de onde estava
+                m.scrubResume = false
+                m.video.control = "resume"
+            end if
             LeaveTimeline()
         else if key = "play"
             TogglePause()
