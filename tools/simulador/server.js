@@ -76,9 +76,10 @@ const logo = (text, i) => `https://placehold.co/320x200/${pick(COLORS, i)}/FFFFF
 const poster = (seed) => `https://picsum.photos/seed/${seed}/400/600.jpg`;
 const title = (i) => `${pick(W1, i * 7 + 3)} ${pick(W2, i * 5 + 1)}`;
 
+const VOD_EXT = process.env.DEMO_VIDEO ? 'mp4' : 'm3u8';
 const DEMO = { live: [], vod: [], series: [] };
 LIVE_CATS.forEach((c, ci) => { for (let k = 0; k < 18; k++) { const id = ci * 100 + k + 1; const short = `${c.split(' ')[0]} ${k + 1}`; DEMO.live.push({ num: DEMO.live.length + 1, name: `${c} ${k + 1}${k % 4 === 0 ? ' HD' : ''}`, stream_id: id, stream_icon: logo(short, id), category_id: String(ci + 1) }); } });
-VOD_CATS.forEach((c, ci) => { for (let k = 0; k < 24; k++) { const id = 5000 + ci * 100 + k; DEMO.vod.push({ name: `${title(id)} (${2010 + (id % 16)})`, stream_id: id, stream_icon: poster('vod' + id), category_id: String(ci + 1), container_extension: 'm3u8', rating: (5 + (id % 50) / 10).toFixed(1) }); } });
+VOD_CATS.forEach((c, ci) => { for (let k = 0; k < 24; k++) { const id = 5000 + ci * 100 + k; DEMO.vod.push({ name: `${title(id)} (${2010 + (id % 16)})`, stream_id: id, stream_icon: poster('vod' + id), category_id: String(ci + 1), container_extension: VOD_EXT, rating: (5 + (id % 50) / 10).toFixed(1) }); } });
 SERIES_CATS.forEach((c, ci) => { for (let k = 0; k < 18; k++) { const id = 9000 + ci * 100 + k; DEMO.series.push({ name: `${title(id)} (${2012 + (id % 14)})`, series_id: id, cover: k % 7 === 3 ? '' : poster('serie' + id), category_id: String(ci + 1) }); } });
 
 function demoApi(q, res) {
@@ -117,7 +118,7 @@ function demoApi(q, res) {
     case 'get_series_info': {
       const s = DEMO.series.find((x) => String(x.series_id) === q.get('series_id')) || DEMO.series[0];
       const episodes = {};
-      for (let se = 1; se <= 3; se++) episodes[se] = Array.from({ length: 8 }, (_, e) => ({ id: String(s.series_id * 100 + se * 10 + e), episode_num: e + 1, title: `${pick(W1, e + se)} ${pick(W2, e * 3 + se)}`, container_extension: 'm3u8', info: { movie_image: `https://picsum.photos/seed/ep${s.series_id}${se}${e}/640/360.jpg` } }));
+      for (let se = 1; se <= 3; se++) episodes[se] = Array.from({ length: 8 }, (_, e) => ({ id: String(s.series_id * 100 + se * 10 + e), episode_num: e + 1, title: `${pick(W1, e + se)} ${pick(W2, e * 3 + se)}`, container_extension: VOD_EXT, info: { movie_image: `https://picsum.photos/seed/ep${s.series_id}${se}${e}/640/360.jpg` } }));
       return json(res, { info: { name: s.name, plot: 'Uma detetive volta à cidade natal para investigar o desaparecimento do irmão e descobre uma rede de segredos que liga as famílias mais poderosas da região.', cover: s.cover, genre: 'Drama, Suspense', releaseDate: '2024-01-10' }, episodes });
     }
     default: return json(res, []);
@@ -205,6 +206,21 @@ const server = http.createServer(async (req, res) => {
   if (p === '/demo/lista.m3u' || p === '/demo/xt/get.php') return send(res, 200, demoM3U(), 'audio/x-mpegurl');
   if (p === '/demo/xt/player_api.php') return demoApi(url.searchParams, res);
   const media = p.match(/^\/demo\/xt\/(live|movie|series)\/demo\/demo\/(\d+)\.\w+$/);
+  if (media && process.env.DEMO_VIDEO && fs.existsSync(process.env.DEMO_VIDEO)) {
+    // vídeo local (testes offline): DEMO_VIDEO=/caminho/video.mp4
+    const file = process.env.DEMO_VIDEO;
+    const size = fs.statSync(file).size;
+    const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
+    isolation(res);
+    if (m) {
+      const start = Number(m[1]);
+      const end = m[2] ? Number(m[2]) : size - 1;
+      res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 });
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': size });
+    return fs.createReadStream(file).pipe(res);
+  }
   if (media) {
     const list = media[1] === 'live' ? STREAMS.live : STREAMS.vod;
     isolation(res);

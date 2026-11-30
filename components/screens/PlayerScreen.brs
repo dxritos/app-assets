@@ -22,6 +22,11 @@ sub init()
     m.pickerList.observeField("itemSelected", "OnPick")
     m.btnIndex = 1
     m.pendingSeek = 0
+    m.focus = "buttons"
+    m.scrubPos = 0
+    m.scrubDir = ""
+    m.scrubCount = 0
+    m.scrubClock = CreateObject("roTimespan")
 end sub
 
 sub OnParams()
@@ -122,7 +127,8 @@ sub OnPosition()
         w = Int(1720 * cur / dur)
         if w > 1720 then w = 1720
         m.top.findNode("played").width = w
-        m.top.findNode("knob").translation = [100 + w - 12, 852]
+        if m.focus = "timeline" then kh = 32 else kh = 24
+        m.top.findNode("knob").translation = [100 + w - kh / 2, 864 - kh / 2]
     else
         m.top.findNode("durLbl").text = ""
     end if
@@ -136,6 +142,68 @@ end sub
 function HasNext() as Boolean
     return m.item <> invalid and m.item.shortDescriptionLine2 = "episode" and m.index + 1 < m.list.getChildCount()
 end function
+
+'' ---------- Linha do tempo ----------
+sub EnterTimeline()
+    if m.video.duration <= 0 then return
+    m.focus = "timeline"
+    m.scrubPos = Int(m.video.position)
+    m.scrubCount = 0
+    t = m.top.findNode("track") : t.height = 12 : t.translation = [100, 858]
+    m.top.findNode("played").height = 12 : m.top.findNode("played").translation = [100, 858]
+    m.top.findNode("buffered").height = 12 : m.top.findNode("buffered").translation = [100, 858]
+    k = m.top.findNode("knob") : k.width = 32 : k.height = 32
+    k.color = "0x8B6CFFFF"
+    m.top.findNode("scrub").visible = true
+    PaintButtons()
+    DrawScrub()
+    m.top.findNode("btnLabel").text = "Direcionais para escolher o ponto   ·   OK para ir   ·   Baixo para os botões"
+    m.hideTimer.control = "stop"
+end sub
+
+sub LeaveTimeline()
+    m.focus = "buttons"
+    t = m.top.findNode("track") : t.height = 8 : t.translation = [100, 860]
+    m.top.findNode("played").height = 8 : m.top.findNode("played").translation = [100, 860]
+    m.top.findNode("buffered").height = 8 : m.top.findNode("buffered").translation = [100, 860]
+    k = m.top.findNode("knob") : k.width = 24 : k.height = 24
+    k.color = "0xFFFFFFFF"
+    m.top.findNode("scrub").visible = false
+    PaintButtons()
+    ShowUi()
+end sub
+
+sub MoveScrub(dir as String)
+    dur = Int(m.video.duration)
+    if dur <= 0 then return
+    ' pressões seguidas na mesma direção aceleram o passo
+    if dir = m.scrubDir and m.scrubClock.TotalMilliseconds() < 700 then m.scrubCount = m.scrubCount + 1 else m.scrubCount = 0
+    m.scrubDir = dir
+    m.scrubClock.Mark()
+    base = 10
+    if dur > 3600 then base = 15
+    stepS = base
+    if m.scrubCount >= 3 then stepS = base * 3
+    if m.scrubCount >= 8 then stepS = base * 6
+    if m.scrubCount >= 15 then stepS = base * 12
+    if dir = "left" then m.scrubPos = m.scrubPos - stepS else m.scrubPos = m.scrubPos + stepS
+    if m.scrubPos < 0 then m.scrubPos = 0
+    if m.scrubPos > dur - 3 then m.scrubPos = dur - 3
+    DrawScrub()
+end sub
+
+sub DrawScrub()
+    dur = Int(m.video.duration)
+    if dur <= 0 then return
+    x = 100 + Int(1720 * m.scrubPos / dur)
+    m.top.findNode("scrubLine").translation = [x - 2, 846]
+    bx = x - 75
+    if bx < 60 then bx = 60
+    if bx > 1710 then bx = 1710
+    m.top.findNode("scrubBox").translation = [bx, 790]
+    m.top.findNode("scrubLbl").translation = [bx, 790]
+    m.top.findNode("scrubLbl").text = FormatTime(m.scrubPos)
+end sub
 
 ' ---------- Botões ----------
 sub BuildButtons()
@@ -171,7 +239,7 @@ sub PaintButtons()
     total = m.btns.Count() * size + (m.btns.Count() - 1) * gap
     x = Int((1920 - total) / 2)
     for i = 0 to m.btns.Count() - 1
-        f = (i = m.btnIndex)
+        f = (i = m.btnIndex) and m.focus = "buttons"
         r = g.createChild("Rectangle")
         r.translation = [x, 0]
         r.width = size
@@ -184,7 +252,7 @@ sub PaintButtons()
         p.height = 56
         x = x + size + gap
     end for
-    m.top.findNode("btnLabel").text = m.btns[m.btnIndex].t
+    if m.focus = "buttons" then m.top.findNode("btnLabel").text = m.btns[m.btnIndex].t
 end sub
 
 sub Activate(id as String)
@@ -297,11 +365,11 @@ sub ShowUi()
     m.top.findNode("clock").text = ClockText()
     m.ui.visible = true
     m.hideTimer.control = "stop"
-    if m.video.state <> "paused" then m.hideTimer.control = "start"
+    if m.video.state <> "paused" and m.focus <> "timeline" then m.hideTimer.control = "start"
 end sub
 
 sub HideUi()
-    if m.video.state = "paused" or m.picker.visible then return
+    if m.video.state = "paused" or m.picker.visible or m.focus = "timeline" then return
     m.ui.visible = false
 end sub
 
@@ -313,6 +381,22 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             return true
         end if
         return false
+    end if
+
+    if m.focus = "timeline"
+        if key = "left" or key = "right"
+            MoveScrub(key)
+        else if key = "OK"
+            m.video.seek = m.scrubPos
+            m.top.findNode("btnLabel").text = "Indo para " + FormatTime(m.scrubPos) + "..."
+        else if key = "down" or key = "back"
+            LeaveTimeline()
+        else if key = "play"
+            TogglePause()
+        else if key = "rewind" or key = "fastforward"
+            if key = "rewind" then MoveScrub("left") else MoveScrub("right")
+        end if
+        return true
     end if
 
     if key = "back"
@@ -338,6 +422,11 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if key = "left" then SeekBy(-10)
         if key = "right" then SeekBy(10)
         ShowUi()
+        if key = "up" then EnterTimeline()
+        return true
+    end if
+    if key = "up"
+        EnterTimeline()
         return true
     end if
 

@@ -21,6 +21,9 @@ A cada clique em **Reiniciar app**, o simulador reempacota o código atual do re
 - **Minha conta**: usa o site/API reais (playtv.farias.app.br). O simulador vira um "aparelho" com MAC e
   senha próprios — cadastre esses dados no site como se fosse uma TV nova.
 
+### Vídeo local (opcional, sem internet)
+`DEMO_VIDEO=/caminho/video.mp4 npm start` faz os filmes/episódios do modo Demo tocarem esse arquivo.
+
 ## Controles
 | Teclado | Controle Roku |
 |---|---|

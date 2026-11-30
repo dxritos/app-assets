@@ -33,10 +33,17 @@
       </Label>
 
       <Poster uri="pkg:/images/osd_grad.png" translation="[0,680]" width="1920" height="400"/>
-      <Rectangle translation="[100,860]" width="1720" height="8" color="0xFFFFFF40"/>
+      <Rectangle id="track" translation="[100,860]" width="1720" height="8" color="0xFFFFFF40"/>
       <Rectangle id="buffered" translation="[100,860]" width="0" height="8" color="0xFFFFFF66"/>
       <Rectangle id="played" translation="[100,860]" width="0" height="8" color="0x8B6CFFFF"/>
       <Rectangle id="knob" translation="[92,852]" width="24" height="24" color="0xFFFFFFFF"/>
+      <Group id="scrub" visible="false">
+        <Rectangle id="scrubLine" width="4" height="40" color="0xFFFFFFFF"/>
+        <Rectangle id="scrubBox" width="150" height="48" color="0x7C5CFFFF"/>
+        <Label id="scrubLbl" width="150" height="48" horizAlign="center" vertAlign="center" color="0xFFFFFFFF">
+          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="26"/>
+        </Label>
+      </Group>
       <Label id="posLbl" translation="[100,810]" width="300" color="0xFFFFFFFF">
         <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="26"/>
       </Label>
