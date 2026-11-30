@@ -98,7 +98,7 @@ sub ShowPanel()
         desc = "Remove os canais, filmes e séries favoritados desta lista."
         action = "Limpar favoritos"
     else if id = "resume"
-        desc = "Apaga as posições salvas de filmes e episódios em andamento."
+        desc = "Apaga o continuar assistindo: posições salvas de filmes e episódios."
         action = "Limpar histórico"
     else if id = "about"
         desc = "Player IPTV para Roku. Listas gerenciadas pelo celular."
