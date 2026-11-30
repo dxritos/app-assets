@@ -99,7 +99,7 @@
     const btn = $('#login-btn');
     busy(btn, true, 'Entrando…');
     try {
-      const d = await api('auth.php', { method: 'POST', body: { mac, key } });
+      const d = await api('auth', { method: 'POST', body: { mac, key } });
       enterDash(d.mac, d.lastSeen);
     } catch (ex) {
       err.textContent = ex.message;
@@ -111,7 +111,7 @@
   });
 
   $('#logout').addEventListener('click', async () => {
-    try { await api('auth.php', { method: 'DELETE' }); } catch { /* ignora */ }
+    try { await api('auth', { method: 'DELETE' }); } catch { /* ignora */ }
     keyInput.value = '';
     show('login');
   });
@@ -123,7 +123,7 @@
     setStatus(lastSeen);
     show('dash');
     try {
-      const d = await api('playlists.php');
+      const d = await api('playlists');
       playlists = d.playlists;
       render();
     } catch (ex) { handleErr(ex); }
@@ -210,7 +210,7 @@
     const btn = $('#save-btn');
     busy(btn, true, 'Salvando…');
     try {
-      const d = await api('playlists.php', { method: editingId ? 'PUT' : 'POST', body });
+      const d = await api('playlists', { method: editingId ? 'PUT' : 'POST', body });
       playlists = d.playlists;
       render();
       editor.close();
@@ -233,7 +233,7 @@
     const btn = $('#confirm-ok');
     busy(btn, true, 'Excluindo…');
     try {
-      const d = await api('playlists.php?id=' + deleting.id, { method: 'DELETE' });
+      const d = await api('playlists?id=' + deleting.id, { method: 'DELETE' });
       playlists = d.playlists;
       render();
       $('#confirm').close();
@@ -247,7 +247,7 @@
     const qs = new URLSearchParams(location.search);
     if (qs.get('mac')) macInput.value = formatMac(qs.get('mac'));
     try {
-      const d = await api('auth.php');
+      const d = await api('auth');
       enterDash(d.mac, d.lastSeen);
     } catch {
       show('login');

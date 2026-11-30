@@ -1,0 +1,9 @@
+# Cloudflare Pages: pasta pública + Functions (/functions) + banco D1
+name = "playtv"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "playtv"
+database_id = "COLE_AQUI_O_ID_DO_D1"

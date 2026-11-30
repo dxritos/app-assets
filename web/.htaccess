@@ -1,7 +1,0 @@
-Options -Indexes
-DirectoryIndex index.html
-RedirectMatch 404 ^/data/
-<IfModule mod_headers.c>
-  Header always set Referrer-Policy "same-origin"
-  Header always set X-Frame-Options "DENY"
-</IfModule>

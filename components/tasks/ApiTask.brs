@@ -10,7 +10,7 @@ sub ExecRequest()
 
     if req.cmd = "device"
         ut = CreateObject("roUrlTransfer")
-        txt = HttpGet(ApiBase() + "/api/device.php?mac=" + ut.Escape(req.mac) + "&key=" + req.key, 20000)
+        txt = HttpGet(ApiBase() + "/api/device?mac=" + ut.Escape(req.mac) + "&key=" + req.key, 20000)
         j = invalid
         if txt <> invalid then j = ParseJson(txt)
         if m.lastCode = 200 and type(j) = "roAssociativeArray" and type(j.playlists) = "roArray"
