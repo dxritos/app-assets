@@ -2,7 +2,7 @@
 // (Se o Root directory estiver vazio, vale o wrangler.jsonc da raiz do repositório.)
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "playtv",
+  "name": "app-assets",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "public", "binding": "ASSETS" },
