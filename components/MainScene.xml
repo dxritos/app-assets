@@ -29,6 +29,8 @@
       <Vector2DFieldInterpolator key="[0.0,1.0]" keyValue="[[1.0,1.0],[1.06,1.06]]" fieldToInterp="introLogo.scale"/>
     </Animation>
     <Timer id="introHold" duration="0.6" repeat="false"/>
+    <Timer id="introSafety" duration="4" repeat="false"/>
+    <Timer id="loginTimer" duration="35" repeat="false"/>
     <SoundEffect id="introSfx" uri="pkg:/sounds/intro.wav" volume="45"/>
   </children>
 </component>

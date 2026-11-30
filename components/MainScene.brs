@@ -7,6 +7,8 @@ sub init()
     m.stack = []
     m.global.addField("creds", "assocarray", false)
     m.global.addField("focusArea", "string", false)
+    m.loginTimer = m.top.findNode("loginTimer")
+    m.loginTimer.observeField("fire", "OnLoginTimeout")
     StartIntro()
 
     last = invalid
@@ -29,9 +31,23 @@ sub DoLogin(creds as Object)
     m.loginTask.request = { cmd: "login", creds: creds }
     m.loginTask.observeField("response", "OnLoginResponse")
     m.loginTask.control = "RUN"
+    m.loginTimer.control = "stop"
+    m.loginTimer.control = "start"
+end sub
+
+sub OnLoginTimeout()
+    if not m.loading.visible then return
+    if m.loginTask <> invalid
+        m.loginTask.unobserveField("response")
+        m.loginTask.control = "stop"
+    end if
+    ShowLoading(false)
+    PopToRoot()
+    m.stack[0].error = "O servidor da lista demorou demais para responder. Tente de novo."
 end sub
 
 sub OnLoginResponse(ev as Object)
+    m.loginTimer.control = "stop"
     res = ev.getData()
     task = ev.getRoSGNode()
     ShowLoading(false)
@@ -118,7 +134,9 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
     if m.loading.visible then return true
     if key = "back"
-        if m.stack.Count() > 1 then Pop() else ConfirmExit()
+        top = m.stack.Peek()
+        isHome = (top.subtype() = "HomeScreen") or (m.stack.Count() = 2 and top.subtype() = "ContentScreen" and top.params.kind = "m3u")
+        if m.stack.Count() > 1 and not isHome then Pop() else ConfirmExit()
         return true
     end if
     return false
@@ -138,7 +156,16 @@ end sub
 sub OnExitButton()
     leave = (m.exitDialog.buttonSelected = 1)
     m.exitDialog.close = true
-    if leave then m.global.exitApp = true
+    if leave then ExitApp()
+end sub
+
+sub ExitApp()
+    for each scr in m.stack
+        scr.active = false
+        if scr.hasField("closed") then scr.closed = true
+    end for
+    if m.loginTask <> invalid then m.loginTask.control = "stop"
+    m.global.exitApp = true
 end sub
 
 ' ---------- Abertura animada ----------
@@ -151,6 +178,9 @@ sub StartIntro()
     m.introOut.observeField("state", "OnIntroOut")
     m.introHold.observeField("fire", "OnIntroHold")
     m.introIn.control = "start"
+    m.introSafety = m.top.findNode("introSafety")
+    m.introSafety.observeField("fire", "OnIntroSafety")
+    m.introSafety.control = "start"
     m.top.findNode("introSfx").control = "play"
 end sub
 
@@ -164,4 +194,11 @@ end sub
 
 sub OnIntroOut()
     if m.introOut.state = "stopped" then m.intro.visible = false
+end sub
+
+sub OnIntroSafety()
+    if m.intro.visible
+        m.intro.visible = false
+        m.intro.opacity = 0
+    end if
 end sub

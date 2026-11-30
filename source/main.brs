@@ -11,6 +11,9 @@ sub Main()
         msg = wait(0, port)
         t = type(msg)
         if t = "roSGScreenEvent" and msg.isScreenClosed() then return
-        if t = "roSGNodeEvent" and msg.getField() = "exitApp" and msg.getData() = true then return
+        if t = "roSGNodeEvent" and msg.getField() = "exitApp" and msg.getData() = true
+            screen.close()
+            return
+        end if
     end while
 end sub
