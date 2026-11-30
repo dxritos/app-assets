@@ -320,6 +320,7 @@ end sub
 sub OpenPicker(kind as String)
     m.pickerKind = kind
     root = CreateObject("roSGNode", "ContentNode")
+    root.shortDescriptionLine2 = "picker"
     m.pickerValues = []
     focusIdx = 0
     if kind = "sub"
@@ -347,12 +348,21 @@ sub OpenPicker(kind as String)
             end for
         end if
         if m.pickerValues.Count() = 0
-            n = root.CreateChild("ContentNode") : n.title = "Só há um áudio disponível"
+            n = root.CreateChild("ContentNode") : n.title = "Áudio original"
             m.pickerValues.Push(invalid)
         end if
     end if
+    if focusIdx < root.getChildCount() then root.getChild(focusIdx).shortDescriptionLine1 = "sel"
+    n = m.pickerValues.Count()
+    if kind = "sub"
+        if n <= 1 then m.top.findNode("pickerSub").text = "Este conteúdo não traz legendas." else m.top.findNode("pickerSub").text = (n - 1).ToStr() + " disponível(is)"
+    else
+        if n <= 1 then m.top.findNode("pickerSub").text = "Este conteúdo tem só um áudio." else m.top.findNode("pickerSub").text = n.ToStr() + " disponíveis"
+    end if
     m.pickerList.content = root
     m.pickerList.jumpToItem = focusIdx
+    m.global.focusArea = "picker"
+    m.top.findNode("clock").visible = false
     m.picker.visible = true
     m.hideTimer.control = "stop"
     m.pickerList.setFocus(true)
@@ -386,6 +396,7 @@ end sub
 
 sub ClosePicker()
     m.picker.visible = false
+    m.top.findNode("clock").visible = true
     m.keyTrap.setFocus(true)
     ShowUi()
 end sub

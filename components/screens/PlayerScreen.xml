@@ -59,15 +59,16 @@
 
     <!-- Painel lateral de legendas / áudio -->
     <Group id="picker" visible="false">
-      <Rectangle translation="[1340,0]" width="580" height="1080" color="0x0F1118F2"/>
-      <Label id="pickerTitle" translation="[1390,80]" width="480" color="0xFFFFFFFF">
+      <Rectangle translation="[1336,0]" width="584" height="1080" color="0x0F1118FF"/>
+      <Rectangle translation="[1336,0]" width="1" height="1080" color="0xFFFFFF14"/>
+      <Label id="pickerSub" translation="[1384,146]" width="488" color="0x8A90A2FF">
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
+      </Label>
+      <Label id="pickerTitle" translation="[1384,84]" width="488" color="0xFFFFFFFF">
         <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="40"/>
       </Label>
-      <LabelList id="pickerList" translation="[1380,170]" itemSize="[500,70]" numRows="11" vertFocusAnimationStyle="floatingFocus"
-        color="0xC9CED9FF" focusedColor="0xFFFFFFFF" focusBitmapUri="pkg:/images/focus_accent.png">
-        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="28"/>
-        <Font role="focusedFont" uri="pkg:/fonts/Inter-Bold.otf" size="28"/>
-      </LabelList>
+      <MarkupList id="pickerList" translation="[1384,204]" itemComponentName="CategoryItem"
+        itemSize="[488,68]" itemSpacing="[0,8]" numRows="11" drawFocusFeedback="false" vertFocusAnimationStyle="floatingFocus"/>
     </Group>
 
     <Timer id="hideTimer" duration="5" repeat="false"/>
