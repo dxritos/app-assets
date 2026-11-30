@@ -13,8 +13,9 @@ const icons = {
   vod: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7 3v18M17 3v18M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/>',
   series: '<rect x="2.5" y="7" width="15" height="12" rx="2"/><path d="M6 4h13a2 2 0 0 1 2 2v9"/><path d="M8.5 10.5v5l4-2.5z" fill="#fff"/>',
   logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4M5 12h11"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
-const tiles = { live: ['#FF4D6D', '#FF8A3D'], vod: ['#8B5CFF', '#4B6BFF'], series: ['#12B5A6', '#2BD47E'], logout: ['#3A445E', '#232B40'] };
+const tiles = { live: ['#FF4D6D', '#FF8A3D'], vod: ['#8B5CFF', '#4B6BFF'], series: ['#12B5A6', '#2BD47E'], logout: ['#3A445E', '#232B40'], settings: ['#3A445E', '#232B40'] };
 const jobs = [
   ['logo.png', 420, 120, logoSvg(1.0)],
   ['icon_fhd.png', 540, 405, `<div style="width:540px;height:405px;background:radial-gradient(circle at 30% 20%,#2A1F66,${BG} 70%);display:flex;align-items:center;justify-content:center">${logoSvg(0.95)}</div>`, false],

@@ -12,7 +12,12 @@ sub OnContent()
 end sub
 
 sub OnFocus()
-    f = m.top.focusPercent
-    m.top.findNode("frame").opacity = f
-    if f > 0.5 then m.top.findNode("bg").color = "0x1A1B1FFF" else m.top.findNode("bg").color = "0x111214FF"
+    f = m.top.focusPercent > 0.5
+    if f
+        m.top.findNode("bg").color = "0x7C5CFFFF"
+        m.top.findNode("meta").color = "0xE6E0FFFF"
+    else
+        m.top.findNode("bg").color = "0x111214FF"
+        m.top.findNode("meta").color = "0x9C9C9DFF"
+    end if
 end sub

@@ -17,7 +17,7 @@ sub init()
 end sub
 
 sub OnParams()
-    m.autoOpen = (m.top.params.autoOpen = true)
+    m.autoOpen = (m.top.params.autoOpen = true) and GetPref("autoopen", "1") = "1"
 end sub
 
 sub OnActive()

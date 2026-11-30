@@ -289,3 +289,30 @@ function FormatCount(n as Integer) as String
     end while
     return digits + out
 end function
+
+' ---------- Preferências ----------
+function GetPref(key as String, default as String) as String
+    sec = CreateObject("roRegistrySection", "playtv")
+    if sec.Exists("pref_" + key) then return sec.Read("pref_" + key)
+    return default
+end function
+
+sub SetPref(key as String, value as String)
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Write("pref_" + key, value)
+    sec.Flush()
+end sub
+
+sub ClearFavs()
+    sec = CreateObject("roRegistrySection", "playtv")
+    for each kind in ["live", "vod", "series", "m3u"]
+        sec.Delete(FavKey(kind))
+    end for
+    sec.Flush()
+end sub
+
+sub ClearResume()
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Delete("resume")
+    sec.Flush()
+end sub

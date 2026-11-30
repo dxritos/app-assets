@@ -11,7 +11,7 @@ sub init()
     AddTile(root, "live", "TV ao Vivo", "Canais em tempo real")
     AddTile(root, "vod", "Filmes", "Catálogo sob demanda")
     AddTile(root, "series", "Séries", "Temporadas e episódios")
-    AddTile(root, "lists", "Listas", "Trocar de lista")
+    AddTile(root, "settings", "Configurações", "Conta, listas e mais")
     m.tiles.content = root
     m.tiles.observeField("itemSelected", "OnSelect")
 end sub
@@ -22,7 +22,6 @@ sub AddTile(root as Object, id as String, title as String, desc as String)
     n.title = title
     n.description = desc
     img = id
-    if id = "lists" then img = "logout"
     n.HDPosterUrl = "pkg:/images/tile_" + img + ".png"
     n.SDPosterUrl = "pkg:/images/ic_" + img + ".png"
 end sub
@@ -38,6 +37,8 @@ end sub
 sub OnParams()
     ui = m.top.params.userInfo
     if type(ui) <> "roAssociativeArray" then ui = {}
+    m.userInfo = ui
+    m.listName = S(m.top.params.name)
     user = S(ui.username)
     if user = "" then m.top.findNode("greet").text = "Olá!" else m.top.findNode("greet").text = "Olá, " + user + "!"
     listName = S(m.top.params.name)
@@ -59,8 +60,8 @@ end sub
 
 sub OnSelect()
     id = m.tiles.content.getChild(m.tiles.itemSelected).id
-    if id = "lists"
-        Navigate({ action: "root" })
+    if id = "settings"
+        Navigate({ action: "push", screen: "SettingsScreen", params: { userInfo: m.userInfo, name: m.listName } })
     else
         Navigate({ action: "push", screen: "ContentScreen", params: { kind: id } })
     end if

@@ -172,6 +172,7 @@ const server = http.createServer(async (req, res) => {
 
   // ---- demo
   if (p === '/demo/api/device') {
+    if (process.env.DEMO_ONE) return json(res, { mac: '', playlists: [{ id: 3, name: 'Uma lista get.php', type: 'm3u', url: `${ORIGIN}/demo/xt/get.php?username=demo&password=demo&type=m3u_plus`, dns: '', user: '', pass: '', updatedAt: 0 }] });
     return json(res, { mac: '00:00:00:00:00:00', playlists: [
       { id: 1, name: 'Demo Xtream (canais, filmes e séries)', type: 'xtream', url: '', dns: `${ORIGIN}/demo/xt`, user: 'demo', pass: 'demo', updatedAt: 0 },
       { id: 2, name: 'Demo lista M3U', type: 'm3u', url: `${ORIGIN}/demo/lista.m3u`, dns: '', user: '', pass: '', updatedAt: 0 },
