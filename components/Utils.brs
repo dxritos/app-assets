@@ -121,17 +121,40 @@ function QueryParam(url as String, name as String) as String
             st = i + Len(key)
             en = Instr(st, url, "&")
             if en = 0 then en = Len(url) + 1
-            return CreateObject("roUrlTransfer").Unescape(Mid(url, st, en - st))
+            return UrlDecode(Mid(url, st, en - st))
         end if
     end for
     return ""
+end function
+
+' Decodifica %XX e + sem roUrlTransfer (que não pode ser criado na tela principal na Roku real)
+function UrlDecode(txt as String) as String
+    txt = txt.Replace("+", " ")
+    if Instr(1, txt, "%") = 0 then return txt
+    ba = CreateObject("roByteArray")
+    i = 1
+    n = Len(txt)
+    while i <= n
+        ch = Mid(txt, i, 1)
+        if ch = "%" and i + 2 <= n
+            ba.Push(Val(Mid(txt, i + 1, 2), 16))
+            i = i + 3
+        else
+            ba.Push(Asc(ch))
+            i = i + 1
+        end if
+    end while
+    return ba.ToAsciiString()
 end function
 
 function M3UToXtream(url as String) as Dynamic
     user = QueryParam(url, "username")
     pass = QueryParam(url, "password")
     if user = "" or pass = "" then return invalid
-    ' DNS = esquema + servidor (+ porta), ex.: http://servidor.com:8080
+    ' get.php: o servidor é tudo antes de /get.php
+    g = Instr(1, LCase(url), "/get.php")
+    if g > 0 then return { mode: "xtream", dns: Left(url, g - 1), user: user, pass: pass }
+    ' outros formatos: DNS = esquema + servidor (+ porta), ex.: http://servidor.com:8080
     i = Instr(1, url, "://")
     if i = 0 then return invalid
     j = Instr(i + 3, url, "/")
@@ -143,7 +166,7 @@ end function
 
 ' Versão do app (muda a cada pacote que corrige travamentos de abertura)
 function AppBuild() as String
-    return "2026113002"
+    return "2026113003"
 end function
 
 ' ---------- Tasks (somente render thread) ----------
