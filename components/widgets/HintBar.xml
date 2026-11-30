@@ -10,6 +10,6 @@
   </interface>
   <script type="text/brightscript" uri="pkg:/components/widgets/HintBar.brs"/>
   <children>
-    <LayoutGroup id="row" layoutDirection="horiz" itemSpacings="[36]" vertAlignment="center"/>
+    <LayoutGroup id="row" layoutDirection="horiz" itemSpacings="[36]" vertAlignment="top" horizAlignment="left"/>
   </children>
 </component>

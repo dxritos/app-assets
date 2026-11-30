@@ -1,0 +1,16 @@
+{
+  "name": "playtv-simulador",
+  "private": true,
+  "description": "Simulador local de Roku TV (1920x1080) para o PlayTV, baseado no brs-engine",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "brs-engine": "2.7.3",
+    "brs-scenegraph": "0.7.3",
+    "fflate": "0.8.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

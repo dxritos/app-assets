@@ -53,6 +53,7 @@ sub OnInfo(ev as Object)
 end sub
 
 sub OnSeasonFocused()
+    if m.seasons.content = invalid then return
     season = m.seasons.content.getChild(m.seasons.itemFocused)
     if season <> invalid then m.episodes.content = season
 end sub

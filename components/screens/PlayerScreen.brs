@@ -2,6 +2,7 @@
 ' Overlay escondido: ◀/▶ = -10s/+10s, OK/play = pausar, rewind/ff = -30s/+30s.
 ' Overlay visível: ◀/▶ escolhem botão, OK ativa. Posição salva para "continuar assistindo".
 sub init()
+    m.keyTrap = m.top.findNode("keyTrap")
     m.video = m.top.findNode("video")
     m.ui = m.top.findNode("ui")
     m.picker = m.top.findNode("picker")
@@ -31,7 +32,7 @@ end sub
 
 sub OnActive()
     if m.top.active
-        m.top.setFocus(true)
+        m.keyTrap.setFocus(true)
     else
         SavePos()
         m.saveTimer.control = "stop"
@@ -48,7 +49,7 @@ sub PlayIndex(i as Integer, startAt as Integer)
     if startAt < 0 then startAt = LoadResume(item.url)
     m.pendingSeek = startAt
     c = CreateObject("roSGNode", "ContentNode")
-    c.setFields({ title: item.title, url: item.url, streamFormat: item.streamFormat, HDPosterUrl: item.HDPosterUrl })
+    c.setFields({ title: item.title, url: MediaUrl(item.url), streamFormat: item.streamFormat, HDPosterUrl: item.HDPosterUrl })
     m.video.control = "stop"
     m.video.content = c
     m.video.control = "play"
@@ -277,7 +278,7 @@ end sub
 
 sub ClosePicker()
     m.picker.visible = false
-    m.top.setFocus(true)
+    m.keyTrap.setFocus(true)
     ShowUi()
 end sub
 

@@ -6,6 +6,7 @@ sub init()
     m.spinner.poster.uri = "pkg:/images/spinner.png"
     m.stack = []
     m.global.addField("creds", "assocarray", false)
+    m.global.addField("focusArea", "string", false)
 
     Push("DeviceScreen", { autoOpen: true })
 end sub

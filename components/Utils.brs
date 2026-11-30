@@ -34,6 +34,18 @@ function ApiBase() as String
     return "https://playtv.farias.app.br"
 end function
 
+' Simulador local (tools/simulador): o build do simulador troca o retorno por "http://localhost:PORT/proxy/".
+' Na TV real fica vazio e MediaUrl() devolve a URL sem mudanças.
+function MediaProxy() as String
+    return ""
+end function
+
+function MediaUrl(u as String) as String
+    p = MediaProxy()
+    if p = "" or Left(u, 4) <> "http" or Instr(1, u, "//localhost") > 0 then return u
+    return p + u
+end function
+
 function DeviceHash(salt as String) as String
     di = CreateObject("roDeviceInfo")
     ba = CreateObject("roByteArray")

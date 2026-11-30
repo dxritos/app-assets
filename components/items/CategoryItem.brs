@@ -1,3 +1,7 @@
+sub init()
+    m.global.observeField("focusArea", "Paint")
+end sub
+
 ' Estados: normal | selecionada (barra lateral + fundo sutil) | com foco (fundo roxo sólido)
 sub OnContent()
     c = m.top.itemContent
@@ -23,7 +27,8 @@ end sub
 sub Paint()
     c = m.top.itemContent
     if c = invalid then return
-    focused = m.top.focusPercent > 0.5
+    cursor = m.top.focusPercent > 0.5
+    focused = cursor and (m.global.focusArea = "cats")
     selected = (c.shortDescriptionLine1 = "sel")
     bg = m.top.findNode("bg")
     nameLbl = m.top.findNode("name")
@@ -33,7 +38,7 @@ sub Paint()
         bg.color = "0x7C5CFFFF"
         nameLbl.color = "0xFFFFFFFF"
         countLbl.color = "0xE6E0FFFF"
-    else if selected
+    else if selected or cursor
         bg.color = "0x1C1E2AFF"
         nameLbl.color = "0xFFFFFFFF"
         countLbl.color = "0x9C9FB0FF"

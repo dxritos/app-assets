@@ -19,7 +19,7 @@
       <Poster id="fav" width="36" height="36" uri="pkg:/images/ic_star.png" visible="false"/>
     </Group>
     <Label id="title" horizAlign="center" color="0xB8C0D4FF" maxLines="1">
-      <Font role="font" uri="font:SystemFontFile" size="22"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
     </Label>
   </children>
 </component>

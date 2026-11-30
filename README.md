@@ -32,6 +32,10 @@ Teste: `https://playtv.farias.app.br/api/device?mac=AABBCCDDEEFF&key=123456` dev
 
 API: `GET /api/device?mac=&key=` (TV) · `/api/auth` (login do site) · `/api/playlists` (CRUD).
 
+## Simulador de TV no computador
+Sem TV por perto? `cd tools/simulador && npm install && npm start` → http://localhost:6502
+(detalhes em `tools/simulador/README.md`).
+
 ## Instalar (sideload)
 1. Na Roku: `Home ×3, ↑ ×2, → ← → ← →` → ativar **Developer Mode** (define senha).
 2. `./build.sh` → gera `out/playtv.zip`.

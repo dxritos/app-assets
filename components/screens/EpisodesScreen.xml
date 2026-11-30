@@ -13,39 +13,39 @@
     <Poster id="poster" translation="[80,90]" width="300" height="450" loadDisplayMode="scaleToZoom"
       loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png"/>
     <Label translation="[80,590]" text="TEMPORADAS" color="0x5D6680FF">
-      <Font role="font" uri="font:BoldSystemFontFile" size="22"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="22"/>
     </Label>
-    <LabelList id="seasons" translation="[70,630]" itemSize="[320,58]" numRows="7"
+    <LabelList id="seasons" translation="[70,630]" itemSize="[320,58]" numRows="7" vertFocusAnimationStyle="floatingFocus"
       color="0xB8C0D4FF" focusedColor="0xFFFFFFFF"
       focusBitmapUri="pkg:/images/focus_accent.png" focusFootprintBitmapUri="pkg:/images/focus_dim.png">
-      <Font role="font" uri="font:SystemFontFile" size="28"/>
-      <Font role="focusedFont" uri="font:BoldSystemFontFile" size="28"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="28"/>
+      <Font role="focusedFont" uri="pkg:/fonts/Inter-Bold.otf" size="28"/>
     </LabelList>
 
     <Label translation="[460,90]" text="SÉRIE" color="0x7C5CFFFF">
-      <Font role="font" uri="font:BoldSystemFontFile" size="24"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="24"/>
     </Label>
     <Label id="title" translation="[460,126]" width="1380" color="0xFFFFFFFF">
-      <Font role="font" uri="font:BoldSystemFontFile" size="56"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="56"/>
     </Label>
     <Label id="meta" translation="[460,205]" width="1380" color="0x8A93A6FF">
-      <Font role="font" uri="font:SystemFontFile" size="26"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>
     </Label>
     <Label id="plot" translation="[460,250]" width="1300" wrap="true" maxLines="3" color="0xB8C0D4FF">
-      <Font role="font" uri="font:SystemFontFile" size="28"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="28"/>
     </Label>
     <Label translation="[460,400]" text="EPISÓDIOS" color="0x5D6680FF">
-      <Font role="font" uri="font:BoldSystemFontFile" size="22"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="22"/>
     </Label>
-    <LabelList id="episodes" translation="[450,440]" itemSize="[1390,66]" numRows="8"
+    <LabelList id="episodes" translation="[450,440]" itemSize="[1390,66]" numRows="7" vertFocusAnimationStyle="floatingFocus"
       color="0xB8C0D4FF" focusedColor="0xFFFFFFFF"
       focusBitmapUri="pkg:/images/focus_accent.png" focusFootprintBitmapUri="pkg:/images/focus_dim.png">
-      <Font role="font" uri="font:SystemFontFile" size="30"/>
-      <Font role="focusedFont" uri="font:BoldSystemFontFile" size="30"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="30"/>
+      <Font role="focusedFont" uri="pkg:/fonts/Inter-Bold.otf" size="30"/>
     </LabelList>
     <HintBar id="hints" translation="[460,1000]" fontSize="22"/>
     <Label id="status" translation="[460,500]" width="1300" color="0x8A93A6FF" text="Carregando...">
-      <Font role="font" uri="font:SystemFontFile" size="30"/>
+      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="30"/>
     </Label>
   </children>
 </component>

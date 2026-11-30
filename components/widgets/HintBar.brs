@@ -22,7 +22,7 @@ sub Build()
         lbl.text = h.t
         lbl.color = m.top.textColor
         f = CreateObject("roSGNode", "Font")
-        f.uri = "font:SystemFontFile"
+        f.uri = "pkg:/fonts/Inter-Regular.otf"
         f.size = m.top.fontSize
         lbl.font = f
     end for

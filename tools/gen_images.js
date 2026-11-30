@@ -63,6 +63,7 @@ for (const [k, d] of Object.entries(pl)) jobs.push([`pl_${k}.png`, 56, 56, big(d
 jobs.push(['ic_search.png', 40, 40, `<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center">${ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 30, 2.4)}</div>`]);
 jobs.push(['ic_star.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="#FFC533"/></svg>`]);
 jobs.push(['ic_star_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="#FFC533" stroke-width="2"/></svg>`]);
+jobs.push(['tile_ring.png', 400, 460, `<div style="width:400px;height:460px;border-radius:34px;box-shadow:inset 0 0 0 6px #fff"></div>`]);
 jobs.push(['shadow_r.png', 40, 8, `<div style="width:40px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,0))"></div>`]);
 jobs.push(['grad_top.png', 1920, 260, `<div style="width:1920px;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))"></div>`]);
 jobs.push(['empty_pick.png', 120, 120, `<div style="width:120px;height:120px;border-radius:28px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>', 56, 1.8)}</div>`]);

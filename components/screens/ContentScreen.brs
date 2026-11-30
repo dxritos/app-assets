@@ -4,6 +4,7 @@
 '  - TV ao vivo / M3U: lista de canais + miniplayer (OK de novo = tela cheia).
 '  - Filmes / Séries: grade de pôsteres -> detalhes / episódios.
 sub init()
+    m.keyTrap = m.top.findNode("keyTrap")
     m.cats = m.top.findNode("cats")
     m.channels = m.top.findNode("channels")
     m.grid = m.top.findNode("grid")
@@ -24,6 +25,7 @@ sub init()
     m.searching = false
     m.query = ""
     m.isLive = false
+    m.focusAfterLoad = false
     m.cats.observeField("itemSelected", "OnCatSelected")
     m.channels.observeField("itemSelected", "OnChannelSelected")
     m.grid.observeField("itemSelected", "OnGridSelected")
@@ -54,7 +56,7 @@ sub OnParams()
             { k: "back", t: "Voltar" }
         ]
         m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "star", t: "Favoritar" }, { k: "ok", t: "Informações" }, { k: "back", t: "Sair da tela cheia" }]
-        m.statusPos = [500, 580]
+        m.statusPos = [790, 560]
     else
         m.grid.visible = true
         m.top.findNode("searchBg").width = 1300
@@ -150,8 +152,12 @@ sub OnGroups()
 end sub
 
 sub OnCatSelected()
+    m.focusAfterLoad = true
     SelectCategory(m.cats.itemSelected)
-    if CurrentList() <> invalid and CurrentList().getChildCount() > 0 then FocusItems()
+    if CurrentList() <> invalid and CurrentList().getChildCount() > 0
+        m.focusAfterLoad = false
+        FocusItems()
+    end if
 end sub
 
 sub SelectCategory(i as Integer)
@@ -188,7 +194,8 @@ sub OnResponse(ev as Object)
     if m.searching then msg = "Nada encontrado para " + Chr(34) + m.query + Chr(34) + "."
     SetItems(m.catalog.content, msg)
     if r.total >= 400 and m.searching then m.top.findNode("count").text = "Mostrando os 400 primeiros resultados"
-    if m.area = "cats" and m.searching then FocusItems()
+    if (m.focusAfterLoad = true or m.searching) and m.area <> "items" and HasItems() then FocusItems()
+    m.focusAfterLoad = false
 end sub
 
 function CurrentList() as Dynamic
@@ -281,7 +288,7 @@ sub PlayChannel(list as Object, idx as Integer)
     m.playIdx = idx
     SetFlag(item, "play", true)
     c = CreateObject("roSGNode", "ContentNode")
-    c.setFields({ title: item.title, url: item.url, streamFormat: item.streamFormat, live: true })
+    c.setFields({ title: item.title, url: MediaUrl(item.url), streamFormat: item.streamFormat, live: true })
     m.video.control = "stop"
     m.video.content = c
     m.video.control = "play"
@@ -322,7 +329,7 @@ sub EnterFullscreen()
     m.preview.translation = [0, 0]
     m.video.width = 1920
     m.video.height = 1080
-    m.top.setFocus(true)
+    m.keyTrap.setFocus(true)
     ShowOsd()
 end sub
 
@@ -390,7 +397,22 @@ sub ToggleFavorite(item as Object)
 end sub
 
 sub Toast(t as String)
-    m.top.findNode("count").text = t
+    lbl = m.top.findNode("count")
+    if m.toastTimer = invalid
+        m.toastTimer = m.top.findNode("toastTimer")
+        m.toastTimer.observeField("fire", "EndToast")
+    end if
+    if m.toastTimer.control <> "start" then m.countText = lbl.text
+    lbl.text = t
+    lbl.color = "0xFFC533FF"
+    m.toastTimer.control = "stop"
+    m.toastTimer.control = "start"
+end sub
+
+sub EndToast()
+    lbl = m.top.findNode("count")
+    lbl.text = m.countText
+    lbl.color = "0x6A6F7CFF"
 end sub
 
 ' ================= Menu (*) =================
@@ -450,9 +472,11 @@ end sub
 
 sub RestoreFocus()
     if m.fs
-        m.top.setFocus(true)
+        m.global.focusArea = "fs"
+        m.keyTrap.setFocus(true)
         return
     end if
+    m.global.focusArea = m.area
     m.top.findNode("searchBg").color = "0x161922FF"
     m.top.findNode("pvRing").visible = false
     if m.area = "items"
@@ -460,10 +484,10 @@ sub RestoreFocus()
     else if m.area = "search"
         m.top.findNode("searchBg").color = "0x7C5CFFFF"
         m.top.findNode("searchLbl").color = "0xFFFFFFFF"
-        m.top.setFocus(true)
+        m.keyTrap.setFocus(true)
     else if m.area = "preview"
         m.top.findNode("pvRing").visible = true
-        m.top.setFocus(true)
+        m.keyTrap.setFocus(true)
     else
         m.cats.setFocus(true)
     end if

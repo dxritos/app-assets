@@ -1,3 +1,7 @@
+sub init()
+    m.global.observeField("focusArea", "Paint")
+end sub
+
 sub OnContent()
     c = m.top.itemContent
     if c = invalid then return
@@ -15,12 +19,18 @@ sub Paint()
     flags = c.shortDescriptionLine1
     m.top.findNode("fav").visible = Instr(1, flags, "fav") > 0
     m.top.findNode("playing").visible = Instr(1, flags, "play") > 0
-    f = m.top.focusPercent > 0.5
+    cursor = m.top.focusPercent > 0.5
+    f = cursor and (m.global.focusArea = "items")
     if f
         m.top.findNode("bg").color = "0x7C5CFFFF"
         m.top.findNode("name").color = "0xFFFFFFFF"
         m.top.findNode("num").color = "0xE6E0FFFF"
         m.top.findNode("logoBg").color = "0xFFFFFF26"
+    else if cursor
+        m.top.findNode("bg").color = "0x22253AFF"
+        m.top.findNode("name").color = "0xFFFFFFFF"
+        m.top.findNode("num").color = "0x9C9FB0FF"
+        m.top.findNode("logoBg").color = "0x1D2030FF"
     else
         m.top.findNode("bg").color = "0x12141BFF"
         m.top.findNode("name").color = "0xE4E7EEFF"

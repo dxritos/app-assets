@@ -1,4 +1,5 @@
 sub init()
+    m.global.observeField("focusArea", "OnFocus")
     m.bg = m.top.findNode("bg")
     m.img = m.top.findNode("img")
     m.title = m.top.findNode("title")
@@ -39,11 +40,10 @@ end sub
 
 sub OnFocus()
     f = m.top.focusPercent
+    if m.global.focusArea <> "items" then f = 0
     on = f > 0.5
     for each id in ["bT", "bB", "bL", "bR"]
         m.top.findNode(id).visible = on
     end for
-    s = 1 + 0.06 * f
-    m.card.scale = [s, s]
     if on then m.title.color = "0xFFFFFFFF" else m.title.color = "0x8E95A6FF"
 end sub

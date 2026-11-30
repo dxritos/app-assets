@@ -1,0 +1,203 @@
+// Simulador local do PlayTV (Roku) — node server.js  ->  http://localhost:6502
+// - Serve o emulador brs-engine + extensão SceneGraph com os headers COOP/COEP exigidos.
+// - Empacota o app do repositório na hora (/app.zip), apontando a API para este servidor.
+// - Modo "demo": servidor Xtream/M3U falso com canais, filmes, séries e vídeos de teste.
+// - Modo "real": repassa a API para https://playtv.farias.app.br (sua conta de verdade).
+// - /proxy/<url>: proxy CORS para listas/imagens/vídeos de servidores externos.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { zipSync } = require('fflate');
+
+const PORT = Number(process.env.PORT) || 6502;
+const ORIGIN = `http://localhost:${PORT}`;
+const REPO = path.resolve(__dirname, '..', '..');
+const NM = path.join(__dirname, 'node_modules');
+const PUBLIC = path.join(__dirname, 'public');
+const REAL_API = 'https://playtv.farias.app.br';
+
+const STATIC = {
+  '/lib/brs.api.js': path.join(NM, 'brs-engine/lib/brs.api.js'),
+  '/lib/brs.worker.js': path.join(NM, 'brs-engine/lib/brs.worker.js'),
+  '/lib/brs-sg.js': path.join(NM, 'brs-scenegraph/lib/brs-sg.js'),
+  '/assets/common.zip': path.join(NM, 'brs-scenegraph/assets/common.zip'),
+};
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.zip': 'application/zip', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+
+// ---------------------------------------------------------------- helpers
+function isolation(res) {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', '*');
+  res.setHeader('Access-Control-Expose-Headers', '*');
+}
+function send(res, status, body, type = 'text/plain; charset=utf-8', extra = {}) {
+  isolation(res);
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
+  res.end(body);
+}
+const json = (res, data, status = 200) => send(res, status, JSON.stringify(data), 'application/json; charset=utf-8');
+
+// ---------------------------------------------------------------- app.zip
+function walk(dir, base, out) {
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    const rel = path.posix.join(base, name);
+    if (fs.statSync(full).isDirectory()) walk(full, rel, out);
+    else out[rel] = new Uint8Array(fs.readFileSync(full));
+  }
+}
+function buildApp(mode) {
+  const files = { manifest: new Uint8Array(fs.readFileSync(path.join(REPO, 'manifest'))) };
+  for (const d of ['source', 'components', 'images', 'fonts']) walk(path.join(REPO, d), d, files);
+  const utils = 'components/Utils.brs';
+  let code = Buffer.from(files[utils]).toString('utf8');
+  code = code.replace('return "https://playtv.farias.app.br"', `return "${ORIGIN}/${mode}"`);
+  code = code.replace(/function MediaProxy\(\) as String\s*\n\s*return ""/, `function MediaProxy() as String\n    return "${ORIGIN}/proxy/"`);
+  files[utils] = new TextEncoder().encode(code);
+  return Buffer.from(zipSync(files, { level: 1 }));
+}
+
+// ---------------------------------------------------------------- dados de demonstração
+const pick = (arr, i) => arr[i % arr.length];
+const COLORS = ['7C5CFF', 'FF4D6D', '12B5A6', 'FF8A3D', '4B6BFF', 'E2B714', '2BD47E', '00C2FF'];
+const LIVE_CATS = ['Abertos', 'Esportes', 'Notícias', 'Filmes e Séries', 'Infantil', 'Documentários', 'Música', 'Variedades', 'Religiosos', 'Internacionais', 'Regionais', '24 Horas'];
+const VOD_CATS = ['Lançamentos', 'Ação', 'Aventura', 'Animação', 'Comédia', 'Drama', 'Ficção Científica', 'Suspense', 'Terror', 'Nacionais'];
+const SERIES_CATS = ['Animes', 'Desenhos', 'Doramas', 'Drama', 'Comédia', 'Policial', 'Novelas BR', 'Documentários'];
+const W1 = ['A Última', 'O Grande', 'Código', 'Operação', 'Horizonte', 'Cidade', 'Noite', 'Zona', 'Linha', 'Fogo', 'Sombras', 'O Retorno', 'Alvo', 'Missão', 'Terra', 'Projeto'];
+const W2 = ['Fuga', 'Vermelho', 'Final', 'Oculta', 'Proibida', 'de Frente', 'Cruzado', 'do Passado', 'Duplo', 'Secreta', 'Perdida', 'Sem Volta', 'Infinita', 'Selvagem'];
+const STREAMS = {
+  live: ['https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8'],
+  vod: ['https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'],
+};
+const logo = (text, i) => `https://placehold.co/320x200/${pick(COLORS, i)}/FFFFFF/png?font=montserrat&text=${encodeURIComponent(text)}`;
+const poster = (seed) => `https://picsum.photos/seed/${seed}/400/600.jpg`;
+const title = (i) => `${pick(W1, i * 7 + 3)} ${pick(W2, i * 5 + 1)}`;
+
+const DEMO = { live: [], vod: [], series: [] };
+LIVE_CATS.forEach((c, ci) => { for (let k = 0; k < 18; k++) { const id = ci * 100 + k + 1; const short = `${c.split(' ')[0]} ${k + 1}`; DEMO.live.push({ num: DEMO.live.length + 1, name: `${c} ${k + 1}${k % 4 === 0 ? ' HD' : ''}`, stream_id: id, stream_icon: logo(short, id), category_id: String(ci + 1) }); } });
+VOD_CATS.forEach((c, ci) => { for (let k = 0; k < 24; k++) { const id = 5000 + ci * 100 + k; DEMO.vod.push({ name: `${title(id)} (${2010 + (id % 16)})`, stream_id: id, stream_icon: poster('vod' + id), category_id: String(ci + 1), container_extension: 'm3u8', rating: (5 + (id % 50) / 10).toFixed(1) }); } });
+SERIES_CATS.forEach((c, ci) => { for (let k = 0; k < 18; k++) { const id = 9000 + ci * 100 + k; DEMO.series.push({ name: `${title(id)} (${2012 + (id % 14)})`, series_id: id, cover: k % 7 === 3 ? '' : poster('serie' + id), category_id: String(ci + 1) }); } });
+
+function demoApi(q, res) {
+  if (q.get('username') !== 'demo' || q.get('password') !== 'demo') return json(res, { user_info: { auth: 0 } });
+  const a = q.get('action') || '';
+  const cat = q.get('category_id');
+  const byCat = (list) => (cat ? list.filter((x) => x.category_id === cat) : list);
+  const cats = (names) => names.map((n, i) => ({ category_id: String(i + 1), category_name: n, parent_id: 0 }));
+  switch (a) {
+    case '': return json(res, { user_info: { username: 'demo', auth: 1, status: 'Active', exp_date: String(Math.floor(Date.now() / 1000) + 86400 * 180), max_connections: '2' }, server_info: { url: 'localhost' } });
+    case 'get_live_categories': return json(res, cats(LIVE_CATS));
+    case 'get_vod_categories': return json(res, cats(VOD_CATS));
+    case 'get_series_categories': return json(res, cats(SERIES_CATS));
+    case 'get_live_streams': return json(res, byCat(DEMO.live));
+    case 'get_vod_streams': return json(res, byCat(DEMO.vod));
+    case 'get_series': return json(res, byCat(DEMO.series));
+    case 'get_vod_info': {
+      const v = DEMO.vod.find((x) => String(x.stream_id) === q.get('vod_id')) || DEMO.vod[0];
+      return json(res, { info: { plot: 'Um ex-piloto é forçado a atravessar o país em uma única noite para salvar a filha, enquanto é perseguido por uma organização que sabe cada um dos seus passos.', releasedate: '2025-03-14', duration: '01:58:00', rating: v.rating, genre: 'Ação, Suspense', cast: 'R. Costa, L. Prado, J. Mendes', director: 'M. Andrade', movie_image: v.stream_icon, backdrop_path: [`https://picsum.photos/seed/bd${v.stream_id}/1920/1080.jpg`] } });
+    }
+    case 'get_series_info': {
+      const s = DEMO.series.find((x) => String(x.series_id) === q.get('series_id')) || DEMO.series[0];
+      const episodes = {};
+      for (let se = 1; se <= 3; se++) episodes[se] = Array.from({ length: 8 }, (_, e) => ({ id: String(s.series_id * 100 + se * 10 + e), episode_num: e + 1, title: `${pick(W1, e + se)} ${pick(W2, e * 3 + se)}`, container_extension: 'm3u8', info: { movie_image: `https://picsum.photos/seed/ep${s.series_id}${se}${e}/640/360.jpg` } }));
+      return json(res, { info: { name: s.name, plot: 'Uma detetive volta à cidade natal para investigar o desaparecimento do irmão e descobre uma rede de segredos que liga as famílias mais poderosas da região.', cover: s.cover, genre: 'Drama, Suspense', releaseDate: '2024-01-10' }, episodes });
+    }
+    default: return json(res, []);
+  }
+}
+
+function demoM3U() {
+  let out = '#EXTM3U\n';
+  DEMO.live.forEach((c) => { out += `#EXTINF:-1 tvg-logo="${c.stream_icon}" group-title="${LIVE_CATS[Number(c.category_id) - 1]}",${c.name}\n${ORIGIN}/demo/xt/live/demo/demo/${c.stream_id}.m3u8\n`; });
+  return out;
+}
+
+// ---------------------------------------------------------------- proxy CORS
+async function proxy(req, res, target) {
+  if (req.method === 'OPTIONS') return send(res, 204, '');
+  try {
+    const headers = { 'User-Agent': 'PlayTV/1.0 (Roku)' };
+    if (req.headers.range) headers.Range = req.headers.range;
+    const r = await fetch(target, { headers, redirect: 'follow' });
+    const type = r.headers.get('content-type') || 'application/octet-stream';
+    const finalUrl = r.url || target;
+    const isPlaylist = /mpegurl/i.test(type) || /\.m3u8(\?|$)/i.test(new URL(finalUrl).pathname);
+    if (isPlaylist && r.ok) {
+      const text = await r.text();
+      const abs = (u) => `${ORIGIN}/proxy/${new URL(u, finalUrl).href}`;
+      const body = text.split('\n').map((line) => {
+        const l = line.trim();
+        if (!l) return line;
+        if (l.startsWith('#')) return line.replace(/URI="([^"]+)"/g, (_, u) => `URI="${abs(u)}"`);
+        return abs(l);
+      }).join('\n');
+      return send(res, r.status, body, 'application/vnd.apple.mpegurl');
+    }
+    const extra = {};
+    for (const h of ['content-range', 'accept-ranges', 'content-length']) if (r.headers.get(h)) extra[h] = r.headers.get(h);
+    isolation(res);
+    res.writeHead(r.status, { 'Content-Type': type, ...extra });
+    if (r.body) for await (const chunk of r.body) res.write(chunk);
+    res.end();
+  } catch (e) {
+    send(res, 502, `Proxy: ${e.message}`);
+  }
+}
+
+// ---------------------------------------------------------------- servidor
+async function forwardReal(req, res, apiPath) {
+  try {
+    const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await new Promise((ok) => { const b = []; req.on('data', (c) => b.push(c)); req.on('end', () => ok(Buffer.concat(b))); });
+    const r = await fetch(REAL_API + apiPath, { method: req.method, headers: { 'Content-Type': req.headers['content-type'] || 'application/json' }, body });
+    send(res, r.status, Buffer.from(await r.arrayBuffer()), r.headers.get('content-type') || 'application/json');
+  } catch (e) {
+    json(res, { error: `Sem acesso a ${REAL_API}: ${e.message}` }, 502);
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, ORIGIN);
+  const p = url.pathname;
+  if (req.method === 'OPTIONS') return send(res, 204, '');
+
+  if (p.startsWith('/proxy/')) return proxy(req, res, req.url.slice('/proxy/'.length));
+  if (p === '/app.zip') {
+    try { return send(res, 200, buildApp(url.searchParams.get('mode') === 'real' ? 'real' : 'demo'), 'application/zip'); }
+    catch (e) { return send(res, 500, `Erro ao empacotar o app: ${e.message}`); }
+  }
+  if (p.startsWith('/real/api/')) return forwardReal(req, res, p.slice('/real'.length) + url.search);
+
+  // ---- demo
+  if (p === '/demo/api/device') {
+    return json(res, { mac: '00:00:00:00:00:00', playlists: [
+      { id: 1, name: 'Demo Xtream (canais, filmes e séries)', type: 'xtream', url: '', dns: `${ORIGIN}/demo/xt`, user: 'demo', pass: 'demo', updatedAt: 0 },
+      { id: 2, name: 'Demo lista M3U', type: 'm3u', url: `${ORIGIN}/demo/lista.m3u`, dns: '', user: '', pass: '', updatedAt: 0 },
+      { id: 3, name: 'Demo M3U via get.php (vira Xtream)', type: 'm3u', url: `${ORIGIN}/demo/xt/get.php?username=demo&password=demo&type=m3u_plus`, dns: '', user: '', pass: '', updatedAt: 0 },
+    ] });
+  }
+  if (p === '/demo/lista.m3u' || p === '/demo/xt/get.php') return send(res, 200, demoM3U(), 'audio/x-mpegurl');
+  if (p === '/demo/xt/player_api.php') return demoApi(url.searchParams, res);
+  const media = p.match(/^\/demo\/xt\/(live|movie|series)\/demo\/demo\/(\d+)\.\w+$/);
+  if (media) {
+    const list = media[1] === 'live' ? STREAMS.live : STREAMS.vod;
+    isolation(res);
+    res.writeHead(302, { Location: `${ORIGIN}/proxy/${pick(list, Number(media[2]))}` });
+    return res.end();
+  }
+
+  // ---- arquivos estáticos
+  const file = STATIC[p] || path.join(PUBLIC, p === '/' ? 'index.html' : p);
+  if (!file.startsWith(PUBLIC) && !Object.values(STATIC).includes(file)) return send(res, 403, 'Proibido');
+  fs.readFile(file, (err, data) => {
+    if (err) return send(res, 404, 'Não encontrado');
+    send(res, 200, data, TYPES[path.extname(file)] || 'application/octet-stream');
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`\n  PlayTV — simulador de TV rodando em ${ORIGIN}\n`);
+  console.log('  Abra esse endereço no Chrome/Edge. Ctrl+C para parar.\n');
+});

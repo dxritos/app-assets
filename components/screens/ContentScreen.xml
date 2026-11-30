@@ -10,6 +10,7 @@
   <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
   <script type="text/brightscript" uri="pkg:/components/screens/ContentScreen.brs"/>
   <children>
+    <Group id="keyTrap" focusable="true"/>
     <Rectangle id="bg" width="1920" height="1080" color="0x0A0B10FF"/>
 
     <Group id="ui">
@@ -18,10 +19,10 @@
       <Poster uri="pkg:/images/shadow_r.png" translation="[460,0]" width="40" height="1080"/>
       <Poster uri="pkg:/images/logo.png" translation="[44,44]" width="175" height="50"/>
       <Label id="section" translation="[44,124]" width="390" color="0x9B85FFFF">
-        <Font role="font" uri="font:BoldSystemFontFile" size="22"/>
+        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="22"/>
       </Label>
       <Label id="sectionInfo" translation="[44,154]" width="390" color="0x6A6F7CFF">
-        <Font role="font" uri="font:SystemFontFile" size="22"/>
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
       </Label>
       <MarkupList id="cats" translation="[24,200]" itemComponentName="CategoryItem"
         itemSize="[412,64]" itemSpacing="[0,8]" numRows="11" drawFocusFeedback="false"
@@ -33,15 +34,15 @@
         <Rectangle id="searchBg" width="580" height="64" color="0x161922FF"/>
         <Poster uri="pkg:/images/ic_search.png" translation="[18,12]" width="40" height="40"/>
         <Label id="searchLbl" translation="[72,0]" width="1200" height="64" vertAlign="center" color="0x7D8396FF">
-          <Font role="font" uri="font:SystemFontFile" size="26"/>
+          <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>
         </Label>
       </Group>
 
       <Label id="catTitle" translation="[520,128]" width="760" color="0xFFFFFFFF">
-        <Font role="font" uri="font:BoldSystemFontFile" size="38"/>
+        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="38"/>
       </Label>
       <Label id="count" translation="[520,176]" width="760" color="0x6A6F7CFF">
-        <Font role="font" uri="font:SystemFontFile" size="22"/>
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
       </Label>
 
       <!-- Modo lista (TV ao vivo / M3U) -->
@@ -59,7 +60,7 @@
       <Poster id="emptyIcon" uri="pkg:/images/empty_pick.png" width="120" height="120" visible="false"/>
       <BusySpinner id="spinner" visible="false"/>
       <Label id="status" width="560" horizAlign="center" wrap="true" color="0x8A90A2FF" visible="false">
-        <Font role="font" uri="font:SystemFontFile" size="28"/>
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="28"/>
       </Label>
     </Group>
 
@@ -70,24 +71,24 @@
         <Rectangle width="770" height="433" color="0x000000FF"/>
         <Label id="pvMsg" width="770" height="433" horizAlign="center" vertAlign="center" wrap="true" color="0x6A6F7CFF"
           text="Escolha um canal e aperte OK">
-          <Font role="font" uri="font:SystemFontFile" size="26"/>
+          <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>
         </Label>
       </Group>
       <Video id="video" width="770" height="433" enableUI="false"/>
       <Group id="pvInfo">
         <Rectangle id="pvLive" translation="[0,458]" width="108" height="34" color="0xFF4D6DFF" visible="false"/>
         <Label id="pvLiveLbl" translation="[0,458]" width="108" height="34" horizAlign="center" vertAlign="center" text="AO VIVO" color="0xFFFFFFFF" visible="false">
-          <Font role="font" uri="font:BoldSystemFontFile" size="18"/>
+          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="18"/>
         </Label>
         <Label id="pvTitle" translation="[0,502]" width="770" color="0xFFFFFFFF">
-          <Font role="font" uri="font:BoldSystemFontFile" size="36"/>
+          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="36"/>
         </Label>
         <Label id="pvSub" translation="[0,550]" width="770" color="0x8A90A2FF">
-          <Font role="font" uri="font:SystemFontFile" size="24"/>
+          <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
         </Label>
         <Rectangle translation="[0,604]" width="770" height="1" color="0x262935FF"/>
         <Label translation="[0,630]" text="COMO USAR" color="0x6A6F7CFF">
-          <Font role="font" uri="font:BoldSystemFontFile" size="20"/>
+          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="20"/>
         </Label>
         <HintBar id="pvHints" translation="[0,672]" vertical="true" fontSize="23"/>
       </Group>
@@ -98,21 +99,22 @@
       <Poster uri="pkg:/images/osd_grad.png" translation="[0,720]" width="1920" height="360"/>
       <Rectangle translation="[80,860]" width="120" height="96" color="0x7C5CFFFF"/>
       <Label id="osdNum" translation="[80,860]" width="120" height="96" horizAlign="center" vertAlign="center" color="0xFFFFFFFF">
-        <Font role="font" uri="font:BoldSystemFontFile" size="44"/>
+        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="44"/>
       </Label>
       <Label id="osdTitle" translation="[230,858]" width="1200" color="0xFFFFFFFF">
-        <Font role="font" uri="font:BoldSystemFontFile" size="48"/>
+        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="48"/>
       </Label>
       <Poster id="osdFav" translation="[230,924]" width="32" height="32" uri="pkg:/images/ic_star.png" visible="false"/>
       <Label id="osdSub" translation="[230,922]" width="1200" color="0xB8C0D4FF">
-        <Font role="font" uri="font:SystemFontFile" size="26"/>
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>
       </Label>
       <Label id="osdClock" translation="[1440,872]" width="400" horizAlign="right" color="0xFFFFFFFF">
-        <Font role="font" uri="font:BoldSystemFontFile" size="40"/>
+        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="40"/>
       </Label>
       <HintBar id="osdHints" translation="[80,1000]" fontSize="22"/>
     </Group>
 
     <Timer id="osdTimer" duration="5" repeat="false"/>
+    <Timer id="toastTimer" duration="2.5" repeat="false"/>
   </children>
 </component>
