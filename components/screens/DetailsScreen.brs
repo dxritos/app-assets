@@ -100,7 +100,9 @@ sub Activate()
     c.setFields({ title: m.item.title, url: m.item.url, streamFormat: m.item.streamFormat, HDPosterUrl: m.item.HDPosterUrl, shortDescriptionLine2: "vod" })
     startAt = 0
     if id = "resume" then startAt = m.resume
-    Navigate({ action: "push", screen: "PlayerScreen", params: { list: list, index: 0, startAt: startAt } })
+    cw = invalid
+    if m.top.params.adult <> true then cw = { kind: "vod", compact: m.item.description }
+    Navigate({ action: "push", screen: "PlayerScreen", params: { list: list, index: 0, startAt: startAt, cw: cw } })
 end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean

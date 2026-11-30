@@ -35,6 +35,8 @@ end sub
 sub OnParams()
     m.list = m.top.params.list
     m.index = m.top.params.index
+    m.cw = m.top.params.cw
+    if type(m.cw) = "roAssociativeArray" then PushCw(m.cw.kind, m.cw.compact)
     startAt = m.top.params.startAt
     if startAt = invalid then startAt = -1
     PlayIndex(m.index, startAt)
@@ -100,6 +102,7 @@ sub OnState()
         m.top.findNode("spinner").visible = false
     else if st = "finished"
         SaveResume(m.item.url, 0, 0)
+        if type(m.cw) = "roAssociativeArray" and m.cw.kind = "vod" then RemoveCw("vod", m.cw.compact)
         if HasNext() and GetPref("autonext", "1") = "1" then PlayIndex(m.index + 1, 0) else Navigate({ action: "back" })
     end if
 end sub
@@ -141,6 +144,10 @@ sub SavePos()
     if m.item = invalid then return
     SaveResume(m.item.url, Int(m.video.position), Int(m.video.duration))
 end sub
+
+function HasPrev() as Boolean
+    return m.item <> invalid and m.item.shortDescriptionLine2 = "episode" and m.index > 0
+end function
 
 function HasNext() as Boolean
     return m.item <> invalid and m.item.shortDescriptionLine2 = "episode" and m.index + 1 < m.list.getChildCount()
@@ -243,16 +250,28 @@ sub BuildButtons()
         playIcon = "pl_play"
         playText = "Continuar"
     end if
-    m.btns = [
+    m.btns = []
+    if HasPrev() then m.btns.Push({ id: "prev", icon: "pl_prev", t: "Episódio anterior" })
+    m.btns.Append([
         { id: "rew", icon: "pl_rew", t: "Voltar 10 s" },
         { id: "play", icon: playIcon, t: playText },
         { id: "fwd", icon: "pl_fwd", t: "Avançar 10 s" },
         { id: "restart", icon: "pl_restart", t: "Do início" },
         { id: "sub", icon: "pl_sub", t: "Legendas" + TrackCount(m.video.availableSubtitleTracks) },
         { id: "audio", icon: "pl_audio", t: "Áudio / dublagem" + TrackCount(m.video.availableAudioTracks) }
-    ]
+    ])
     if HasNext() then m.btns.Push({ id: "next", icon: "pl_next", t: "Próximo episódio" })
-    if m.btnIndex >= m.btns.Count() then m.btnIndex = 1
+    ' mantém o foco no mesmo botão quando a lista muda (ex.: aparece "anterior")
+    if m.lastBtnId <> invalid
+        for i = 0 to m.btns.Count() - 1
+            if m.btns[i].id = m.lastBtnId then m.btnIndex = i
+        end for
+    else
+        for i = 0 to m.btns.Count() - 1
+            if m.btns[i].id = "play" then m.btnIndex = i
+        end for
+    end if
+    if m.btnIndex >= m.btns.Count() then m.btnIndex = 0
     PaintButtons()
 end sub
 
@@ -262,6 +281,7 @@ function TrackCount(tracks as Dynamic) as String
 end function
 
 sub PaintButtons()
+    if m.btnIndex < m.btns.Count() then m.lastBtnId = m.btns[m.btnIndex].id
     g = m.top.findNode("buttons")
     g.removeChildrenIndex(g.getChildCount(), 0)
     size = 80
@@ -301,6 +321,9 @@ sub Activate(id as String)
     else if id = "next"
         SavePos()
         PlayIndex(m.index + 1, 0)
+    else if id = "prev"
+        SavePos()
+        PlayIndex(m.index - 1, 0)
     end if
 end sub
 
@@ -428,7 +451,14 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if key = "left" or key = "right"
             MoveScrub(key)
         else if key = "OK"
-            CommitScrub()
+            ' com salto pendente: vai para o ponto; parado na posição atual: pausa/continua
+            if m.scrubPos <> m.scrubOrigin or m.scrubTimer.control = "start"
+                CommitScrub()
+            else
+                TogglePause()
+                m.scrubResume = false
+                if m.video.state = "playing" then m.top.findNode("btnLabel").text = "Pausado" else m.top.findNode("btnLabel").text = "Continuando"
+            end if
         else if key = "down" or key = "back"
             if m.scrubTimer.control = "start"
                 CommitScrub()

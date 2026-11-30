@@ -51,6 +51,7 @@
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>
       </Label>
 
+      <Poster uri="pkg:/images/btn_vignette.png" translation="[360,820]" width="1200" height="300"/>
       <Group id="buttons" translation="[0,906]"/>
       <Label id="btnLabel" translation="[0,1000]" width="1920" horizAlign="center" color="0xFFFFFFFF">
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>

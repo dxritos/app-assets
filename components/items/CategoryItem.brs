@@ -7,6 +7,7 @@ sub Layout()
     w = m.top.width
     if w <= 0 then return
     m.top.findNode("bg").width = w
+    m.top.findNode("sep").width = w - 32
     m.top.findNode("count").translation = [w - 200, 0]
     m.top.findNode("count").width = 180
     OnContent()
@@ -39,15 +40,18 @@ sub OnContent()
     end if
     w = m.top.width
     if w <= 0 then w = 412
-    countW = 92
-    if c.description <> "" and Len(c.description) > 5 then countW = 180
-    nameLbl.width = w - nameLbl.translation[0] - countW - 30
+    countW = 44
+    if Len(c.description) > 3 then countW = 92
+    if Len(c.description) > 5 then countW = 180
+    if c.description = "" then countW = 0
+    nameLbl.width = w - nameLbl.translation[0] - countW - 22
     Paint()
 end sub
 
 sub Paint()
     c = m.top.itemContent
     if c = invalid then return
+    m.top.findNode("sep").visible = (FocusArea() = "cats")
     cursor = m.top.focusPercent > 0.5
     focused = cursor and (m.global.focusArea = FocusArea())
     selected = (c.shortDescriptionLine1 = "sel")

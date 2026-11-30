@@ -28,6 +28,7 @@ sub ExecCatalog()
     for i = 0 to m.names.Count() - 1
         g = root.CreateChild("ContentNode")
         g.title = m.names[i]
+        if m.kind = "m3u" then g.id = m.names[i] else g.id = m.ids[i]
         if m.kind = "m3u" then g.description = m.items[m.names[i]].Count().ToStr()
     end for
     m.top.groups = root
@@ -327,7 +328,7 @@ sub ParseLine(line as String)
         m.names.Push(g)
     end if
     sp = m.SEP
-    arr.Push(m.pend.t + sp + m.pend.l + sp + u + sp + FormatFor(u) + sp + "m3u" + sp + "")
+    arr.Push(m.pend.t + sp + m.pend.l + sp + u + sp + FormatFor(u) + sp + "m3u" + sp + "" + sp + g)
     m.pend = invalid
     m.count = m.count + 1
     if m.count mod 3000 = 0 then m.top.progress = m.count

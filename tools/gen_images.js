@@ -54,6 +54,7 @@ const pl = {
   sub: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/>',
   audio: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   next: '<path d="M5 4.5v15l11-7.5z" fill="#fff" stroke="none"/><path d="M19 5v14" stroke-width="2.6"/>',
+  prev: '<path d="M19 4.5v15L8 12z" fill="#fff" stroke="none"/><path d="M5 5v14" stroke-width="2.6"/>',
   restart: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/>',
 };
 for (const [k, d] of Object.entries(pl)) jobs.push([`pl_${k}.png`, 56, 56, big(d)]);
@@ -65,6 +66,8 @@ jobs.push(['ic_all_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 2
 jobs.push(['clock_pill.png', 340, 72, `<div style="width:340px;height:72px;border-radius:36px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.10)"></div>`]);
 jobs.push(['knob.png', 30, 30, `<div style="width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 transparent"></div>`]);
 jobs.push(['scrub_bubble.png', 140, 56, `<svg width="140" height="56" viewBox="0 0 140 56"><rect x="0" y="0" width="140" height="46" rx="12" fill="#fff"/><path d="M62 46h16l-8 9z" fill="#fff"/></svg>`]);
+jobs.push(['btn_vignette.png', 1200, 300, `<div style="width:1200px;height:300px;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0,0,0,.55) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,0) 100%)"></div>`]);
+jobs.push(['ic_cw_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#59D499" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`]);
 jobs.push(['shadow_r.png', 40, 8, `<div style="width:40px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,0))"></div>`]);
 jobs.push(['grad_top.png', 1920, 260, `<div style="width:1920px;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))"></div>`]);
 jobs.push(['empty_pick.png', 120, 120, `<div style="width:120px;height:120px;border-radius:28px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>', 56, 1.8)}</div>`]);

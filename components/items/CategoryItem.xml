@@ -8,6 +8,7 @@
   </interface>
   <script type="text/brightscript" uri="pkg:/components/items/CategoryItem.brs"/>
   <children>
+    <Rectangle id="sep" translation="[16,63]" width="380" height="1" color="0xFFFFFF1C" visible="false"/>
     <Rectangle id="bg" width="412" height="64" color="0x00000000"/>
     <Rectangle id="bar" width="6" height="64" color="0x8B6CFFFF" visible="false"/>
     <Poster id="icon" translation="[22,14]" width="36" height="36" visible="false"/>

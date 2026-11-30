@@ -14,6 +14,11 @@ sub UpdateHints()
     m.top.findNode("hints").hints = [{ k: "lr", t: "Temporadas / episódios" }, { k: "ok", t: "Assistir" }, { k: "star", t: favText }, { k: "back", t: "Voltar" }]
 end sub
 
+function CwInfo() as Dynamic
+    if m.top.params.adult = true or m.compact = invalid or m.compact = "" then return invalid
+    return { kind: "series", compact: m.compact }
+end function
+
 sub OnParams()
     p = m.top.params
     m.top.findNode("title").text = p.title
@@ -75,7 +80,7 @@ sub OnSeasonFocused()
 end sub
 
 sub OnEpisodeSelected()
-    Navigate({ action: "push", screen: "PlayerScreen", params: { list: m.episodes.content, index: m.episodes.itemSelected, startAt: -1 } })
+    Navigate({ action: "push", screen: "PlayerScreen", params: { list: m.episodes.content, index: m.episodes.itemSelected, startAt: -1, cw: CwInfo() } })
 end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean

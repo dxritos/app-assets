@@ -335,6 +335,9 @@ end sub
 sub ClearResume()
     sec = CreateObject("roRegistrySection", "playtv")
     sec.Delete("resume")
+    for each kind in ["live", "vod", "series", "m3u"]
+        sec.Delete(CwKey(kind))
+    end for
     sec.Flush()
 end sub
 
@@ -371,3 +374,46 @@ function HourText(secs as Integer) as String
     dt.ToLocalTime()
     return TwoDigits(dt.GetHours()) + ":" + TwoDigits(dt.GetMinutes())
 end function
+
+' ---------- Continuar assistindo (nunca recebe conteúdo adulto) ----------
+function CwKey(kind as String) as String
+    id = "0"
+    c = m.global.creds
+    if c <> invalid and c.id <> invalid then id = S(c.id)
+    return "cw_" + id + "_" + kind
+end function
+
+function LoadCw(kind as String) as Object
+    sec = CreateObject("roRegistrySection", "playtv")
+    k = CwKey(kind)
+    if not sec.Exists(k) then return []
+    j = ParseJson(sec.Read(k))
+    if type(j) = "roArray" then return j
+    return []
+end function
+
+sub SaveCwList(kind as String, list as Object)
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Write(CwKey(kind), FormatJson(list))
+    sec.Flush()
+end sub
+
+' Coloca no topo (mais recente primeiro); máximo 20
+sub PushCw(kind as String, compact as String)
+    if compact = "" or IsAdultName(compact) then return
+    id = FavIdOf(compact)
+    out = [compact]
+    for each it in LoadCw(kind)
+        if FavIdOf(it) <> id and out.Count() < 20 then out.Push(it)
+    end for
+    SaveCwList(kind, out)
+end sub
+
+sub RemoveCw(kind as String, compact as String)
+    id = FavIdOf(compact)
+    out = []
+    for each it in LoadCw(kind)
+        if FavIdOf(it) <> id then out.Push(it)
+    end for
+    SaveCwList(kind, out)
+end sub

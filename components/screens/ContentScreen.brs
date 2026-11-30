@@ -106,6 +106,8 @@ sub OnActive()
     if m.top.active
         if m.cats.content <> invalid and m.cats.content.getChildCount() > 0
             m.cats.content.getChild(0).description = LoadFavs(m.kind).Count().ToStr()
+            m.cats.content.getChild(1).description = LoadCw(m.kind).Count().ToStr()
+            if m.selCat = 1 and not m.searching then SelectCategory(1)
             if not m.isLive and m.grid.content <> invalid
                 it = m.grid.content.getChild(m.grid.itemFocused)
                 if it <> invalid then SetFlag(it, "fav", FavSet(m.kind)[FavIdOf(it.description)] = true)
@@ -148,6 +150,10 @@ sub OnGroups()
     fav.title = "Favoritos"
     fav.HDPosterUrl = "pkg:/images/ic_star_cat.png"
     fav.description = LoadFavs(m.kind).Count().ToStr()
+    cw = root.CreateChild("ContentNode")
+    cw.title = "Continuar assistindo"
+    cw.HDPosterUrl = "pkg:/images/ic_cw_cat.png"
+    cw.description = LoadCw(m.kind).Count().ToStr()
     allNode = root.CreateChild("ContentNode")
     allNode.title = AllLabel()
     allNode.HDPosterUrl = "pkg:/images/ic_all_cat.png"
@@ -155,12 +161,16 @@ sub OnGroups()
     m.catMap = []
     m.excluded = []
     m.adultIdx = []
+    m.adultKeys = {}
     hide = ParentalHide()
     gi = -1
     for each g in groups.getChildren(-1, 0)
         gi = gi + 1
         adult = IsAdultName(g.title)
-        if adult then m.adultIdx.Push(gi)
+        if adult
+            m.adultIdx.Push(gi)
+            m.adultKeys[g.id] = true
+        end if
         if adult and hide
             m.excluded.Push(gi)
         else
@@ -196,12 +206,12 @@ end function
 
 ' Escopo da busca: categoria selecionada ou seção inteira (Favoritos / Todos)
 function ScopeIndex() as Integer
-    if m.selCat >= 2 then return m.catMap[m.selCat - 2]
+    if m.selCat >= 3 then return m.catMap[m.selCat - 3]
     return -1
 end function
 
 function ScopeName() as String
-    if m.selCat >= 2 then return m.cats.content.getChild(m.selCat).title
+    if m.selCat >= 3 then return m.cats.content.getChild(m.selCat).title
     return m.sectionName
 end function
 
@@ -271,13 +281,15 @@ sub SelectCategory(i as Integer)
     if i = 0
         SetItems(BuildNodesFrom(LoadFavs(m.kind), m.kind), "Nenhum favorito ainda." + Chr(10) + "Aperte a tecla de asterisco (*) em um item para favoritar.")
     else if i = 1
+        SetItems(BuildNodesFrom(LoadCw(m.kind), m.kind), "Nada por aqui ainda." + Chr(10) + "O que você assistir aparece aqui.")
+    else if i = 2
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando " + LCase(AllLabel()) + "...", true)
         m.catalog.request = { type: "all", exclude: SearchExclude(), seq: m.seq }
     else
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando...", true)
-        m.catalog.request = { type: "cat", index: m.catMap[i - 2], seq: m.seq }
+        m.catalog.request = { type: "cat", index: m.catMap[i - 3], seq: m.seq }
     end if
 end sub
 
@@ -404,9 +416,22 @@ sub OnChannelSelected()
     end if
 end sub
 
+' Adulto = categoria marcada como adulta (por id/nome) ou categoria aberta adulta
+function ItemIsAdult(compact as String) as Boolean
+    if IsAdultName(compact) then return true
+    f = compact.Split(Chr(1))
+    if f.Count() > 6 and m.adultKeys <> invalid and m.adultKeys[f[6]] = true then return true
+    if m.selCat >= 3 and m.cats.content.getChild(m.selCat).releaseDate = "adult" then return true
+    return false
+end function
+
 sub PlayChannel(list as Object, idx as Integer)
     item = list.getChild(idx)
     if item = invalid then return
+    if not ItemIsAdult(item.description)
+        PushCw(m.kind, item.description)
+        if m.cats.content <> invalid then m.cats.content.getChild(1).description = LoadCw(m.kind).Count().ToStr()
+    end if
     if m.playList <> invalid
         old = m.playList.getChild(m.playIdx)
         if old <> invalid then SetFlag(old, "play", false)
@@ -465,8 +490,10 @@ sub RefreshEpgUi()
     if i < 0
         pv.visible = false
         osd.visible = false
+        m.top.findNode("osdTitle").width = 1560
         return
     end if
+    m.top.findNode("osdTitle").width = 740
     cur = m.epg[i]
     nowS = CreateObject("roDateTime").AsSeconds()
     frac = (nowS - cur.s) / (cur.e - cur.s)
@@ -475,7 +502,7 @@ sub RefreshEpgUi()
     if i + 1 < m.epg.Count() then nextTxt = "A seguir  " + HourText(m.epg[i + 1].s) + "   " + m.epg[i + 1].t
     m.top.findNode("pvNow").text = nowTxt
     m.top.findNode("pvNext").text = nextTxt
-    m.top.findNode("pvProg").width = Int(770 * frac)
+    m.top.findNode("pvProg").width = Int(748 * frac)
     m.top.findNode("osdNow").text = nowTxt
     m.top.findNode("osdNext").text = nextTxt
     m.top.findNode("osdProg").width = Int(400 * frac)
@@ -593,6 +620,7 @@ end sub
 
 sub EnterFullscreen()
     if m.playList = invalid then return
+    m.fsClock = CreateObject("roTimespan")
     m.fs = true
     m.top.findNode("ui").visible = false
     m.top.findNode("pvChrome").visible = false
@@ -612,9 +640,9 @@ sub ExitFullscreen()
     end if
     m.fs = false
     HideOsd()
-    m.preview.translation = [1110, 40]
-    m.video.width = 770
-    m.video.height = 433
+    m.preview.translation = [1136, 40]
+    m.video.width = 748
+    m.video.height = 421
     m.top.findNode("bg").color = "0x0A0B10FF"
     m.top.findNode("ui").visible = true
     m.top.findNode("pvChrome").visible = true
@@ -654,10 +682,11 @@ end sub
 sub OnGridSelected()
     item = m.grid.content.getChild(m.grid.itemSelected)
     if item = invalid then return
+    adult = ItemIsAdult(item.description)
     if m.kind = "series"
-        Navigate({ action: "push", screen: "EpisodesScreen", params: { seriesId: item.id, title: item.title, poster: item.HDPosterUrl, compact: item.description } })
+        Navigate({ action: "push", screen: "EpisodesScreen", params: { seriesId: item.id, title: item.title, poster: item.HDPosterUrl, compact: item.description, adult: adult } })
     else
-        Navigate({ action: "push", screen: "DetailsScreen", params: { item: item } })
+        Navigate({ action: "push", screen: "DetailsScreen", params: { item: item, adult: adult } })
     end if
 end sub
 
@@ -794,6 +823,8 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
 
     if m.fs
         if key = "OK"
+            ' o mesmo OK que abriu a tela cheia chega aqui também: ignora logo após entrar
+            if m.fsClock <> invalid and m.fsClock.TotalMilliseconds() < 600 then return true
             OpenGuide()
             return true
         end if
