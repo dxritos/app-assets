@@ -50,6 +50,9 @@ sub init()
     m.epgTimer.observeField("fire", "RefreshEpgUi")
     m.slowTimer = m.top.findNode("slowTimer")
     m.slowTimer.observeField("fire", "OnSlowChannel")
+    m.retryTimer = m.top.findNode("retryTimer")
+    m.retryTimer.observeField("fire", "RetryChannel")
+    m.retries = 0
     m.top.findNode("gHints").hints = [{ k: "ud", t: "Ver programas" }, { k: "back", t: "Fechar" }]
 end sub
 
@@ -500,6 +503,18 @@ function ItemIsAdult(compact as String) as Boolean
 end function
 
 sub PlayChannel(list as Object, idx as Integer)
+    m.retries = 0
+    if m.retryTimer <> invalid then m.retryTimer.control = "stop"
+    StartChannel(list, idx)
+end sub
+
+' Reconecta sozinho (o servidor costuma recusar enquanto a conexão anterior não cai)
+sub RetryChannel()
+    if m.playList = invalid then return
+    StartChannel(m.playList, m.playIdx)
+end sub
+
+sub StartChannel(list as Object, idx as Integer)
     item = list.getChild(idx)
     if item = invalid then return
     if not ItemIsAdult(item.description)
@@ -646,6 +661,7 @@ sub OnVideoState()
     msg = m.top.findNode("pvMsg")
     if st <> "buffering" then m.slowTimer.control = "stop"
     if st = "playing"
+        m.retries = 0
         msg.text = ""
     else if st = "buffering"
         msg.text = "Carregando canal..."
@@ -657,6 +673,13 @@ sub OnVideoState()
         c = m.global.creds
         if c <> invalid and c.user <> invalid and c.user <> "" then u = u.Replace(S(c.user), "***").Replace(S(c.pass), "***")
         print "[canal] falhou: "; m.video.errorMsg; " (código "; S(m.video.errorCode); ") "; u
+        if m.retries < 3
+            m.retries = m.retries + 1
+            msg.text = "Reconectando em 3 s... (" + m.retries.ToStr() + "/3)"
+            if m.fs then m.top.findNode("osdSub").text = msg.text
+            m.retryTimer.control = "start"
+            return
+        end if
         msg.text = "Não foi possível abrir este canal." + Chr(10) + "Tente outro."
         if m.fs
             ShowOsd()
@@ -667,6 +690,7 @@ end sub
 
 ' Fecha o miniplayer sem sair da tela
 sub StopPreview()
+    if m.retryTimer <> invalid then m.retryTimer.control = "stop"
     if m.playList <> invalid
         old = m.playList.getChild(m.playIdx)
         if old <> invalid then SetFlag(old, "play", false)
@@ -694,6 +718,7 @@ sub OnSlowChannel()
 end sub
 
 sub StopVideo()
+    if m.retryTimer <> invalid then m.retryTimer.control = "stop"
     if m.video <> invalid then m.video.control = "stop"
 end sub
 

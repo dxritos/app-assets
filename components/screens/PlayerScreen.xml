@@ -75,6 +75,7 @@
     <Timer id="hideTimer" duration="5" repeat="false"/>
     <Timer id="slowTimer" duration="20" repeat="false"/>
     <Timer id="scrubTimer" duration="1.0" repeat="false"/>
+    <Timer id="retryTimer" duration="3" repeat="false"/>
     <Timer id="saveTimer" duration="15" repeat="true"/>
   </children>
 </component>

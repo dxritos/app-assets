@@ -21,6 +21,9 @@ sub init()
     m.scrubTimer = m.top.findNode("scrubTimer")
     m.scrubTimer.observeField("fire", "CommitScrub")
     m.scrubResume = false
+    m.retries = 0
+    m.retryTimer = m.top.findNode("retryTimer")
+    m.retryTimer.observeField("fire", "RetryPlay")
     m.saveTimer.observeField("fire", "SavePos")
     m.pickerList.observeField("itemSelected", "OnPick")
     m.btnIndex = 1
@@ -46,6 +49,7 @@ sub OnActive()
     if m.top.active
         m.keyTrap.setFocus(true)
     else
+        m.retryTimer.control = "stop"
         SavePos()
         m.saveTimer.control = "stop"
         m.video.control = "stop"
@@ -53,7 +57,16 @@ sub OnActive()
 end sub
 
 ' startAt: -1 = retomar automaticamente se houver posição salva
+sub RetryPlay()
+    at = m.retryPos
+    if at = invalid or at < 1 then at = m.pendingSeek
+    keep = m.retries
+    PlayIndex(m.index, at)
+    m.retries = keep
+end sub
+
 sub PlayIndex(i as Integer, startAt as Integer)
+    m.retries = 0
     item = m.list.getChild(i)
     if item = invalid then return
     m.index = i
@@ -81,6 +94,7 @@ sub OnState()
     st = m.video.state
     if st <> "buffering" then m.slowTimer.control = "stop"
     if st = "playing"
+        m.retries = 0
         m.loading.visible = false
         if m.pendingSeek > 0
             m.video.seek = m.pendingSeek
@@ -98,6 +112,13 @@ sub OnState()
         m.slowTimer.control = "start"
     else if st = "error"
         print "[player] falhou: "; m.video.errorMsg; " (código "; S(m.video.errorCode); ")"
+        if m.retries < 3
+            m.retries = m.retries + 1
+            m.retryPos = Int(m.video.position)
+            ShowLoading("Reconectando em 3 s... (" + m.retries.ToStr() + "/3)")
+            m.retryTimer.control = "start"
+            return
+        end if
         m.loading.visible = false
         ShowLoading("Não foi possível reproduzir este conteúdo." + Chr(10) + m.video.errorMsg)
         m.top.findNode("spinner").visible = false
