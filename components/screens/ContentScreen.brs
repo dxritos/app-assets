@@ -578,6 +578,11 @@ sub OnVideoState()
         m.slowTimer.control = "stop"
         m.slowTimer.control = "start"
     else if st = "error"
+        ' diagnóstico no console (sem usuário/senha da lista)
+        u = S(m.video.content.url)
+        c = m.global.creds
+        if c <> invalid and c.user <> invalid and c.user <> "" then u = u.Replace(S(c.user), "***").Replace(S(c.pass), "***")
+        print "[canal] falhou: "; m.video.errorMsg; " (código "; S(m.video.errorCode); ") "; u
         msg.text = "Não foi possível abrir este canal." + Chr(10) + "Tente outro."
         if m.fs
             ShowOsd()

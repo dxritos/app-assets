@@ -97,6 +97,7 @@ sub OnState()
         m.slowTimer.control = "stop"
         m.slowTimer.control = "start"
     else if st = "error"
+        print "[player] falhou: "; m.video.errorMsg; " (código "; S(m.video.errorCode); ")"
         m.loading.visible = false
         ShowLoading("Não foi possível reproduzir este conteúdo." + Chr(10) + m.video.errorMsg)
         m.top.findNode("spinner").visible = false
