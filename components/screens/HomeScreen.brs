@@ -23,7 +23,8 @@ sub AddTile(root as Object, id as String, title as String, desc as String)
     n.description = desc
     img = id
     n.HDPosterUrl = "pkg:/images/hcard_" + img + ".png"
-    n.SDPosterUrl = "pkg:/images/hico_" + img + ".png"
+    ' cards com arte própria não levam o ícone pequeno
+    if id = "settings" then n.SDPosterUrl = "pkg:/images/hico_" + img + ".png"
 end sub
 
 sub UpdateClock()
