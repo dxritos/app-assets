@@ -69,6 +69,8 @@ end sub
 
 sub PlayIndex(i as Integer, startAt as Integer)
     m.retries = 0
+    m.userPaused = false
+    m.scrubResume = false
     item = m.list.getChild(i)
     if item = invalid then return
     m.index = i
@@ -194,7 +196,7 @@ sub EnterTimeline()
     m.top.findNode("scrub").visible = true
     PaintButtons()
     DrawScrub()
-    m.top.findNode("btnLabel").text = "Use as setas para avançar ou voltar   ·   Baixo mostra os botões"
+    TlHints([{ k: "lr", t: "Avançar / voltar" }, { k: "ok", t: "Pausar" }, { k: "ud", t: "Botões" }])
     m.hideTimer.control = "stop"
 end sub
 
@@ -229,18 +231,20 @@ sub MoveScrub(dir as String)
     if m.scrubPos > dur - 3 then m.scrubPos = dur - 3
     DrawScrub()
     ' pausa enquanto o usuário escolhe; retoma sozinho quando ele para de mexer
-    if m.video.state = "playing"
+    if m.userPaused <> true and m.scrubResume <> true
         m.scrubResume = true
         m.video.control = "pause"
     end if
     m.scrubTimer.control = "stop"
-    ' até 60 s de distância: aplica sozinho ao parar de mexer; mais que isso: precisa de OK
-    if Abs(m.scrubPos - m.scrubOrigin) <= 60
-        m.scrubTimer.control = "start"
-        m.top.findNode("btnLabel").text = "Continua em " + FormatTime(m.scrubPos) + " assim que você soltar"
-    else
-        m.top.findNode("btnLabel").text = "Salto grande: OK para ir até " + FormatTime(m.scrubPos) + "   ·   Voltar cancela"
-    end if
+    ' sempre aplica sozinho quando o usuário para de mexer
+    m.scrubTimer.control = "start"
+    TlHints([{ k: "lr", t: "Ajustar" }, { k: "ok", t: "Ir para " + FormatTime(m.scrubPos) + " agora" }, { k: "back", t: "Cancelar" }])
+end sub
+
+' Dicas com ícones das teclas na timeline (no lugar do texto)
+sub TlHints(list as Object)
+    m.top.findNode("btnLabel").visible = false
+    m.top.findNode("tlHints").hints = list
 end sub
 
 sub CommitScrub()
@@ -251,7 +255,7 @@ sub CommitScrub()
         m.scrubResume = false
         m.video.control = "resume"
     end if
-    m.top.findNode("btnLabel").text = "Pulando para " + FormatTime(m.scrubPos) + "..."
+    TlHints([{ k: "lr", t: "Avançar / voltar" }, { k: "ok", t: "Pausar" }, { k: "ud", t: "Botões" }])
     if m.uiMode = "mini" then LeaveTimeline()
 end sub
 
@@ -272,7 +276,7 @@ end sub
 sub BuildButtons()
     playIcon = "pl_pause"
     playText = "Pausar"
-    if m.video.state = "paused"
+    if m.userPaused = true
         playIcon = "pl_play"
         playText = "Continuar"
     end if
@@ -328,7 +332,10 @@ sub PaintButtons()
         p.height = 56
         x = x + size + gap
     end for
-    if m.focus = "buttons" then m.top.findNode("btnLabel").text = m.btns[m.btnIndex].t
+    if m.focus = "buttons"
+        m.top.findNode("btnLabel").visible = true
+        m.top.findNode("btnLabel").text = m.btns[m.btnIndex].t
+    end if
 end sub
 
 sub Activate(id as String)
@@ -360,8 +367,13 @@ sub SeekBy(delta as Integer)
     m.video.seek = p
 end sub
 
+' m.userPaused guarda o que o usuário quer (o estado do vídeo muda com atraso e
+' passa por "buffering" depois de pular na timeline)
 sub TogglePause()
-    if m.video.state = "paused" then m.video.control = "resume" else m.video.control = "pause"
+    m.userPaused = not (m.userPaused = true)
+    m.scrubResume = false
+    if m.userPaused then m.video.control = "pause" else m.video.control = "resume"
+    BuildButtons()
 end sub
 
 ' ---------- Legendas / áudio ----------
@@ -458,7 +470,7 @@ sub ShowUi(mode = "full" as String)
     m.top.findNode("btnBar").visible = (mode = "full")
     m.ui.visible = true
     m.hideTimer.control = "stop"
-    if m.video.state <> "paused" and m.focus <> "timeline" then m.hideTimer.control = "start"
+    if m.userPaused <> true and m.focus <> "timeline" then m.hideTimer.control = "start"
 end sub
 
 ' Ícone grande no centro por um instante
@@ -479,7 +491,7 @@ end sub
 sub QuickAction(key as String)
     if key = "OK" or key = "play"
         TogglePause()
-        if m.video.state = "paused" then Feedback("pl_play", "") else Feedback("pl_pause", "")
+        if m.userPaused then Feedback("pl_pause", "") else Feedback("pl_play", "")
     else if key = "rewind"
         SeekBy(-30) : Feedback("pl_rew30", "-30 s")
     else if key = "fastforward"
@@ -491,7 +503,7 @@ sub QuickAction(key as String)
 end sub
 
 sub HideUi()
-    if m.video.state = "paused" or m.picker.visible or m.focus = "timeline" then return
+    if m.userPaused = true or m.picker.visible or m.focus = "timeline" then return
     m.ui.visible = false
 end sub
 
@@ -509,27 +521,31 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if key = "left" or key = "right"
             MoveScrub(key)
         else if key = "OK"
-            ' com salto pendente: vai para o ponto; parado na posição atual: pausa/continua
+            ' com ponto escolhido: vai agora; parado na posição atual: pausa/continua
             if m.scrubPos <> m.scrubOrigin or m.scrubTimer.control = "start"
                 CommitScrub()
             else
                 TogglePause()
-                m.scrubResume = false
-                if m.video.state = "playing" then m.top.findNode("btnLabel").text = "Pausado" else m.top.findNode("btnLabel").text = "Continuando"
+                if m.userPaused then okT = "Continuar" else okT = "Pausar"
+                TlHints([{ k: "lr", t: "Avançar / voltar" }, { k: "ok", t: okT }, { k: "ud", t: "Botões" }])
             end if
-        else if key = "down" and m.uiMode = "mini"
-            if m.scrubTimer.control = "start" then CommitScrub()
-            m.uiMode = "full"
-            LeaveTimeline()
-        else if key = "down" or key = "back"
-            if m.scrubTimer.control = "start"
-                CommitScrub()
-            else if m.scrubResume
-                ' cancelou um salto longo: volta a tocar de onde estava
+        else if key = "back"
+            ' cancela: volta ao ponto onde estava e continua
+            m.scrubTimer.control = "stop"
+            m.scrubPos = m.scrubOrigin
+            if m.scrubResume
                 m.scrubResume = false
                 m.video.control = "resume"
             end if
             LeaveTimeline()
+        else if key = "down"
+            if m.scrubTimer.control = "start" then CommitScrub()
+            if m.focus = "timeline"
+                m.uiMode = "full"
+                LeaveTimeline()
+            else
+                ShowUi("full")
+            end if
         else if key = "play"
             TogglePause()
         else if key = "rewind" or key = "fastforward"

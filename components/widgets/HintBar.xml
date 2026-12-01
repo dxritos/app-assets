@@ -5,6 +5,7 @@
     <!-- [{k:"ok", t:"Assistir"}, ...]  k: ok | lr | ud | star | back | play | ffrew -->
     <field id="hints" type="array" onChange="Build"/>
     <field id="vertical" type="boolean" value="false"/>
+    <field id="center" type="boolean" value="false"/>
     <field id="textColor" type="string" value="0xB8C0D4FF"/>
     <field id="fontSize" type="integer" value="24"/>
   </interface>

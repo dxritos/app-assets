@@ -1,6 +1,7 @@
 sub Build()
     row = m.top.findNode("row")
     row.removeChildrenIndex(row.getChildCount(), 0)
+    if m.top.center then row.horizAlignment = "center"
     if m.top.vertical
         row.layoutDirection = "vert"
         row.itemSpacings = [18]

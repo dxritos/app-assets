@@ -30,7 +30,16 @@ sub OnInfo(ev as Object)
     meta = []
     if d.year <> "" then meta.Push(d.year)
     if d.duration <> "" then meta.Push(d.duration)
-    if d.rating <> "" and d.rating <> "0" then meta.Push("Nota " + d.rating)
+    rb = m.top.findNode("rateBox")
+    if d.rating <> "" and d.rating <> "0"
+        r = Val(d.rating)
+        txt = Str(Int(r * 10 + 0.5) / 10).Trim()
+        if Instr(1, txt, ".") = 0 then txt = txt + ".0"
+        m.top.findNode("rate").text = txt.Replace(".", ",")
+        rb.visible = true
+    else
+        rb.visible = false
+    end if
     if d.genre <> "" then meta.Push(d.genre)
     m.top.findNode("meta").text = meta.Join("   ·   ")
     m.top.findNode("plot").text = d.plot
@@ -48,7 +57,7 @@ sub BuildButtons()
     if m.resume > 0
         m.btns.Push({ id: "resume", t: "Continuar " + FormatTime(m.resume) })
         m.btns.Push({ id: "start", t: "Do início" })
-        m.top.findNode("resumeInfo").text = "Você parou em " + FormatTime(m.resume) + "."
+        m.top.findNode("resumeInfo").text = ""
     else
         m.btns.Push({ id: "start", t: "Assistir" })
         m.top.findNode("resumeInfo").text = ""
