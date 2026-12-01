@@ -1,0 +1,80 @@
+// GET /api/meta?mac=&key=&type=movie|tv&title=  — sinopse, nota e imagens do TMDB (em português).
+// A chave do TMDB fica no segredo TMDB_KEY (o app nunca vê). Resultado guardado por 30 dias.
+import { db, json, fail, now, deviceAuth } from '../../src/lib.js';
+
+const TTL = 30 * 86400;
+
+export async function onRequestGet({ request, env }) {
+  const q = new URL(request.url).searchParams;
+  const a = await deviceAuth(env, request, q.get('mac'), q.get('key') || '');
+  if (a.error) return a.error;
+  if (!env.TMDB_KEY) return fail('TMDB não configurado.', 503);
+  const type = q.get('type') === 'tv' ? 'tv' : 'movie';
+  const { title, year } = cleanTitle(q.get('title') || '');
+  if (title.length < 2) return fail('Título inválido.');
+
+  const d = await db(env);
+  await d.prepare('CREATE TABLE IF NOT EXISTS meta_cache (k TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)').run();
+  const k = `${type}|${title.toLowerCase()}|${year}`;
+  const c = await d.prepare('SELECT at, data FROM meta_cache WHERE k = ?').bind(k).first();
+  if (c && now() - c.at < TTL) return json(JSON.parse(c.data));
+
+  let data = { found: false };
+  try { data = await lookup(env, type, title, year); } catch (e) { console.error(e); return fail('TMDB indisponível.', 502); }
+  await d.prepare('INSERT INTO meta_cache (k, at, data) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET at = excluded.at, data = excluded.data')
+    .bind(k, now(), JSON.stringify(data)).run();
+  return json(data);
+}
+
+// Tira marcações comuns de listas IPTV: [4K], (2023), "- DUBLADO", "| LEG", "FHD"...
+export function cleanTitle(raw) {
+  let t = String(raw);
+  const ym = t.match(/\b(19[2-9]\d|20[0-4]\d)\b/);
+  const year = ym ? ym[1] : '';
+  t = t.replace(/\[[^\]]*\]|\([^)]*\)|\{[^}]*\}/g, ' ');
+  t = t.replace(/\s[-|–]\s.*$/, ' ');
+  t = t.replace(/\b(4k|uhd|fhd|full ?hd|hd|sd|1080p|720p|2160p|h\.?26[45]|hevc|dublado|dub|legendado|leg|dual|nacional|cinema|cam|ts|hdr|multi)\b/gi, ' ');
+  t = t.replace(/\b(19[2-9]\d|20[0-4]\d)\b/g, ' ');
+  t = t.replace(/\bS\d+\s*E\d+\b.*$/i, ' ');
+  t = t.replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return { title: t, year };
+}
+
+async function tmdb(env, path, params) {
+  const u = new URL('https://api.themoviedb.org/3' + path);
+  for (const [k, v] of Object.entries(params)) if (v) u.searchParams.set(k, v);
+  const key = env.TMDB_KEY;
+  const headers = { accept: 'application/json' };
+  // aceita a chave curta (v3) ou o token de leitura (v4, longo)
+  if (key.length > 40) headers.authorization = `Bearer ${key}`; else u.searchParams.set('api_key', key);
+  const r = await fetch(u, { headers, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`TMDB ${r.status}`);
+  return r.json();
+}
+
+async function lookup(env, type, title, year) {
+  const yearKey = type === 'movie' ? 'year' : 'first_air_date_year';
+  let s = await tmdb(env, `/search/${type}`, { query: title, language: 'pt-BR', [yearKey]: year, include_adult: 'false' });
+  if ((!s.results || !s.results.length) && year) s = await tmdb(env, `/search/${type}`, { query: title, language: 'pt-BR', include_adult: 'false' });
+  const hit = s.results && s.results[0];
+  if (!hit) return { found: false };
+  const det = await tmdb(env, `/${type}/${hit.id}`, { language: 'pt-BR' });
+  let overview = det.overview || hit.overview || '';
+  if (!overview) {
+    const en = await tmdb(env, `/${type}/${hit.id}`, { language: 'en-US' }).catch(() => ({}));
+    overview = en.overview || '';
+  }
+  const date = det.release_date || det.first_air_date || '';
+  const runtime = det.runtime || (Array.isArray(det.episode_run_time) ? det.episode_run_time[0] : 0) || 0;
+  return {
+    found: true,
+    title: det.title || det.name || '',
+    overview,
+    rating: det.vote_average ? Math.round(det.vote_average * 10) / 10 : 0,
+    year: date.slice(0, 4),
+    runtime,
+    genres: (det.genres || []).map((g) => g.name).slice(0, 3).join(', '),
+    poster: det.poster_path ? `https://image.tmdb.org/t/p/w500${det.poster_path}` : '',
+    backdrop: det.backdrop_path ? `https://image.tmdb.org/t/p/w1280${det.backdrop_path}` : '',
+  };
+}

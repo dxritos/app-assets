@@ -31,6 +31,16 @@ sub ExecRequest()
         res.ok = (m.lastCode = 200)
         if not res.ok then res.error = "Falha ao enviar backup (" + m.lastCode.ToStr() + ")"
 
+    else if req.cmd = "meta"
+        ut = CreateObject("roUrlTransfer")
+        txt = HttpGet(ApiBase() + "/api/meta?mac=" + ut.Escape(req.mac) + "&key=" + req.key + "&type=" + req.kind + "&title=" + ut.Escape(req.title), 15000)
+        j = invalid
+        if txt <> invalid and m.lastCode = 200 then j = ParseJson(txt)
+        if type(j) = "roAssociativeArray" and j.found = true
+            res.ok = true
+            res.data = j
+        end if
+
     else if req.cmd = "backup_get"
         ut = CreateObject("roUrlTransfer")
         txt = HttpGet(ApiBase() + "/api/backup?mac=" + ut.Escape(req.mac) + "&key=" + req.key, 20000)

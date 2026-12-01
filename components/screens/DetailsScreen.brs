@@ -11,8 +11,11 @@ sub OnParams()
     m.top.findNode("backdrop").uri = it.HDPosterUrl
     m.top.findNode("meta").text = ""
     BuildButtons()
+    m.info = {}
     if it.shortDescriptionLine2 = "vod" and it.id <> ""
         m.task = RunTask({ cmd: "vodinfo", vodId: it.id }, "OnInfo")
+    else
+        AskMeta()
     end if
 end sub
 
@@ -25,8 +28,39 @@ end sub
 
 sub OnInfo(ev as Object)
     r = ev.getData()
-    if not r.ok then return
+    if not r.ok
+        AskMeta()
+        return
+    end if
     d = r.data
+    m.info = d
+    ShowInfo(d)
+    ' faltou sinopse, nota ou imagem de fundo: completa com o TMDB
+    if d.plot = "" or d.rating = "" or d.rating = "0" or d.backdrop = "" then AskMeta()
+end sub
+
+sub AskMeta()
+    m.metaTask = RunTask({ cmd: "meta", kind: "movie", title: m.item.title, mac: GetDeviceMac(), key: GetDeviceKey() }, "OnMeta")
+end sub
+
+sub OnMeta(ev as Object)
+    r = ev.getData()
+    if not r.ok then return
+    t = r.data
+    d = m.info
+    if d = invalid or d.Count() = 0 then d = { year: "", duration: "", rating: "", genre: "", plot: "", director: "", cast: "", backdrop: "", poster: "" }
+    if d.plot = "" then d.plot = S(t.overview)
+    if (d.rating = "" or d.rating = "0") and t.rating <> invalid and t.rating > 0 then d.rating = Str(t.rating).Trim()
+    if d.year = "" then d.year = S(t.year)
+    if d.genre = "" then d.genre = S(t.genres)
+    if d.duration = "" and t.runtime <> invalid and t.runtime > 0 then d.duration = Int(t.runtime / 60).ToStr() + "h " + TwoDigits(t.runtime mod 60) + "min"
+    if d.backdrop = "" then d.backdrop = S(t.backdrop)
+    if d.poster = "" then d.poster = S(t.poster)
+    m.info = d
+    ShowInfo(d)
+end sub
+
+sub ShowInfo(d as Object)
     meta = []
     if d.year <> "" then meta.Push(d.year)
     if d.duration <> "" then meta.Push(d.duration)

@@ -20,6 +20,9 @@ sub Layout()
         t = m.top.findNode(id) : t.width = w : t.height = ph
     end for
     m.top.findNode("fav").translation = [w - 46, 10]
+    m.ph = ph
+    m.pw = w
+    OnFlags()
     m.title.translation = [0, ph + 10]
     m.title.width = w
 end sub
@@ -28,6 +31,7 @@ sub OnContent()
     c = m.top.itemContent
     if c = invalid then return
     c.observeField("shortDescriptionLine1", "OnFlags")
+    c.observeField("BookmarkPosition", "OnFlags")
     m.img.uri = c.HDPosterUrl
     m.title.text = c.title
     OnFlags()
@@ -38,6 +42,23 @@ sub OnFlags()
     if c = invalid then return
     m.top.findNode("fav").visible = Instr(1, c.shortDescriptionLine1, "fav") > 0
     m.top.findNode("newEp").visible = Instr(1, c.shortDescriptionLine1, "new") > 0
+    seen = Instr(1, c.shortDescriptionLine1, "seen") > 0
+    m.top.findNode("seen").visible = seen
+    if seen then m.img.opacity = 0.55 else m.img.opacity = 1.0
+    ' barra do quanto já assistiu (filmes começados)
+    tr = m.top.findNode("pTrack")
+    fl = m.top.findNode("pFill")
+    show = not seen and c.Length > 0 and c.BookmarkPosition > 0 and m.pw <> invalid
+    tr.visible = show
+    fl.visible = show
+    if show
+        bw = m.pw - 24
+        tr.translation = [12, m.ph - 16] : tr.width = bw
+        fl.translation = [12, m.ph - 16]
+        pct = c.BookmarkPosition / c.Length
+        if pct > 1 then pct = 1
+        fl.width = Int(bw * pct)
+    end if
 end sub
 
 sub OnFocus()

@@ -58,6 +58,7 @@ sub OnInfo(ev as Object)
     end if
     d = res.data
     m.top.findNode("plot").text = d.plot
+    if d.plot = "" then m.metaTask = RunTask({ cmd: "meta", kind: "tv", title: m.top.params.title, mac: GetDeviceMac(), key: GetDeviceKey() }, "OnMeta")
     meta = []
     if d.year <> "" then meta.Push(d.year)
     if d.genre <> "" then meta.Push(d.genre)
@@ -187,3 +188,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
     return false
 end function
+
+' Série sem sinopse no servidor: completa com o TMDB
+sub OnMeta(ev as Object)
+    r = ev.getData()
+    if not r.ok then return
+    t = r.data
+    if m.top.findNode("plot").text = "" then m.top.findNode("plot").text = S(t.overview)
+    if S(t.backdrop) <> "" then m.top.findNode("backdrop").uri = t.backdrop
+end sub

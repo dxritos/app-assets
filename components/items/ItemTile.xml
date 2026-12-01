@@ -15,6 +15,9 @@
       <Poster id="mask" uri="pkg:/images/poster_mask.png"/>
       <Poster id="ring" uri="pkg:/images/poster_ring.png" visible="false"/>
       <Poster id="fav" width="36" height="36" uri="pkg:/images/ic_star.png" visible="false"/>
+      <Rectangle id="pTrack" height="6" color="0x00000099" visible="false"/>
+      <Rectangle id="pFill" height="6" color="0xFF4D6DFF" visible="false"/>
+      <Poster id="seen" translation="[10,10]" width="34" height="34" uri="pkg:/images/ic_check.png" visible="false"/>
       <Group id="newEp" translation="[10,10]" visible="false">
         <Poster uri="pkg:/images/new_badge.png" width="116" height="34"/>
         <Label width="116" height="34" horizAlign="center" vertAlign="center" text="NOVO EP." color="0xFFFFFFFF">

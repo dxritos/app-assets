@@ -214,6 +214,12 @@ function BuildNodesRange(list as Object, kind as String, start as Integer, count
     if kind = "series" then news = LoadEpNew()
     bad = {}
     if kind = "live" or kind = "m3u" then bad = ChFailMap()
+    seenSet = {}
+    resMap = {}
+    if kind = "vod"
+        seenSet = WatchedSet()
+        resMap = LoadResumeMap()
+    end if
     i = start
     last = start + count - 1
     if last > list.Count() - 1 then last = list.Count() - 1
@@ -227,13 +233,21 @@ function BuildNodesRange(list as Object, kind as String, start as Integer, count
         flags = ""
         if favs[FavIdOf(it)] = true then flags = "fav"
         if news.Count() > 0 and news[f[5]] <> invalid then flags = flags + ",new"
+        bpos = 0 : bdur = 0
+        if kind = "vod" and f[2] <> ""
+            if seenSet.Count() > 0 and seenSet[WatchedKey(f[2])] = true then flags = flags + ",seen"
+            if resMap.Count() > 0
+                e = resMap[ResumeKey(f[2])]
+                if type(e) = "roArray" and e.Count() > 2 then bpos = e[0] : bdur = e[2]
+            end if
+        end if
         if bad.Count() > 0
             bk = f[5]
             if bk = "" then bk = f[2]
             if ChFailCount(bad, bk) >= 2 then flags = flags + ",bad"
         end if
         n = root.CreateChild("ContentNode")
-        n.setFields({ title: f[0], HDPosterUrl: f[1], url: f[2], streamFormat: f[3], shortDescriptionLine2: f[4], id: f[5], description: it, TitleSeason: i.ToStr(), shortDescriptionLine1: flags })
+        n.setFields({ title: f[0], HDPosterUrl: f[1], url: f[2], streamFormat: f[3], shortDescriptionLine2: f[4], id: f[5], description: it, TitleSeason: i.ToStr(), shortDescriptionLine1: flags, BookmarkPosition: bpos, Length: bdur })
     end for
     return root
 end function

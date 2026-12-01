@@ -122,6 +122,12 @@ sub OnActive()
                 it = m.grid.content.getChild(m.grid.itemFocused)
                 if it <> invalid then SetFlag(it, "fav", FavSet(m.kind)[FavIdOf(it.description)] = true)
                 if it <> invalid and m.kind = "series" then SetFlag(it, "new", LoadEpNew()[it.id] <> invalid)
+                if it <> invalid and m.kind = "vod" and it.url <> ""
+                    ri = LoadResumeInfo(it.url)
+                    it.Length = ri.dur
+                    it.BookmarkPosition = ri.pos
+                    SetFlag(it, "seen", WatchedSet()[WatchedKey(it.url)] = true)
+                end if
             end if
         end if
         RestoreFocus()
