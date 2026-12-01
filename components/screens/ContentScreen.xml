@@ -124,10 +124,18 @@
     <!-- OSD da tela cheia -->
     <Group id="osd" visible="false">
       <Poster uri="pkg:/images/osd_grad.png" translation="[0,720]" width="1920" height="360"/>
-      <Rectangle translation="[80,860]" width="120" height="96" color="0x7C5CFFFF"/>
+      <Rectangle id="osdNumBg" translation="[80,860]" width="120" height="96" color="0x7C5CFFFF"/>
       <Label id="osdNum" translation="[80,860]" width="120" height="96" horizAlign="center" vertAlign="center" color="0xFFFFFFFF">
         <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="44"/>
       </Label>
+      <Group id="osdLogoBox" visible="false">
+        <Poster translation="[80,850]" width="190" height="114" uri="pkg:/images/logo_bg.png"/>
+        <Poster id="osdLogo" translation="[92,860]" width="166" height="94" loadWidth="332" loadHeight="188" loadDisplayMode="scaleToFit"/>
+        <Poster translation="[60,832]" width="64" height="40" uri="pkg:/images/num_badge.png"/>
+        <Label id="osdNumS" translation="[60,832]" width="64" height="40" horizAlign="center" vertAlign="center" color="0xFFFFFFFF">
+          <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="22"/>
+        </Label>
+      </Group>
       <Label id="osdTitle" translation="[230,858]" width="740" color="0xFFFFFFFF">
         <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="48"/>
       </Label>

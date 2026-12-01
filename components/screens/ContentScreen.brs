@@ -651,10 +651,10 @@ sub RefreshEpgUi()
     if i < 0
         pv.visible = false
         osd.visible = false
-        m.top.findNode("osdTitle").width = 1560
+        m.top.findNode("osdTitle").width = 1500
         return
     end if
-    m.top.findNode("osdTitle").width = 740
+    m.top.findNode("osdTitle").width = 680
     cur = m.epg[i]
     nowS = CreateObject("roDateTime").AsSeconds()
     frac = (nowS - cur.s) / (cur.e - cur.s)
@@ -850,11 +850,23 @@ sub ShowOsd()
     item = m.playList.getChild(m.playIdx)
     if item = invalid then return
     m.top.findNode("osdNum").text = item.TitleSeason
+    m.top.findNode("osdNumS").text = item.TitleSeason
+    hasLogo = item.HDPosterUrl <> invalid and item.HDPosterUrl <> ""
+    m.top.findNode("osdLogoBox").visible = hasLogo
+    m.top.findNode("osdNum").visible = not hasLogo
+    m.top.findNode("osdNumBg").visible = not hasLogo
+    tx = 230
+    if hasLogo then
+        m.top.findNode("osdLogo").uri = item.HDPosterUrl
+        tx = 300
+    end if
+    m.top.findNode("osdTitle").translation = [tx, 858]
+    m.top.findNode("osdFav").translation = [tx, 924]
     m.top.findNode("osdTitle").text = item.title
     isFav = Instr(1, item.shortDescriptionLine1, "fav") > 0
     m.top.findNode("osdFav").visible = isFav
     sub2 = (m.playIdx + 1).ToStr() + " de " + m.playList.getChildCount().ToStr()
-    if isFav then m.top.findNode("osdSub").translation = [276, 922] else m.top.findNode("osdSub").translation = [230, 922]
+    if isFav then m.top.findNode("osdSub").translation = [tx + 46, 922] else m.top.findNode("osdSub").translation = [tx, 922]
     m.top.findNode("osdSub").text = sub2
     m.top.findNode("osdClock").text = ClockText()
     m.osd.visible = true

@@ -72,7 +72,7 @@ const STREAMS = {
   live: ['https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8'],
   vod: ['https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'],
 };
-const logo = (text, i) => `https://placehold.co/320x200/${pick(COLORS, i)}/FFFFFF/png?font=montserrat&text=${encodeURIComponent(text)}`;
+const logo = (text, i) => process.env.DEMO_LOCAL_IMG ? `${ORIGIN}/demo/img/logo.png` : `https://placehold.co/320x200/${pick(COLORS, i)}/FFFFFF/png?font=montserrat&text=${encodeURIComponent(text)}`;
 const poster = (seed) => `https://picsum.photos/seed/${seed}/400/600.jpg`;
 const title = (i) => `${pick(W1, i * 7 + 3)} ${pick(W2, i * 5 + 1)}`;
 
@@ -195,6 +195,7 @@ const server = http.createServer(async (req, res) => {
   if (p.startsWith('/real/api/')) return forwardReal(req, res, p.slice('/real'.length) + url.search);
 
   // ---- demo
+  if (p === '/demo/img/logo.png') return send(res, 200, fs.readFileSync(path.join(__dirname, '../../images/logo.png')), 'image/png');
   if (p === '/demo/api/device') {
     if (process.env.DEMO_ONE) return json(res, { mac: '', playlists: [{ id: 3, name: 'Uma lista get.php', type: 'm3u', url: `${ORIGIN}/demo/xt/get.php?username=demo&password=demo&type=m3u_plus`, dns: '', user: '', pass: '', updatedAt: 0 }] });
     return json(res, { mac: '00:00:00:00:00:00', playlists: [

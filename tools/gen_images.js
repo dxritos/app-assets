@@ -109,6 +109,7 @@ for (let w = 200; w <= 560; w += 20) {
 }
 // Botões do player (quadrados arredondados)
 jobs.push(['plbtn_off.png', 80, 80, `<div style="width:80px;height:80px;border-radius:18px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)"></div>`]);
+jobs.push(['num_badge.png', 64, 40, `<div style="width:64px;height:40px;border-radius:12px;background:linear-gradient(140deg,#8F73FF,#5E3FE6)"></div>`]);
 jobs.push(['plbtn_on.png', 80, 80, `<div style="width:80px;height:80px;border-radius:18px;background:linear-gradient(140deg,#8F73FF,#5E3FE6);box-shadow:inset 0 0 0 2px rgba(205,190,255,.7)"></div>`]);
 jobs.push(['fb_bg.png', 120, 120, `<div style="width:120px;height:120px;border-radius:50%;background:rgba(10,11,16,.62);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18)"></div>`]);
 jobs.push(['shadow_r.png', 64, 8, `<div style="width:64px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.75) 0%,rgba(0,0,0,.38) 30%,rgba(0,0,0,.12) 65%,rgba(0,0,0,0) 100%)"></div>`]);
