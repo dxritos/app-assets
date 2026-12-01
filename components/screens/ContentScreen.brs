@@ -360,11 +360,11 @@ sub SelectCategory(i as Integer)
     else if i = 1
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando " + LCase(AllLabel()) + "...", true)
-        SendWhenReady({ type: "all", exclude: SearchExclude(), seq: m.seq })
+        SendWhenReady({ type: "all", exclude: SearchExclude(), seq: m.seq, sort: SortMode() })
     else
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando...", true)
-        m.catalog.request = { type: "cat", index: m.catMap[i - 4], seq: m.seq }
+        m.catalog.request = { type: "cat", index: m.catMap[i - 4], seq: m.seq, sort: SortMode() }
     end if
 end sub
 
@@ -522,7 +522,7 @@ sub RunSearch()
     SetItems(CreateObject("roSGNode", "ContentNode"), "")
     ShowStatus("Pesquisando...", true)
     m.seq = m.seq + 1
-    SendWhenReady({ type: "search", query: q, index: ScopeIndex(), seq: m.seq, exclude: SearchExclude() })
+    SendWhenReady({ type: "search", query: q, index: ScopeIndex(), seq: m.seq, exclude: SearchExclude(), sort: SortMode() })
 end sub
 
 sub OnKbDone()
@@ -943,7 +943,7 @@ sub UpdateStarHints()
         if m.kind = "series" then okText = "Ver episódios"
         star = "Favoritar"
         if inCw then star = "Remover da lista"
-        m.top.findNode("gridHints").hints = [{ k: "ok", t: okText }, { k: "star", t: star }, { k: "back", t: "Categorias" }]
+        m.top.findNode("gridHints").hints = [{ k: "ok", t: okText }, { k: "star", t: star }, { k: "green", t: "Ordem: " + SortLabel() }, { k: "back", t: "Categorias" }]
     end if
 end sub
 
@@ -1062,6 +1062,10 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     ck = LCase(key)
     if m.isLive and (ck = "blue" or ck = "yellow")
         ColorKey(ck)
+        return true
+    end if
+    if ck = "green" and (m.kind = "vod" or m.kind = "series")
+        CycleSort()
         return true
     end if
 
@@ -1285,4 +1289,35 @@ end sub
 
 sub OnGridClosed()
     CloseEpgGrid()
+end sub
+
+' ================= Ordenação (tecla verde, Filmes / Séries) =================
+function SortMode() as String
+    if m.kind <> "vod" and m.kind <> "series" then return ""
+    return GetPref("sort_" + m.kind, "")
+end function
+
+function SortLabel() as String
+    md = SortMode()
+    if md = "az" then return "A–Z"
+    if md = "new" then return "mais recentes"
+    if md = "rate" then return "melhor nota"
+    return "padrão"
+end function
+
+sub CycleSort()
+    order = ["", "az", "new", "rate"]
+    cur = SortMode()
+    nxt = ""
+    for i = 0 to order.Count() - 1
+        if order[i] = cur then nxt = order[(i + 1) mod order.Count()]
+    end for
+    SetPref("sort_" + m.kind, nxt)
+    UpdateStarHints()
+    ' recarrega a lista aberta já na nova ordem (favoritos e continuar assistindo mantêm a ordem própria)
+    if m.searching and m.query <> invalid and m.query.Trim() <> ""
+        RunSearch()
+    else if m.selCat = 1 or m.selCat >= 4
+        SelectCategory(m.selCat)
+    end if
 end sub

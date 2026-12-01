@@ -65,6 +65,7 @@ sub HandleList(req as Object)
                 else
                     list = CategoryItems(req.index)
                 end if
+                if list <> invalid and S(req.sort) <> "" then list = SortList(list, S(req.sort))
                 if list = invalid
                     m.top.response = { seq: req.seq, ok: false, error: "Falha ao carregar. Tente novamente." }
                 else
@@ -341,3 +342,28 @@ function Attr(line as String, key as String) as String
     return Mid(line, st, en - st)
 end function
 
+
+' Ordena uma cópia: az = título, new = adicionado/atualizado mais recente, rate = maior nota
+function SortList(list as Object, mode as String) as Object
+    tmp = []
+    sep = m.SEP
+    for each it in list
+        f = it.Split(sep)
+        if mode = "az"
+            k = LCase(f[0])
+        else if mode = "new"
+            k = 0
+            if f.Count() > 7 then k = -f[7].ToInt()
+        else
+            k = 0
+            if f.Count() > 8 then k = -Int(Val(f[8]) * 10)
+        end if
+        tmp.Push({ k: k, v: it })
+    end for
+    tmp.SortBy("k")
+    out = []
+    for each e in tmp
+        out.Push(e.v)
+    end for
+    return out
+end function

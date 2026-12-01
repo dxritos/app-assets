@@ -89,7 +89,7 @@ function demoApi(q, res) {
   const byCat = (list) => (cat ? list.filter((x) => x.category_id === cat) : list);
   const cats = (names) => names.map((n, i) => ({ category_id: String(i + 1), category_name: n, parent_id: 0 }));
   switch (a) {
-    case '': return json(res, { user_info: { username: 'demo', auth: 1, status: 'Active', exp_date: String(Math.floor(Date.now() / 1000) + 86400 * 180), max_connections: '2' }, server_info: { url: 'localhost' } });
+    case '': return json(res, { user_info: { username: 'demo', auth: 1, status: 'Active', exp_date: String(Math.floor(Date.now() / 1000) + 86400 * (Number(process.env.DEMO_EXP_DAYS) || 180) + 3600), max_connections: '2' }, server_info: { url: 'localhost' } });
     case 'get_live_categories': return json(res, cats(LIVE_CATS));
     case 'get_vod_categories': return json(res, cats(VOD_CATS));
     case 'get_series_categories': return json(res, cats(SERIES_CATS));

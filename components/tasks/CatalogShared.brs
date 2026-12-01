@@ -36,9 +36,9 @@ function CompactItem(st as Object, base as String, up as String, sp as String) a
         id = S(st.stream_id)
         ext = S(st.container_extension)
         if ext = "" then ext = "mp4"
-        return S(st.name) + sp + S(st.stream_icon) + sp + base + "/movie" + up + id + "." + ext + sp + FormatFor("x." + ext) + sp + "vod" + sp + id + sp + S(st.category_id)
+        return S(st.name) + sp + S(st.stream_icon) + sp + base + "/movie" + up + id + "." + ext + sp + FormatFor("x." + ext) + sp + "vod" + sp + id + sp + S(st.category_id) + sp + S(st.added) + sp + S(st.rating)
     end if
-    return S(st.name) + sp + S(st.cover) + sp + "" + sp + "" + sp + "series" + sp + S(st.series_id) + sp + S(st.category_id) + sp + S(st.last_modified)
+    return S(st.name) + sp + S(st.cover) + sp + "" + sp + "" + sp + "series" + sp + S(st.series_id) + sp + S(st.category_id) + sp + S(st.last_modified) + sp + S(st.rating)
 end function
 
 function HttpJsonC(url as String) as Dynamic

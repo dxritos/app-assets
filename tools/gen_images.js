@@ -43,6 +43,7 @@ const keys = {
   back: [64, ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>')],
   play: [76, tri(0) + ico('<path d="M9 5v14M15 5v14"/>', 18, 3)],
   yellow: [52, '<div style="width:26px;height:16px;border-radius:6px;background:#F5C518"></div>'],
+  green: [52, '<div style="width:26px;height:16px;border-radius:6px;background:#2BB673"></div>'],
   blue: [52, '<div style="width:26px;height:16px;border-radius:6px;background:#2F7BF5"></div>'],
   ffrew: [84, tri(180, 12) + tri(180, 12) + '&nbsp;' + tri(0, 12) + tri(0, 12)],
 };

@@ -51,6 +51,33 @@ sub OnParams()
     m.userInfo = ui
     m.listName = S(m.top.params.name)
     UpdateGreeting()
+    UpdateExpiry()
+end sub
+
+' "Acesso aos canais expira em X dias" quando faltam 7 dias ou menos
+sub UpdateExpiry()
+    exp = S(m.userInfo.exp).ToInt()
+    eb = m.top.findNode("expBox")
+    if exp <= 0
+        eb.visible = false
+        return
+    end if
+    days = Int((exp - CreateObject("roDateTime").AsSeconds()) / 86400)
+    if days < 0 or days > 7
+        eb.visible = false
+        return
+    end if
+    if days = 0
+        t = "Acesso aos canais expira hoje"
+    else if days = 1
+        t = "Acesso aos canais expira amanhã"
+    else
+        t = "Acesso aos canais expira em " + days.ToStr() + " dias"
+    end if
+    lbl = m.top.findNode("expLbl")
+    lbl.text = t
+    m.top.findNode("expBg").width = lbl.boundingRect().width + 102
+    eb.visible = true
 end sub
 
 sub UpdateGreeting()
