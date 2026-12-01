@@ -13,7 +13,7 @@
     <Poster id="g1" uri="pkg:/images/glow_purple.png" width="1400" height="1400" translation="[1100,-600]" opacity="0.9"/>
     <Poster id="g2" uri="pkg:/images/glow_blue.png" width="1200" height="1200" translation="[-500,500]" opacity="0.55"/>
     <Poster id="g3" uri="pkg:/images/glow_pink.png" width="1000" height="1000" translation="[600,700]" opacity="0.45"/>
-    <Poster uri="pkg:/images/logo.png" translation="[80,50]" width="297" height="100"/>
+    <Poster uri="pkg:/images/logo.png" translation="[80,56]" width="214" height="72"/>
     <!-- Relógio: selo com data abreviada + hora -->
     <Poster id="clockPill" uri="pkg:/images/clock_pill.png" translation="[1500,56]" width="340" height="72"/>
     <LayoutGroup id="clockRow" translation="[1814,92]" layoutDirection="horiz" horizAlignment="right" vertAlignment="center" itemSpacings="[18,18]">
@@ -34,7 +34,7 @@
     <MarkupGrid id="tiles" translation="[80,410]" itemComponentName="HomeTile" horizFocusAnimationStyle="floatingFocus" vertFocusAnimationStyle="floatingFocus"
       numColumns="4" numRows="1" itemSize="[400,460]" itemSpacing="[40,0]" drawFocusFeedback="false"/>
     <!-- Continuar assistindo (canais, filmes e episódios) -->
-    <Group id="cwRow" translation="[80,700]" visible="false">
+    <Group id="cwRow" translation="[80,690]" visible="false">
       <Label text="Continuar assistindo" color="0xFFFFFFFF">
         <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="26"/>
       </Label>

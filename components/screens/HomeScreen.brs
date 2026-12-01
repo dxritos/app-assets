@@ -116,13 +116,13 @@ sub LoadCwRow()
     m.top.findNode("cwRow").visible = has
     ' com a fileira, os cards de cima ficam mais baixos e o título sobe
     if has
-        m.top.findNode("greet").translation = [80, 170]
-        m.top.findNode("greetSub").translation = [80, 246]
+        m.top.findNode("greet").translation = [80, 158]
+        m.top.findNode("greetSub").translation = [80, 232]
         m.tiles.translation = [80, 300]
-        m.tiles.itemSize = [400, 360]
+        m.tiles.itemSize = [400, 350]
     else
-        m.top.findNode("greet").translation = [80, 230]
-        m.top.findNode("greetSub").translation = [80, 310]
+        m.top.findNode("greet").translation = [80, 200]
+        m.top.findNode("greetSub").translation = [80, 280]
         m.tiles.translation = [80, 410]
         m.tiles.itemSize = [400, 460]
         m.area = "tiles"
@@ -157,8 +157,8 @@ sub DrawCw()
         if idx >= m.cwItems.Count() then exit for
         r = m.cwItems[idx]
         x = i * 348
-        bg = g.createChild("Rectangle")
-        bg.translation = [x, 0] : bg.width = 320 : bg.height = 180 : bg.color = "0x1A1D27FF"
+        bg = g.createChild("Poster")
+        bg.translation = [x, 0] : bg.width = 320 : bg.height = 180 : bg.uri = "pkg:/images/cw_bg.9.png"
         img = g.createChild("Poster")
         img.translation = [x, 0] : img.width = 320 : img.height = 180 : img.uri = S(r.img)
         img.loadWidth = 320 : img.loadHeight = 180
@@ -193,10 +193,10 @@ sub DrawCw()
         mk = g.createChild("Poster")
         mk.translation = [x, 0] : mk.width = 320 : mk.height = 180 : mk.uri = "pkg:/images/cw_mask.png"
         if tag <> ""
-            tb = g.createChild("Rectangle")
+            tb = g.createChild("Poster")
             tw = 24 + Len(tag) * 11
             tb.translation = [x + 12, 12] : tb.width = tw : tb.height = 30
-            if r.k = "live" then tb.color = "0xFF4D6DFF" else tb.color = "0x000000A0"
+            if r.k = "live" then tb.uri = "pkg:/images/tag_live.9.png" else tb.uri = "pkg:/images/tag_dark.9.png"
             tl = g.createChild("Label")
             tl.translation = [x + 12, 12] : tl.width = tw : tl.height = 30 : tl.horizAlign = "center" : tl.vertAlign = "center"
             tl.text = tag : tl.color = "0xFFFFFFFF" : tl.font = MkFont("pkg:/fonts/Poppins-SemiBold.ttf", 16)
