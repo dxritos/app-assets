@@ -56,6 +56,8 @@ function buildApp(mode) {
   let code = Buffer.from(files[utils]).toString('utf8');
   code = code.replace('return "https://nexotv.farias.app.br"', `return "${ORIGIN}/${mode}"`);
   code = code.replace(/function MediaProxy\(\) as String\s*\n\s*return ""/, `function MediaProxy() as String\n    return "${ORIGIN}/proxy/"`);
+  // cada modo guarda os dados num lugar separado (senão o modo real reabre a última lista da demo)
+  code = code.split('roRegistrySection", "nexotv"').join(`roRegistrySection", "nexotv_${mode}"`);
   files[utils] = new TextEncoder().encode(code);
   return Buffer.from(zipSync(files, { level: 1 }));
 }
