@@ -61,17 +61,17 @@ const pl = {
   restart: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/><path d="M10.5 9.5v5l4-2.5z" fill="#fff" stroke="none"/>',
 };
 for (const [k, d] of Object.entries(pl)) jobs.push([`pl_${k}.png`, 56, 56, big(d)]);
-jobs.push(['ic_search.png', 40, 40, `<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center">${ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 30, 2.4)}</div>`]);
-jobs.push(['ic_star.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="#FFC533"/></svg>`]);
-jobs.push(['ic_star_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="#FFC533" stroke-width="2"/></svg>`]);
+jobs.push(['ic_search.png', 80, 80, `<div style="width:80px;height:80px;display:flex;align-items:center;justify-content:center">${ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 60, 2.4)}</div>`]);
+jobs.push(['ic_star.png', 80, 80, `<svg width="80" height="80" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="#FFC533"/></svg>`]);
+jobs.push(['ic_star_cat.png', 80, 80, `<svg width="80" height="80" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="#FFC533" stroke-width="2"/></svg>`]);
 jobs.push(['tile_ring.png', 400, 460, `<div style="width:400px;height:460px;border-radius:34px;box-shadow:inset 0 0 0 6px #fff"></div>`]);
-jobs.push(['ic_all_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#B39DFF" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>`]);
+jobs.push(['ic_all_cat.png', 80, 80, `<svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#B39DFF" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>`]);
 jobs.push(['clock_pill.png', 340, 72, `<div style="width:340px;height:72px;border-radius:36px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.10)"></div>`]);
 jobs.push(['knob.png', 30, 30, `<div style="width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 transparent"></div>`]);
 jobs.push(['scrub_bubble.png', 140, 56, `<svg width="140" height="56" viewBox="0 0 140 56"><rect x="0" y="0" width="140" height="46" rx="12" fill="#fff"/><path d="M62 46h16l-8 9z" fill="#fff"/></svg>`]);
 jobs.push(['btn_vignette.png', 1200, 300, `<div style="width:1200px;height:300px;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0,0,0,.55) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,0) 100%)"></div>`]);
-jobs.push(['ic_cw_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#59D499" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`]);
-jobs.push(['ic_search_cat.png', 40, 40, `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#C9CED9" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>`]);
+jobs.push(['ic_cw_cat.png', 80, 80, `<svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#59D499" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`]);
+jobs.push(['ic_search_cat.png', 80, 80, `<svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#C9CED9" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>`]);
 jobs.push(['search_box.png', 412, 56, `<div style="width:412px;height:56px;border-radius:14px;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14), inset 0 2px 6px rgba(0,0,0,.45)"></div>`]);
 jobs.push(['search_box_on.png', 412, 56, `<div style="width:412px;height:56px;border-radius:14px;background:rgba(124,92,255,.16);box-shadow:inset 0 0 0 2px #8B6CFF, 0 0 18px rgba(124,92,255,.35)"></div>`]);
 for (const w of [580, 1300]) {

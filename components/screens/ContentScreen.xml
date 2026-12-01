@@ -18,14 +18,14 @@
       <Rectangle width="460" height="1080" color="0x0F1118FF"/>
       <Poster uri="pkg:/images/shadow_r.png" translation="[460,0]" width="64" height="1080"/>
       <Rectangle translation="[459,0]" width="1" height="1080" color="0xFFFFFF0D"/>
-      <Poster uri="pkg:/images/logo.png" translation="[44,44]" width="184" height="62"/>
-      <Label id="section" translation="[44,110]" width="390" color="0x9B85FFFF">
+      <Poster uri="pkg:/images/logo.png" translation="[44,36]" width="184" height="62"/>
+      <Label id="section" translation="[44,116]" width="390" color="0x9B85FFFF">
         <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="22"/>
       </Label>
-      <Label id="sectionInfo" translation="[44,138]" width="390" color="0x6A6F7CFF">
+      <Label id="sectionInfo" translation="[44,148]" width="390" color="0x6A6F7CFF">
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
       </Label>
-      <MarkupList id="cats" translation="[24,200]" itemComponentName="CategoryItem"
+      <MarkupList id="cats" translation="[24,198]" itemComponentName="CategoryItem"
         itemSize="[412,76]" itemSpacing="[0,10]" numRows="9" drawFocusFeedback="false"
         vertFocusAnimationStyle="floatingFocus"/>
       <HintBar id="catHints" translation="[44,1016]" fontSize="21"/>

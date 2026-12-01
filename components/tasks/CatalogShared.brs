@@ -23,19 +23,22 @@ function CompactList(j as Dynamic) as Dynamic
     up = "/" + m.c.user + "/" + m.c.pass + "/"
     sp = m.SEP
     for each st in j
-        if m.kind = "live"
-            id = S(st.stream_id)
-            out.Push(S(st.name) + sp + S(st.stream_icon) + sp + base + "/live" + up + id + ".m3u8" + sp + "hls" + sp + "live" + sp + id + sp + S(st.category_id))
-        else if m.kind = "vod"
-            id = S(st.stream_id)
-            ext = S(st.container_extension)
-            if ext = "" then ext = "mp4"
-            out.Push(S(st.name) + sp + S(st.stream_icon) + sp + base + "/movie" + up + id + "." + ext + sp + FormatFor("x." + ext) + sp + "vod" + sp + id + sp + S(st.category_id))
-        else
-            out.Push(S(st.name) + sp + S(st.cover) + sp + "" + sp + "" + sp + "series" + sp + S(st.series_id) + sp + S(st.category_id))
-        end if
+        out.Push(CompactItem(st, base, up, sp))
     end for
     return out
+end function
+
+function CompactItem(st as Object, base as String, up as String, sp as String) as String
+    if m.kind = "live"
+        id = S(st.stream_id)
+        return S(st.name) + sp + S(st.stream_icon) + sp + base + "/live" + up + id + ".m3u8" + sp + "hls" + sp + "live" + sp + id + sp + S(st.category_id)
+    else if m.kind = "vod"
+        id = S(st.stream_id)
+        ext = S(st.container_extension)
+        if ext = "" then ext = "mp4"
+        return S(st.name) + sp + S(st.stream_icon) + sp + base + "/movie" + up + id + "." + ext + sp + FormatFor("x." + ext) + sp + "vod" + sp + id + sp + S(st.category_id)
+    end if
+    return S(st.name) + sp + S(st.cover) + sp + "" + sp + "" + sp + "series" + sp + S(st.series_id) + sp + S(st.category_id)
 end function
 
 function HttpJsonC(url as String) as Dynamic
@@ -66,6 +69,7 @@ end function
 ' Válido por 6 horas
 function LoadAllCache() as Dynamic
     path = CachePath()
+    if not CreateObject("roFileSystem").Exists(path) then return invalid
     txt = ReadAsciiFile(path)
     if txt = "" then return invalid
     nl = Instr(1, txt, Chr(10))

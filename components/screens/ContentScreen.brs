@@ -165,6 +165,7 @@ sub OnGroups()
         m.prefetch.kind = m.kind
         m.prefetch.creds = m.global.creds
         m.prefetch.observeField("done", "OnPrefetchDone")
+        m.prefetch.observeField("status", "OnPrefetchStatus")
         m.prefetch.control = "RUN"
     end if
     groups = m.catalog.groups
@@ -414,10 +415,16 @@ sub SendWhenReady(req as Object)
     needAll = (req.type = "all") or (req.type = "search" and req.index < 0)
     if needAll and m.prefetchDone <> true
         m.pendingReq = req
-        ShowStatus("Preparando o catálogo completo..." + Chr(10) + "Depois disso, a busca fica instantânea.", true)
+        t = "Preparando o catálogo completo..."
+        if m.prefetch <> invalid and m.prefetch.status <> "" then t = m.prefetch.status
+        ShowStatus(t, true)
         return
     end if
     m.catalog.request = req
+end sub
+
+sub OnPrefetchStatus()
+    if m.pendingReq <> invalid then ShowStatus(m.prefetch.status, true)
 end sub
 
 sub OnPrefetchDone()
