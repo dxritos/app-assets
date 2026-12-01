@@ -45,3 +45,20 @@
   .dev-ic { width: 36px; height: 36px; }
   .dev-meta { grid-column: 2; text-align: left; }
 }
+
+.adm-sec { margin-top: 40px; }
+.adm-sec h2 { font-size: 20px; }
+.adm-sec select { padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--hairline); color: var(--ink); }
+.dev-sub { display: block; }
+.tbl-wrap { overflow-x: auto; border-radius: var(--r-lg); box-shadow: 0 0 0 1px var(--hairline-soft); background: var(--surface-2); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th, .tbl td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+.tbl th { color: var(--mute); font-weight: 500; font-size: 13px; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ok-dot { color: var(--green); } .bad-dot { color: var(--red); }
+.empty { padding: 16px; color: var(--mute); font-size: 14px; }
+.list-form { margin-top: 10px; padding: 12px; border-radius: var(--r-md); background: var(--surface-2); }
+.lst-actions { display: flex; gap: 12px; }
+.lst-actions button { background: none; border: 0; color: var(--accent-2); cursor: pointer; padding: 0; font-size: 14px; }
+.lst-actions .del { color: var(--red); }

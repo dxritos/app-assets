@@ -15,6 +15,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS restores (mac TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS device_meta (mac TEXT PRIMARY KEY, label TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'tv', model TEXT NOT NULL DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS admin_sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, ok INTEGER NOT NULL, ip TEXT NOT NULL, country TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '')`,
 ];
 export const BACKUP_KEEP = 10;
 export const BACKUP_MAX = 256 * 1024;
@@ -137,14 +138,16 @@ export async function saveBackup(env, mac, data) {
 
 // ---------- Administrador (uma conta; senha no segredo ADMIN_PASSWORD) ----------
 const ADMIN_COOKIE = 'nexo_admin';
-const ADMIN_TTL = 60 * 60 * 24 * 14;
+const ADMIN_TTL = 60 * 60 * 24 * 7;
+const ADMIN_IDLE = 60 * 60 * 12; // sem uso por 12 h: sessão expira
 export const adminUser = (env) => env.ADMIN_USER || 'mario.farias';
 
 async function sha(s) {
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 }
+export const adminPasswordOk = (env) => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= 12;
 export async function checkAdmin(env, user, pass) {
-  if (!env.ADMIN_PASSWORD) return false;
+  if (!adminPasswordOk(env)) return false;
   // compara os resumos (tempo constante na prática)
   const a = await sha(`${user}\n${pass}`);
   const b = await sha(`${adminUser(env)}\n${env.ADMIN_PASSWORD}`);
@@ -156,7 +159,7 @@ export async function createAdminSession(env) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const d = await db(env);
   await d.prepare('DELETE FROM admin_sessions WHERE expires < ?').bind(now()).run();
-  await d.prepare('INSERT INTO admin_sessions (token, expires) VALUES (?, ?)').bind(token, now() + ADMIN_TTL).run();
+  await d.prepare('INSERT INTO admin_sessions (token, expires) VALUES (?, ?)').bind(token, now() + ADMIN_IDLE).run();
   return `${ADMIN_COOKIE}=${token}; Path=/; Max-Age=${ADMIN_TTL}; HttpOnly; Secure; SameSite=Strict`;
 }
 export async function destroyAdminSession(env, request) {
@@ -167,6 +170,34 @@ export async function destroyAdminSession(env, request) {
 export async function isAdmin(env, request) {
   const t = readCookie(request, ADMIN_COOKIE);
   if (!t || !/^[0-9a-f]{64}$/.test(t)) return false;
-  const r = await (await db(env)).prepare('SELECT 1 AS ok FROM admin_sessions WHERE token = ? AND expires > ?').bind(t, now()).first();
-  return !!r;
+  const d = await db(env);
+  const r = await d.prepare('SELECT 1 AS ok FROM admin_sessions WHERE token = ? AND expires > ?').bind(t, now()).first();
+  if (!r) return false;
+  // renova a janela de inatividade a cada uso
+  await d.prepare('UPDATE admin_sessions SET expires = ? WHERE token = ?').bind(now() + ADMIN_IDLE, t).run();
+  return true;
+}
+export async function destroyAllAdminSessions(env) {
+  await (await db(env)).prepare('DELETE FROM admin_sessions').run();
+}
+
+// Tentativas de login do painel: 5 por IP em 15 min e 20 no total por hora (trava geral)
+export async function adminLocked(env, request) {
+  const d = await db(env);
+  const ip = clientIp(request);
+  const a = await d.prepare('SELECT COUNT(*) AS n FROM admin_log WHERE ok = 0 AND ip = ? AND at > ?').bind(ip, now() - 900).first();
+  const b = await d.prepare('SELECT COUNT(*) AS n FROM admin_log WHERE ok = 0 AND at > ?').bind(now() - 3600).first();
+  return (a?.n ?? 0) >= 5 || (b?.n ?? 0) >= 20;
+}
+export async function logAdmin(env, request, ok) {
+  const d = await db(env);
+  await d.prepare('INSERT INTO admin_log (at, ok, ip, country, ua) VALUES (?, ?, ?, ?, ?)')
+    .bind(now(), ok ? 1 : 0, clientIp(request), request.headers.get('CF-IPCountry') || '', (request.headers.get('user-agent') || '').slice(0, 160)).run();
+  await d.prepare('DELETE FROM admin_log WHERE at < ?').bind(now() - 60 * 60 * 24 * 90).run();
+}
+// Só aceita ações vindas do próprio site (bloqueia formulários de outros sites)
+export function sameOrigin(request) {
+  const o = request.headers.get('origin');
+  if (!o) return request.headers.get('sec-fetch-site') === 'same-origin';
+  try { return new URL(o).host === new URL(request.url).host; } catch { return false; }
 }

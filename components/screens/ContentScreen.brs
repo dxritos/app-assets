@@ -760,8 +760,8 @@ sub TryReconnect(reason as String)
         it = m.playList.getChild(m.playIdx)
         if it <> invalid and m.failMarked <> true
             m.failMarked = true
-            MarkChannel(ChKey(it), false)
-            if ChFailMap()[ChKey(it)] >= 2 then SetFlag(it, "bad", true)
+            MarkChannel(ChKey(it), false, it.title)
+            if ChFailCount(ChFailMap(), ChKey(it)) >= 2 then SetFlag(it, "bad", true)
         end if
     end if
 end sub
@@ -776,7 +776,7 @@ sub OnVideoState()
         if m.playList <> invalid
             it = m.playList.getChild(m.playIdx)
             if it <> invalid and Instr(1, it.shortDescriptionLine1, "bad") > 0 then SetFlag(it, "bad", false)
-            if it <> invalid then MarkChannel(ChKey(it), true)
+            if it <> invalid then MarkChannel(ChKey(it), true, it.title)
         end if
     else if st = "buffering"
         if m.retries = 0 then SetPlayMsg("Carregando canal...")

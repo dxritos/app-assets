@@ -1,8 +1,10 @@
 // /api/admin — painel do dono (login próprio). Lista aparelhos, backups, restauração e cópia de listas.
 import {
   db, json, fail, readJson, now, normalizeMac, checkAdmin, adminUser, createAdminSession, destroyAdminSession, isAdmin,
-  tooManyAttempts, recordAttempt, saveBackup, BACKUP_MAX,
+  saveBackup, BACKUP_MAX, adminLocked, logAdmin, sameOrigin, adminPasswordOk, destroyAllAdminSessions, normalizeUrl, isUrl, MAX_PLAYLISTS,
 } from '../../src/lib.js';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function onRequestGet({ request, env }) {
   if (!(await isAdmin(env, request))) return fail('Entre com seu usuário.', 401);
@@ -11,6 +13,37 @@ export async function onRequestGet({ request, env }) {
   const d = await db(env);
 
   if (action === 'me') return json({ user: adminUser(env) });
+
+  if (action === 'log') {
+    const { results } = await d.prepare('SELECT at, ok, ip, country, ua FROM admin_log ORDER BY id DESC LIMIT 15').all();
+    return json({ log: results });
+  }
+
+  if (action === 'failures') {
+    // canais que falharam (vem no backup de cada aparelho: chaves fav_<lista>_chfail)
+    const days = Math.min(30, Number(q.get('days')) || 7);
+    const since = now() - days * 86400;
+    const { results: devs } = await d.prepare(`SELECT b.mac, b.data, COALESCE(m.label,'') AS label FROM backups b
+      JOIN (SELECT mac, MAX(id) AS id FROM backups GROUP BY mac) x ON x.id = b.id LEFT JOIN device_meta m ON m.mac = b.mac`).all();
+    const { results: pls } = await d.prepare('SELECT id, name FROM playlists').all();
+    const plName = new Map(pls.map((p) => [String(p.id), p.name]));
+    const rows = [];
+    for (const dv of devs) {
+      let data; try { data = JSON.parse(dv.data); } catch { continue; }
+      for (const [k, v] of Object.entries(data)) {
+        const mm = /^fav_(\d+)_chfail$/.exec(k); if (!mm) continue;
+        let mp; try { mp = JSON.parse(v); } catch { continue; }
+        for (const [cid, e] of Object.entries(mp || {})) {
+          const o = typeof e === 'object' && e ? e : { n: Number(e) || 0 };
+          if (o.at && o.at < since) continue;
+          const n = o.tot ?? o.n ?? 0; if (!n) continue;
+          rows.push({ device: dv.label || dv.mac, list: plName.get(mm[1]) || 'Lista ' + mm[1], channel: o.t || 'Canal ' + cid, n, at: o.at || 0 });
+        }
+      }
+    }
+    rows.sort((a, b) => b.n - a.n || b.at - a.at);
+    return json({ days, rows: rows.slice(0, 100) });
+  }
 
   if (action === 'devices') {
     const { results } = await d.prepare(`
@@ -28,7 +61,7 @@ export async function onRequestGet({ request, env }) {
 
   if (action === 'backups') {
     const { results } = await d.prepare('SELECT id, created_at, size FROM backups WHERE mac = ? ORDER BY id DESC').bind(mac).all();
-    const { results: lists } = await d.prepare('SELECT id, name, type FROM playlists WHERE mac = ? ORDER BY id').bind(mac).all();
+    const { results: lists } = await d.prepare("SELECT id, name, type, url, dns, username AS user, CASE WHEN password <> '' THEN 1 ELSE 0 END AS hasPass FROM playlists WHERE mac = ? ORDER BY id").bind(mac).all();
     return json({ backups: results, lists });
   }
 
@@ -50,13 +83,17 @@ export async function onRequestPost({ request, env }) {
   if (body instanceof Response) return body;
   const d = await db(env);
 
+  if (!sameOrigin(request)) return fail('Origem não permitida.', 403);
+
   if (body.action === 'login') {
-    if (await tooManyAttempts(env, request)) return fail('Muitas tentativas. Aguarde alguns minutos.', 429);
-    if (!env.ADMIN_PASSWORD) return fail('Senha do administrador não configurada no Cloudflare (segredo ADMIN_PASSWORD).', 503);
+    if (await adminLocked(env, request)) return fail('Muitas tentativas erradas. Login bloqueado por alguns minutos.', 429);
+    if (!adminPasswordOk(env)) return fail('Configure no Cloudflare o segredo ADMIN_PASSWORD com pelo menos 12 caracteres.', 503);
     if (!(await checkAdmin(env, String(body.user ?? '').trim(), String(body.pass ?? '')))) {
-      await recordAttempt(env, request);
+      await logAdmin(env, request, false);
+      await sleep(900); // atrasa quem tenta adivinhar
       return fail('Usuário ou senha incorretos.', 401);
     }
+    await logAdmin(env, request, true);
     return json({ ok: true, user: adminUser(env) }, 200, { 'set-cookie': await createAdminSession(env) });
   }
   if (body.action === 'logout') return json({ ok: true }, 200, { 'set-cookie': await destroyAdminSession(env, request) });
@@ -107,6 +144,56 @@ export async function onRequestPost({ request, env }) {
     if (!from || !to || from === to) return fail('Escolha origem e destino diferentes.');
     const n = await copyLists(d, from, to);
     return json({ ok: true, copied: n });
+  }
+
+  if (body.action === 'logoutall') {
+    await destroyAllAdminSessions(env);
+    return json({ ok: true }, 200, { 'set-cookie': await destroyAdminSession(env, request) });
+  }
+
+  // ---- Listas de um aparelho ----
+  if (body.action === 'listsave') {
+    const mac = normalizeMac(body.mac);
+    if (!mac) return fail('Aparelho inválido.');
+    const type = body.type === 'xtream' ? 'xtream' : 'm3u';
+    const name = String(body.name ?? '').trim().slice(0, 60);
+    if (!name) return fail('Dê um nome para a lista.');
+    let url = '', dns = '', user = '', pass = String(body.pass ?? '');
+    if (type === 'm3u') {
+      url = normalizeUrl(body.url, false);
+      if (!isUrl(url)) return fail('Endereço da lista M3U inválido.');
+    } else {
+      dns = normalizeUrl(body.dns, true); user = String(body.user ?? '').trim();
+      if (!isUrl(dns)) return fail('Servidor (DNS) inválido.');
+      if (!user) return fail('Informe o usuário.');
+    }
+    const id = Number(body.id) || 0;
+    if (id) {
+      const old = await d.prepare('SELECT password FROM playlists WHERE id = ? AND mac = ?').bind(id, mac).first();
+      if (!old) return fail('Lista não encontrada.', 404);
+      if (type === 'xtream' && pass === '') pass = old.password; // vazio = mantém a senha atual
+      await d.prepare('UPDATE playlists SET name = ?, type = ?, url = ?, dns = ?, username = ?, password = ?, updated_at = ? WHERE id = ? AND mac = ?')
+        .bind(name, type, url, dns, user, pass, now(), id, mac).run();
+    } else {
+      if (type === 'xtream' && !pass) return fail('Informe a senha.');
+      const c = await d.prepare('SELECT COUNT(*) AS n FROM playlists WHERE mac = ?').bind(mac).first();
+      if ((c?.n ?? 0) >= MAX_PLAYLISTS) return fail(`Máximo de ${MAX_PLAYLISTS} listas por aparelho.`);
+      await d.prepare('INSERT INTO playlists (mac, name, type, url, dns, username, password, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(mac, name, type, url, dns, user, pass, now(), now()).run();
+    }
+    return json({ ok: true });
+  }
+  if (body.action === 'listdel') {
+    const mac = normalizeMac(body.mac);
+    await d.prepare('DELETE FROM playlists WHERE id = ? AND mac = ?').bind(Number(body.id) || 0, mac).run();
+    return json({ ok: true });
+  }
+  if (body.action === 'devicedel') {
+    const mac = normalizeMac(body.mac);
+    if (!mac) return fail('Aparelho inválido.');
+    await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'devices']
+      .map((t) => d.prepare(`DELETE FROM ${t} WHERE mac = ?`).bind(mac)));
+    return json({ ok: true });
   }
 
   if (body.action === 'cancelrestore') {

@@ -59,6 +59,18 @@
       </div>
       <p class="form-msg" id="panel-msg" role="status"></p>
       <div class="dev-list" id="dev-list"></div>
+
+      <div class="adm-head adm-sec">
+        <div><h2>Canais com problema</h2><p class="muted small">Canais que caíram nos aparelhos (vem junto com o backup).</p></div>
+        <select id="fail-days"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select>
+      </div>
+      <div id="fail-list" class="tbl-wrap"></div>
+
+      <div class="adm-head adm-sec">
+        <div><h2>Acessos ao painel</h2><p class="muted small">Últimas tentativas de login (certas e erradas).</p></div>
+        <button class="btn btn-ghost btn-sm" id="logout-all" type="button">Sair de todos os aparelhos</button>
+      </div>
+      <div id="log-list" class="tbl-wrap"></div>
     </section>
   </main>
 
@@ -73,7 +85,7 @@
       <div class="row">
         <input id="lbl" placeholder="Ex.: TV da sala" maxlength="60">
         <select id="kind"><option value="tv">TV</option><option value="celular">Celular</option></select>
-        <button class="btn btn-sm" id="save-lbl" type="button">Salvar</button>
+        <button class="btn btn-sm btn-ghost" id="save-lbl" type="button">Salvar</button>
       </div>
     </div>
 
@@ -98,11 +110,31 @@
 
     <div class="dlg-sec">
       <h3>Listas</h3>
-      <div id="lists" class="small"></div>
+      <div id="lists" class="bk-list"></div>
+      <div class="row">
+        <button class="btn btn-sm btn-ghost" id="add-list" type="button">+ Adicionar lista</button>
+      </div>
+      <form id="list-form" class="list-form" hidden>
+        <input type="hidden" id="lf-id">
+        <div class="row">
+          <input id="lf-name" placeholder="Nome da lista" maxlength="60">
+          <select id="lf-type"><option value="xtream">Xtream Codes</option><option value="m3u">M3U</option></select>
+        </div>
+        <div class="row lf-x"><input id="lf-dns" placeholder="Servidor (ex.: http://servidor.com:8080)"></div>
+        <div class="row lf-x"><input id="lf-user" placeholder="Usuário" autocomplete="off"><input id="lf-pass" type="password" placeholder="Senha" autocomplete="new-password"></div>
+        <div class="row lf-m" hidden><input id="lf-url" placeholder="Endereço da lista M3U"></div>
+        <div class="row"><button class="btn btn-sm btn-primary" type="submit">Salvar lista</button><button class="btn btn-sm btn-ghost" type="button" id="lf-cancel">Cancelar</button></div>
+      </form>
       <div class="row">
         <select id="copy-from"></select>
-        <button class="btn btn-sm" id="do-copy" type="button">Copiar listas para cá</button>
+        <button class="btn btn-sm btn-ghost" id="do-copy" type="button">Copiar listas para cá</button>
       </div>
+    </div>
+
+    <div class="dlg-sec">
+      <h3>Remover aparelho</h3>
+      <p class="muted small">Apaga o aparelho, as listas e os backups dele. Se ele abrir o app de novo, aparece aqui sem nada.</p>
+      <div class="row"><button class="btn btn-sm btn-danger" id="del-dev" type="button">Remover este aparelho</button></div>
     </div>
     <p class="form-msg" id="dlg-msg" role="status"></p>
   </dialog>

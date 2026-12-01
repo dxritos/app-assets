@@ -230,7 +230,7 @@ function BuildNodesRange(list as Object, kind as String, start as Integer, count
         if bad.Count() > 0
             bk = f[5]
             if bk = "" then bk = f[2]
-            if bad[bk] <> invalid and bad[bk] >= 2 then flags = flags + ",bad"
+            if ChFailCount(bad, bk) >= 2 then flags = flags + ",bad"
         end if
         n = root.CreateChild("ContentNode")
         n.setFields({ title: f[0], HDPosterUrl: f[1], url: f[2], streamFormat: f[3], shortDescriptionLine2: f[4], id: f[5], description: it, TitleSeason: i.ToStr(), shortDescriptionLine1: flags })
@@ -331,19 +331,40 @@ function ChFailMap() as Object
     return EpMapLoad("chfail")
 end function
 
-' ok = tocou bem (limpa) · senão soma uma falha (até 9). Guarda no máximo 300 canais.
-sub MarkChannel(id as String, ok as Boolean)
+' Quantas vezes o canal caiu (aceita o formato antigo, só o número)
+function ChFailCount(mp as Object, id as String) as Integer
+    e = mp[id]
+    if e = invalid then return 0
+    if type(e) = "roAssociativeArray" then return e.n
+    return e
+end function
+
+' ok = tocou bem (zera a contagem, mas guarda o histórico para o painel) · senão soma uma queda.
+' Guarda no máximo 200 canais.
+sub MarkChannel(id as String, ok as Boolean, title as String)
     if id = "" then return
     mp = ChFailMap()
     if ok
         if mp[id] = invalid then return
-        mp.Delete(id)
+        if type(mp[id]) <> "roAssociativeArray" or mp[id].n = 0 then return
+        mp[id].n = 0
     else
-        n = 0
-        if mp[id] <> invalid then n = mp[id]
+        n = ChFailCount(mp, id)
+        tot = 0
+        if type(mp[id]) = "roAssociativeArray" and mp[id].tot <> invalid then tot = mp[id].tot
         if n < 9 then n = n + 1
-        mp[id] = n
-        if mp.Count() > 300 then mp.Delete(mp.Keys()[0])
+        mp[id] = { n: n, tot: tot + 1, t: Left(title, 60), at: CreateObject("roDateTime").AsSeconds() }
+        if mp.Count() > 200
+            ' tira o mais antigo
+            oldK = "" : oldT = 2147483647
+            for each k in mp
+                e = mp[k]
+                ta = 0
+                if type(e) = "roAssociativeArray" and e.at <> invalid then ta = e.at
+                if ta < oldT then oldT = ta : oldK = k
+            end for
+            mp.Delete(oldK)
+        end if
     end if
     EpMapSave("chfail", mp)
 end sub
