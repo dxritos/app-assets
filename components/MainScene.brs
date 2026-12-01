@@ -497,7 +497,11 @@ sub SendStatus()
     scr = CurrentScreenName()
     sig = scr
     if np <> invalid then sig = sig + "|" + S(np.t) + "|" + S(np.paused)
-    if m.stClock = invalid then m.stClock = CreateObject("roTimespan") : m.stLast = -999999
+    if m.stClock = invalid
+        m.stClock = CreateObject("roTimespan")
+        m.stLast = -999999
+        m.stSig = ""
+    end if
     elapsed = m.stClock.TotalMilliseconds() - m.stLast
     if sig = m.stSig and elapsed < 60000 then return
     m.stSig = sig
