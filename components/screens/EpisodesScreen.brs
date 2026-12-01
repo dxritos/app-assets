@@ -224,6 +224,8 @@ sub UpdateMeta()
         if n = 1 then parts.Push("1 temporada") else parts.Push(n.ToStr() + " temporadas")
     end if
     m.top.findNode("meta").text = parts.Join("   ·   ")
+    ' sem nota, o texto começa no início da linha
+    if rb.visible then m.top.findNode("meta").translation = [Int(m.top.findNode("rate").boundingRect().width) + 34 + 30, 0] else m.top.findNode("meta").translation = [0, 0]
 end sub
 
 ' Episódios sem imagem/sinopse/duração: completa a temporada com o TMDB (uma vez por temporada)

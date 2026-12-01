@@ -19,7 +19,7 @@
     <Label id="title" translation="[80,100]" width="1700" color="0xFFFFFFFF">
       <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="60"/>
     </Label>
-    <LayoutGroup translation="[80,194]" layoutDirection="horiz" vertAlignment="top" itemSpacings="[30]">
+    <Group translation="[80,194]">
       <Group id="rateBox" visible="false">
         <Poster uri="pkg:/images/ic_star.png" translation="[0,1]" width="26" height="26"/>
         <Label id="rate" translation="[34,0]" color="0xFFC533FF">
@@ -29,7 +29,7 @@
       <Label id="meta" color="0xB8C0D4FF">
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
       </Label>
-    </LayoutGroup>
+    </Group>
     <Label id="plot" visible="false"/>
     <Poster id="poster" visible="false"/>
 
@@ -46,7 +46,8 @@
       itemSize="[1400,176]" itemSpacing="[0,14]" numRows="5" drawFocusFeedback="false" vertFocusAnimationStyle="floatingFocus"/>
 
     <!-- Rodapé com vinheta suave por cima da lista -->
-    <Poster uri="pkg:/images/footer_fade.png" translation="[0,900]" width="1920" height="180"/>
+    <Poster uri="pkg:/images/footer_fade.png" translation="[0,800]" width="1920" height="280"/>
+    <Rectangle translation="[0,1000]" width="1920" height="80" color="0x08090DE6"/>
     <HintBar id="hints" translation="[80,1022]" fontSize="21"/>
     <Label id="status" translation="[460,500]" width="1300" color="0x8A93A6FF" text="Carregando...">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="30"/>
