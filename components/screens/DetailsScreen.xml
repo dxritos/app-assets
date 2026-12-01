@@ -17,27 +17,30 @@
     <Label translation="[580,120]" text="FILME" color="0x9B85FFFF">
       <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="24"/>
     </Label>
-    <Label id="title" translation="[580,158]" width="1240" wrap="true" maxLines="2" color="0xFFFFFFFF">
-      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="60"/>
-    </Label>
-    <LayoutGroup id="metaRow" translation="[580,300]" layoutDirection="horiz" vertAlignment="center" itemSpacings="[34]">
-      <Group id="rateBox" visible="false">
-        <Poster uri="pkg:/images/ic_star.png" translation="[0,2]" width="30" height="30"/>
-        <Label id="rate" translation="[38,0]" color="0xFFC533FF">
-          <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="28"/>
-        </Label>
-      </Group>
-      <Label id="meta" color="0xB8C0D4FF">
-        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="28"/>
+    <!-- Coluna empilhada: título longo empurra o resto para baixo, sem sobrepor -->
+    <LayoutGroup id="col" translation="[580,158]" layoutDirection="vert" horizAlignment="left" itemSpacings="[22,26,26,28]">
+      <Label id="title" width="1240" wrap="true" maxLines="2" lineSpacing="0" color="0xFFFFFFFF">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="54"/>
       </Label>
+      <LayoutGroup id="metaRow" layoutDirection="horiz" vertAlignment="center" itemSpacings="[34]">
+        <Group id="rateBox" visible="false">
+          <Poster uri="pkg:/images/ic_star.png" translation="[0,2]" width="30" height="30"/>
+          <Label id="rate" translation="[38,0]" color="0xFFC533FF">
+            <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="28"/>
+          </Label>
+        </Group>
+        <Label id="meta" color="0xB8C0D4FF">
+          <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="28"/>
+        </Label>
+      </LayoutGroup>
+      <Label id="plot" width="1200" wrap="true" maxLines="4" lineSpacing="6" color="0xC9CED9FF">
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="29"/>
+      </Label>
+      <Label id="credits" width="1200" wrap="true" maxLines="2" color="0x7D8396FF">
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
+      </Label>
+      <Group id="buttonsPad"><Group id="buttons" translation="[0,16]"/></Group>
     </LayoutGroup>
-    <Label id="plot" translation="[580,360]" width="1200" wrap="true" maxLines="5" lineSpacing="6" color="0xC9CED9FF">
-      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="29"/>
-    </Label>
-    <Label id="credits" translation="[580,600]" width="1200" wrap="true" maxLines="2" color="0x7D8396FF">
-      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
-    </Label>
-    <Group id="buttons" translation="[580,700]"/>
     <Label id="resumeInfo" translation="[580,800]" width="1200" color="0x8A90A2FF" visible="false">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
     </Label>

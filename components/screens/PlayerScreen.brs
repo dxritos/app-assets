@@ -140,15 +140,23 @@ sub OnSlow()
 end sub
 
 sub ShowLoading(t as String)
+    if t = "Carregando..." then m.bufPct = 0
     m.loading.visible = true
     m.top.findNode("spinner").visible = true
     m.top.findNode("spinner").control = "start"
     m.top.findNode("loadingLbl").text = t
 end sub
 
+' Progresso do carregamento em dezenas (10%, 20%...). Nunca volta para trás.
 sub OnBuffering()
+    if m.video.state <> "buffering" or m.retries > 0 then return
     b = m.video.bufferingStatus
-    if b <> invalid and m.video.state = "buffering" and m.slowTimer.control <> "stop" then m.top.findNode("loadingLbl").text = "Carregando... " + S(b.percentage) + "%"
+    if b = invalid or b.percentage = invalid then return
+    p = Int(b.percentage / 10) * 10
+    if p > 90 then p = 90
+    if m.bufPct = invalid or p > m.bufPct then m.bufPct = p
+    if m.bufPct <= 0 then t = "Carregando..." else t = "Carregando... " + m.bufPct.ToStr() + "%"
+    m.top.findNode("loadingLbl").text = t
 end sub
 
 sub OnPosition()

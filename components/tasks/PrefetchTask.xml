@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Baixa o catálogo completo da seção em segundo plano e grava em cachefs -->
+<component name="PrefetchTask" extends="Task">
+  <interface>
+    <field id="kind" type="string"/>
+    <field id="creds" type="assocarray"/>
+    <field id="done" type="boolean" alwaysNotify="true"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/tasks/CatalogShared.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/tasks/PrefetchTask.brs"/>
+</component>

@@ -36,6 +36,7 @@ sub ExecCatalog()
     m.top.phase = "ready"
 
     while true
+        ' com download em andamento, acorda de tempos em tempos (alguns aparelhos/simulador só entregam assim)
         msg = wait(0, port)
         if type(msg) = "roSGNodeEvent"
             f = msg.getField()
@@ -120,9 +121,11 @@ function SectionPools(exclude as Dynamic) as Dynamic
             if ex[i.ToStr()] <> true then pools.Push(m.items[m.names[i]])
         end for
     else
+        if m.all = invalid then m.all = LoadAllCache()
         if m.all = invalid
             m.top.phase = "searchload"
             m.all = FetchXtream("")
+            if m.all <> invalid then SaveAllCache(m.all)
             m.top.phase = "ready"
             if m.all = invalid then return invalid
         end if
@@ -181,10 +184,6 @@ function Search(q as String, idx as Integer, exclude as Dynamic) as Dynamic
 end function
 
 ' ---------- Xtream ----------
-function XtBase() as String
-    ut = CreateObject("roUrlTransfer")
-    return m.c.dns + "/player_api.php?username=" + ut.Escape(m.c.user) + "&password=" + ut.Escape(m.c.pass)
-end function
 
 function LoadXtreamCategories() as Boolean
     m.top.phase = "download"
@@ -202,48 +201,6 @@ function LoadXtreamCategories() as Boolean
         return false
     end if
     return true
-end function
-
-function FetchXtream(extra as String) as Dynamic
-    action = "get_live_streams"
-    if m.kind = "vod" then action = "get_vod_streams"
-    if m.kind = "series" then action = "get_series"
-    j = HttpJsonC(XtBase() + "&action=" + action + extra)
-    if type(j) <> "roArray" then return invalid
-    out = []
-    base = m.c.dns
-    up = "/" + m.c.user + "/" + m.c.pass + "/"
-    sp = m.SEP
-    for each st in j
-        if m.kind = "live"
-            id = S(st.stream_id)
-            out.Push(S(st.name) + sp + S(st.stream_icon) + sp + base + "/live" + up + id + ".m3u8" + sp + "hls" + sp + "live" + sp + id + sp + S(st.category_id))
-        else if m.kind = "vod"
-            id = S(st.stream_id)
-            ext = S(st.container_extension)
-            if ext = "" then ext = "mp4"
-            out.Push(S(st.name) + sp + S(st.stream_icon) + sp + base + "/movie" + up + id + "." + ext + sp + FormatFor("x." + ext) + sp + "vod" + sp + id + sp + S(st.category_id))
-        else
-            out.Push(S(st.name) + sp + S(st.cover) + sp + "" + sp + "" + sp + "series" + sp + S(st.series_id) + sp + S(st.category_id))
-        end if
-    end for
-    return out
-end function
-
-function HttpJsonC(url as String) as Dynamic
-    ut = CreateObject("roUrlTransfer")
-    port = CreateObject("roMessagePort")
-    ut.SetMessagePort(port)
-    ut.SetUrl(url)
-    ut.SetCertificatesFile("common:/certs/ca-bundle.crt")
-    ut.InitClientCertificates()
-    ut.EnableEncodings(true)
-    ut.AddHeader("User-Agent", "NexoTV/1.0 (Roku)")
-    if not ut.AsyncGetToString() then return invalid
-    msg = wait(60000, port)
-    if type(msg) = "roUrlEvent" and msg.GetResponseCode() = 200 then return ParseJson(msg.GetString())
-    ut.AsyncCancel()
-    return invalid
 end function
 
 ' ---------- M3U (arquivo lido em blocos) ----------
@@ -383,3 +340,4 @@ function Attr(line as String, key as String) as String
     if en = 0 then return ""
     return Mid(line, st, en - st)
 end function
+

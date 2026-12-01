@@ -14,5 +14,6 @@
     <field id="quit" type="boolean"/>
   </interface>
   <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/tasks/CatalogShared.brs"/>
   <script type="text/brightscript" uri="pkg:/components/tasks/CatalogTask.brs"/>
 </component>

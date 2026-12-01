@@ -79,7 +79,7 @@ const title = (i) => `${pick(W1, i * 7 + 3)} ${pick(W2, i * 5 + 1)}`;
 const VOD_EXT = process.env.DEMO_VIDEO ? 'mp4' : 'm3u8';
 const DEMO = { live: [], vod: [], series: [] };
 LIVE_CATS.forEach((c, ci) => { for (let k = 0; k < 18; k++) { const id = ci * 100 + k + 1; const short = `${c.split(' ')[0]} ${k + 1}`; DEMO.live.push({ num: DEMO.live.length + 1, name: k % 3 === 0 ? `${c} Rede Regional Amazônia Ocidental ${k + 1} FHD` : `${c} ${k + 1}${k % 4 === 0 ? ' HD' : ''}`, stream_id: id, stream_icon: logo(short, id), category_id: String(ci + 1) }); } });
-VOD_CATS.forEach((c, ci) => { for (let k = 0; k < 24; k++) { const id = 5000 + ci * 100 + k; DEMO.vod.push({ name: `${title(id)} (${2010 + (id % 16)})`, stream_id: id, stream_icon: poster('vod' + id), category_id: String(ci + 1), container_extension: VOD_EXT, rating: (5 + (id % 50) / 10).toFixed(1) }); } });
+VOD_CATS.forEach((c, ci) => { for (let k = 0; k < 24; k++) { const id = 5000 + ci * 100 + k; DEMO.vod.push({ name: k === 0 ? `Aaa Jogos Vorazes: Amanhecer na Colheita - CINEMA (${2010 + (id % 16)})` : `${title(id)} (${2010 + (id % 16)})`, stream_id: id, stream_icon: poster('vod' + id), category_id: String(ci + 1), container_extension: VOD_EXT, rating: (5 + (id % 50) / 10).toFixed(1) }); } });
 SERIES_CATS.forEach((c, ci) => { for (let k = 0; k < 18; k++) { const id = 9000 + ci * 100 + k; DEMO.series.push({ name: `${title(id)} (${2012 + (id % 14)})`, series_id: id, cover: k % 7 === 3 ? '' : poster('serie' + id), category_id: String(ci + 1) }); } });
 
 function demoApi(q, res) {

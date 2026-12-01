@@ -130,6 +130,7 @@ sub OnActive()
 end sub
 
 sub OnClosed()
+    if m.prefetch <> invalid then m.prefetch.control = "stop"
     StopVideo()
     if m.catalog <> invalid
         m.catalog.quit = true
@@ -157,6 +158,15 @@ end sub
 ' Ordem fixa: 0 Pesquisar categoria · 1 Todos · 2 Favoritos · 3 Continuar assistindo · 4+ categorias
 sub OnGroups()
     SetPref("opening", "0")
+    ' baixa o catálogo completo em segundo plano (deixa "Todos" e a busca rápidos)
+    m.prefetchDone = (m.kind = "m3u")
+    if not m.prefetchDone
+        m.prefetch = CreateObject("roSGNode", "PrefetchTask")
+        m.prefetch.kind = m.kind
+        m.prefetch.creds = m.global.creds
+        m.prefetch.observeField("done", "OnPrefetchDone")
+        m.prefetch.control = "RUN"
+    end if
     groups = m.catalog.groups
     m.allCats = []
     m.excluded = []
@@ -348,7 +358,7 @@ sub SelectCategory(i as Integer)
     else if i = 1
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando " + LCase(AllLabel()) + "...", true)
-        m.catalog.request = { type: "all", exclude: SearchExclude(), seq: m.seq }
+        SendWhenReady({ type: "all", exclude: SearchExclude(), seq: m.seq })
     else
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando...", true)
@@ -397,6 +407,26 @@ sub OnItemFocusMore()
     m.loadingMore = true
     m.moreSeq = m.listSeq
     m.catalog.request = { type: "more", offset: m.loaded, listSeq: m.listSeq, seq: m.listSeq }
+end sub
+
+' "Todos" e busca na seção inteira esperam o catálogo completo (baixado em segundo plano)
+sub SendWhenReady(req as Object)
+    needAll = (req.type = "all") or (req.type = "search" and req.index < 0)
+    if needAll and m.prefetchDone <> true
+        m.pendingReq = req
+        ShowStatus("Preparando o catálogo completo..." + Chr(10) + "Depois disso, a busca fica instantânea.", true)
+        return
+    end if
+    m.catalog.request = req
+end sub
+
+sub OnPrefetchDone()
+    m.prefetchDone = true
+    if m.pendingReq <> invalid
+        req = m.pendingReq
+        m.pendingReq = invalid
+        if req.seq = m.seq then m.catalog.request = req
+    end if
 end sub
 
 function CurrentList() as Dynamic
@@ -484,7 +514,7 @@ sub RunSearch()
     SetItems(CreateObject("roSGNode", "ContentNode"), "")
     ShowStatus("Pesquisando...", true)
     m.seq = m.seq + 1
-    m.catalog.request = { type: "search", query: q, index: ScopeIndex(), seq: m.seq, exclude: SearchExclude() }
+    SendWhenReady({ type: "search", query: q, index: ScopeIndex(), seq: m.seq, exclude: SearchExclude() })
 end sub
 
 sub OnKbDone()
