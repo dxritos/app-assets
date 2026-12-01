@@ -27,7 +27,7 @@ sub AddTile(root as Object, id as String, title as String, desc as String)
     img = id
     n.HDPosterUrl = "pkg:/images/hcard_" + img + ".png"
     ' cards com arte própria não levam o ícone pequeno
-    hasArt = (id <> "settings") or CreateObject("roFileSystem").Exists("pkg:/images/hcard_settings.art")
+    hasArt = true
     if not hasArt then n.SDPosterUrl = "pkg:/images/hico_" + img + ".png"
 end sub
 

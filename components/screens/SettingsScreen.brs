@@ -425,7 +425,6 @@ end function
 ' ---------------- backup ----------------
 function BackupAgo() as String
     p = "cachefs:/nexo_bk_at.txt"
-    if not CreateObject("roFileSystem").Exists(p) then return "Ainda não feito"
     t = ReadAsciiFile(p).ToInt()
     if t <= 0 then return "Ainda não feito"
     d = CreateObject("roDateTime").AsSeconds() - t

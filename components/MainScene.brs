@@ -388,7 +388,8 @@ end function
 ' quando a mudança "assenta" (10 s sem mexer) e já passou 1 min do último envio, manda o backup.
 sub StartBackupSync()
     m.bkSent = ""
-    if CreateObject("roFileSystem").Exists("cachefs:/nexo_bk.txt") then m.bkSent = ReadAsciiFile("cachefs:/nexo_bk.txt")
+    ' roFileSystem é proibido na tela principal: ReadAsciiFile devolve "" se o arquivo não existir
+    m.bkSent = ReadAsciiFile("cachefs:/nexo_bk.txt")
     m.bkPend = ""
     m.bkClock = CreateObject("roTimespan")
     m.bkLastSend = -999999

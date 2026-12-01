@@ -7,6 +7,10 @@ cd "$(dirname "$0")"
 if grep -rn 'CreateObject("roUrlTransfer")' components source | grep -v 'components/tasks/' ; then
   echo "ERRO: roUrlTransfer usado fora de components/tasks/ (proibido na tela principal da Roku)"; exit 1
 fi
+# Também só em Task: roFileSystem (na tela principal a Roku congela o app)
+if grep -rn 'CreateObject("roFileSystem")' components source | grep -v 'components/tasks/' ; then
+  echo "ERRO: roFileSystem usado fora de components/tasks/ (proibido na tela principal da Roku)"; exit 1
+fi
 BUILD=$(git rev-list --count HEAD 2>/dev/null || echo 0)
 STAMP="$(date +%Y%m%d)$BUILD"
 STAGE=$(mktemp -d)
