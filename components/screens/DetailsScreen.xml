@@ -44,6 +44,7 @@
     <Label id="resumeInfo" translation="[580,800]" width="1200" color="0x8A90A2FF" visible="false">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
     </Label>
+    <Poster uri="pkg:/images/footer_fade.png" translation="[0,880]" width="1920" height="200"/>
     <HintBar id="hints" translation="[100,1000]" fontSize="22"/>
   </children>
 </component>

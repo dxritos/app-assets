@@ -83,7 +83,7 @@ sub OnParams()
             { k: "blue", t: "Guia de programação" },
             { k: "back", t: "Voltar" }
         ]
-        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Canais" }, { k: "ok", t: "Programação" }, { k: "blue", t: "Guia" }, { k: "yellow", t: "Favoritar" }, { k: "green", t: "Info" }, { k: "back", t: "Sair" }]
+        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Canais" }, { k: "ok", t: "Programação" }, { k: "blue", t: "Guia" }, { k: "yellow", t: "Favoritar" }, { k: "green", t: "Info" }]
         m.statusPos = [790, 560]
     else
         m.grid.visible = true
@@ -1379,7 +1379,7 @@ sub OpenZap(delta as Integer)
         zl.observeField("itemSelected", "OnZapSelect")
         zl.observeField("itemFocused", "OnZapMove")
         m.top.findNode("zTimer").observeField("fire", "CloseZap")
-        m.top.findNode("zHints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: "Assistir" }, { k: "back", t: "Fechar" }]
+        m.top.findNode("zHints").hints = [{ k: "ok", t: "Assistir" }, { k: "back", t: "Fechar" }]
         m.zapObs = true
     end if
     HideOsd()

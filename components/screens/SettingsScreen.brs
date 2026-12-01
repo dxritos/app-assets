@@ -51,12 +51,12 @@ sub SetArea(a as String)
         okT = "Alterar"
         if PageId() = "lists" then okT = "Abrir"
         if PageId() = "speed" then okT = "Testar"
-        m.top.findNode("hints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: okT }, { k: "lr", t: "Voltar ao menu" }]
+        m.top.findNode("hints").hints = [{ k: "ok", t: okT }, { k: "back", t: "Menu" }]
     else
         m.global.focusArea = "cats"
         m.menu.setFocus(true)
         hint = "Abrir"
-        m.top.findNode("hints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: hint }, { k: "back", t: "Voltar" }]
+        m.top.findNode("hints").hints = [{ k: "ok", t: hint }, { k: "back", t: "Voltar" }]
     end if
 end sub
 

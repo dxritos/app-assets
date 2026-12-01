@@ -28,6 +28,7 @@
       <MarkupList id="cats" translation="[24,198]" itemComponentName="CategoryItem"
         itemSize="[412,76]" itemSpacing="[0,10]" numRows="9" drawFocusFeedback="false"
         vertFocusAnimationStyle="floatingFocus"/>
+      <Poster uri="pkg:/images/footer_fade_panel.png" translation="[0,900]" width="459" height="180"/>
       <HintBar id="catHints" translation="[44,1016]" fontSize="21"/>
 
       <!-- Busca -->
@@ -58,6 +59,7 @@
       <MarkupGrid id="grid" translation="[520,226]" itemComponentName="ItemTile" vertFocusAnimationStyle="floatingFocus"
         numColumns="6" numRows="2" itemSize="[200,355]" itemSpacing="[20,26]"
         drawFocusFeedback="false" visible="false"/>
+      <Poster id="gridFade" uri="pkg:/images/footer_fade.png" translation="[460,900]" width="1460" height="180"/>
       <HintBar id="gridHints" translation="[520,1016]" fontSize="21" visible="false"/>
 
       <!-- Estados -->
@@ -171,6 +173,7 @@
       </Label>
       <MarkupList id="zList" translation="[40,100]" itemComponentName="ChannelItem"
         itemSize="[580,84]" itemSpacing="[0,8]" numRows="10" drawFocusFeedback="false" vertFocusAnimationStyle="floatingFocus"/>
+      <Poster uri="pkg:/images/footer_fade_guide.png" translation="[0,900]" width="659" height="180"/>
       <HintBar id="zHints" translation="[40,1016]" fontSize="20"/>
     </Group>
     <Timer id="zTimer" duration="8" repeat="false"/>

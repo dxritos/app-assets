@@ -11,7 +11,7 @@ sub init()
     m.rowsG = m.top.findNode("rows")
     m.top.findNode("pvTimer").observeField("fire", "OnPvTimer")
     m.top.findNode("tick").observeField("fire", "Draw")
-    m.top.findNode("gHints").hints = [{ k: "ud", t: "Canais" }, { k: "lr", t: "Horários" }, { k: "ok", t: "Assistir" }, { k: "red", t: "Lembrar" }, { k: "back", t: "Voltar" }]
+    m.top.findNode("gHints").hints = [{ k: "ok", t: "Assistir" }, { k: "red", t: "Lembrar" }, { k: "back", t: "Voltar" }]
 end sub
 
 sub OnOpen()

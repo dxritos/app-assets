@@ -1,6 +1,6 @@
 sub init()
     m.btnIndex = 0
-    m.top.findNode("hints").hints = [{ k: "lr", t: "Escolher" }, { k: "ok", t: "Confirmar" }, { k: "star", t: "Favoritar" }, { k: "back", t: "Voltar" }]
+    m.top.findNode("hints").hints = [{ k: "ok", t: "Selecionar" }, { k: "star", t: "Favoritar" }, { k: "back", t: "Voltar" }]
 end sub
 
 sub OnParams()

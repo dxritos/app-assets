@@ -32,6 +32,7 @@
     <Group id="times" translation="[380,392]"/>
     <Group id="rows" translation="[40,446]"/>
     <Rectangle id="nowLine" width="3" height="560" color="0xFF4D6DFF" visible="false"/>
+    <Poster uri="pkg:/images/footer_fade.png" translation="[0,900]" width="1920" height="180"/>
     <HintBar id="gHints" translation="[80,1016]" fontSize="21"/>
     <Timer id="pvTimer" duration="1.2" repeat="false"/>
     <Timer id="tick" duration="30" repeat="true"/>

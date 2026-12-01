@@ -11,7 +11,7 @@ end sub
 sub UpdateHints()
     favText = "Favoritar série"
     if m.compact <> invalid and FavSet("series")[FavIdOf(m.compact)] = true then favText = "Remover dos favoritos"
-    m.top.findNode("hints").hints = [{ k: "lr", t: "Temporadas / episódios" }, { k: "ok", t: "Assistir" }, { k: "star", t: favText }, { k: "back", t: "Voltar" }]
+    m.top.findNode("hints").hints = [{ k: "ok", t: "Assistir" }, { k: "star", t: favText }, { k: "back", t: "Voltar" }]
 end sub
 
 function CwInfo() as Dynamic

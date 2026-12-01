@@ -21,6 +21,7 @@
     <MarkupList id="menu" translation="[40,226]" itemComponentName="CategoryItem"
       itemSize="[440,68]" itemSpacing="[0,10]" numRows="10" drawFocusFeedback="false"
       vertFocusAnimationStyle="floatingFocus"/>
+    <Poster uri="pkg:/images/footer_fade.png" translation="[560,880]" width="1360" height="200"/>
     <HintBar id="hints" translation="[600,1000]" fontSize="21"/>
 
     <Label id="pTitle" translation="[600,140]" width="1220" color="0xFFFFFFFF">
