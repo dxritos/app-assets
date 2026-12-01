@@ -75,6 +75,28 @@
     </Group>
     <Timer id="fbTimer" duration="0.9" repeat="false"/>
 
+    <!-- Card flutuante "Próximo episódio" (créditos) -->
+    <Group id="upNext" translation="[1268,540]" visible="false">
+      <Poster uri="pkg:/images/upnext_bg.png" width="600" height="250"/>
+      <Label translation="[32,26]" width="536" text="PRÓXIMO EPISÓDIO" color="0x9B85FFFF">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="20"/>
+      </Label>
+      <Label id="unTitle" translation="[32,58]" width="536" color="0xFFFFFFFF">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="28"/>
+      </Label>
+      <Label id="unCount" translation="[32,100]" width="536" color="0x8A90A2FF">
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
+      </Label>
+      <Poster id="unB0" translation="[32,146]" width="260" height="76"/>
+      <Label id="unL0" translation="[32,146]" width="260" height="76" horizAlign="center" vertAlign="center" text="Assistir agora">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="24"/>
+      </Label>
+      <Poster id="unB1" translation="[308,146]" width="260" height="76"/>
+      <Label id="unL1" translation="[308,146]" width="260" height="76" horizAlign="center" vertAlign="center" text="Ver créditos">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="24"/>
+      </Label>
+    </Group>
+
     <!-- Painel lateral de legendas / áudio -->
     <Group id="picker" visible="false">
       <Rectangle translation="[1336,0]" width="584" height="1080" color="0x0F1118FF"/>

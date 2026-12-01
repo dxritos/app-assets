@@ -27,6 +27,9 @@ sub init()
     m.holdKey = ""
     m.holdTicks = 0
     m.scrubResume = false
+    m.upNext = m.top.findNode("upNext")
+    m.unSel = 0
+    m.unState = ""
     m.retries = 0
     m.retryTimer = m.top.findNode("retryTimer")
     m.retryTimer.observeField("fire", "RetryPlay")
@@ -75,6 +78,9 @@ sub PlayIndex(i as Integer, startAt as Integer)
     m.retries = 0
     m.userPaused = false
     m.scrubResume = false
+    m.unState = ""
+    m.unInfo = invalid
+    m.upNext.visible = false
     item = m.list.getChild(i)
     if item = invalid then return
     m.index = i
@@ -175,6 +181,7 @@ sub OnPosition()
         m.top.findNode("played").width = w
         if m.focus = "timeline" then kh = 30 else kh = 24
         m.top.findNode("knob").translation = [100 + w - kh / 2, 864 - kh / 2]
+        CheckUpNext(cur, dur)
     else
         m.top.findNode("durLbl").text = ""
     end if
@@ -366,6 +373,7 @@ sub Activate(id as String)
     else if id = "audio"
         OpenPicker("audio")
     else if id = "next"
+        LearnCredits()
         SavePos()
         PlayIndex(m.index + 1, 0)
     else if id = "prev"
@@ -636,7 +644,26 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
+    if m.upNext.visible and m.focus <> "timeline"
+        if key = "left" or key = "right"
+            m.unSel = 1 - m.unSel
+            DrawUpNext()
+            return true
+        else if key = "OK"
+            if m.unSel = 0
+                LearnCredits()
+                GoNextFromCard()
+            else
+                DismissUpNext()
+            end if
+            return true
+        else if key = "back"
+            DismissUpNext()
+            return true
+        end if
+    end if
     if key = "back"
+        LearnCredits()
         SavePos()
         return false
     end if
@@ -692,3 +719,125 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     ShowUi("full")
     return true
 end function
+
+' ---------- Créditos / próximo episódio ----------
+' Onde começam os créditos: aprende com o usuário (quanto faltava quando ele
+' pulou para o próximo ou saiu perto do fim) e, sem histórico, estima pela duração.
+function CreditsKey() as String
+    first = m.list.getChild(0)
+    if first = invalid or first.url = invalid then return ""
+    ba = CreateObject("roByteArray")
+    ba.FromAsciiString(first.url)
+    d = CreateObject("roEVPDigest")
+    d.Setup("md5")
+    return "cr_" + Left(d.Process(ba), 12)
+end function
+
+function CreditsSamples() as Object
+    out = []
+    k = CreditsKey()
+    if k = "" then return out
+    for each p in GetPref(k, "").Split(",")
+        if p <> "" then out.Push(Val(p))
+    end for
+    return out
+end function
+
+' { s: segundos antes do fim, learned: veio do histórico }
+function CreditsOffset(dur as Integer) as Object
+    smp = CreditsSamples()
+    if smp.Count() >= 2
+        smp.Sort()
+        sec = Int(smp[Int(smp.Count() / 2)])
+        learned = true
+    else
+        learned = false
+        if dur <= 1800
+            sec = 105
+        else if dur <= 3000
+            sec = 90
+        else
+            sec = 150
+        end if
+    end if
+    if sec > dur / 4 then sec = Int(dur / 4)
+    return { s: sec, learned: learned }
+end function
+
+sub LearnCredits()
+    if m.item = invalid or m.item.shortDescriptionLine2 <> "episode" then return
+    dur = Int(m.video.duration)
+    cur = Int(m.video.position)
+    if dur < 600 then return
+    remain = dur - cur
+    if remain < 15 or remain > 360 or cur < dur * 0.6 then return
+    k = CreditsKey()
+    if k = "" then return
+    smp = CreditsSamples()
+    smp.Push(remain)
+    while smp.Count() > 6
+        smp.Shift()
+    end while
+    txt = ""
+    for each v in smp
+        if txt <> "" then txt = txt + ","
+        txt = txt + Int(v).ToStr()
+    end for
+    SetPref(k, txt)
+end sub
+
+sub CheckUpNext(cur as Integer, dur as Integer)
+    if not HasNext() or dur < 600 then return
+    if m.unInfo = invalid or m.unInfo.dur <> dur then m.unInfo = { dur: dur, off: CreditsOffset(dur) }
+    off = m.unInfo.off
+    start = dur - off.s
+    if cur < start - 5
+        ' voltou para antes dos créditos: pode mostrar de novo
+        if m.unState <> "" then m.unState = ""
+        m.upNext.visible = false
+        return
+    end if
+    if cur < start or m.unState = "dismissed" then return
+    if m.unState = ""
+        m.unState = "shown"
+        m.unStart = cur
+        m.unSel = 0
+        nxt = m.list.getChild(m.index + 1)
+        if nxt <> invalid then m.top.findNode("unTitle").text = nxt.title
+        m.upNext.visible = true
+        DrawUpNext()
+    end if
+    if off.learned and GetPref("autonext", "1") = "1"
+        secsLeft = 10 - (cur - m.unStart)
+        if secsLeft <= 0
+            GoNextFromCard()
+            return
+        end if
+        m.top.findNode("unCount").text = "Começa em " + secsLeft.ToStr() + " s"
+    else
+        m.top.findNode("unCount").text = "Créditos a seguir"
+    end if
+end sub
+
+sub DrawUpNext()
+    for i = 0 to 1
+        if i = m.unSel
+            m.top.findNode("unB" + i.ToStr()).uri = "pkg:/images/btn_on_260.png"
+            m.top.findNode("unL" + i.ToStr()).color = "0x0B0B0CFF"
+        else
+            m.top.findNode("unB" + i.ToStr()).uri = "pkg:/images/btn_off_260.png"
+            m.top.findNode("unL" + i.ToStr()).color = "0xFFFFFFFF"
+        end if
+    end for
+end sub
+
+sub DismissUpNext()
+    m.unState = "dismissed"
+    m.upNext.visible = false
+end sub
+
+sub GoNextFromCard()
+    m.upNext.visible = false
+    SavePos()
+    PlayIndex(m.index + 1, 0)
+end sub
