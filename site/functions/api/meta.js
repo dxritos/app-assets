@@ -13,14 +13,15 @@ export async function onRequestGet({ request, env }) {
   const { title, year } = cleanTitle(q.get('title') || '');
   if (title.length < 2) return fail('Título inválido.');
 
+  const season = type === 'tv' ? Number(q.get('season')) || 0 : 0;
   const d = await db(env);
   await d.prepare('CREATE TABLE IF NOT EXISTS meta_cache (k TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)').run();
-  const k = `${type}|${title.toLowerCase()}|${year}`;
+  const k = `${type}|${title.toLowerCase()}|${year}${season ? '|s' + season : ''}`;
   const c = await d.prepare('SELECT at, data FROM meta_cache WHERE k = ?').bind(k).first();
   if (c && now() - c.at < TTL) return json(JSON.parse(c.data));
 
   let data = { found: false };
-  try { data = await lookup(env, type, title, year); } catch (e) { console.error(e); return fail('TMDB indisponível.', 502); }
+  try { data = season ? await lookupSeason(env, title, year, season) : await lookup(env, type, title, year); } catch (e) { console.error(e); return fail('TMDB indisponível.', 502); }
   await d.prepare('INSERT INTO meta_cache (k, at, data) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET at = excluded.at, data = excluded.data')
     .bind(k, now(), JSON.stringify(data)).run();
   return json(data);
@@ -77,4 +78,22 @@ async function lookup(env, type, title, year) {
     poster: det.poster_path ? `https://image.tmdb.org/t/p/w500${det.poster_path}` : '',
     backdrop: det.backdrop_path ? `https://image.tmdb.org/t/p/w1280${det.backdrop_path}` : '',
   };
+}
+
+// Episódios de uma temporada: imagem (cena), sinopse e duração de cada um
+async function lookupSeason(env, title, year, season) {
+  let s = await tmdb(env, '/search/tv', { query: title, language: 'pt-BR', first_air_date_year: year });
+  if ((!s.results || !s.results.length) && year) s = await tmdb(env, '/search/tv', { query: title, language: 'pt-BR' });
+  const hit = s.results && s.results[0];
+  if (!hit) return { found: false };
+  let se;
+  try { se = await tmdb(env, `/tv/${hit.id}/season/${season}`, { language: 'pt-BR' }); } catch { return { found: false }; }
+  const episodes = (se.episodes || []).map((e) => ({
+    n: e.episode_number,
+    name: e.name || '',
+    overview: e.overview || '',
+    runtime: e.runtime || 0,
+    still: e.still_path ? `https://image.tmdb.org/t/p/w300${e.still_path}` : '',
+  }));
+  return { found: true, season, episodes };
 }

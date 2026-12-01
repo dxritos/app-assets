@@ -33,7 +33,9 @@ sub ExecRequest()
 
     else if req.cmd = "meta"
         ut = CreateObject("roUrlTransfer")
-        txt = HttpGet(ApiBase() + "/api/meta?mac=" + ut.Escape(req.mac) + "&key=" + req.key + "&type=" + req.kind + "&title=" + ut.Escape(req.title), 15000)
+        extra = ""
+        if req.season <> invalid then extra = "&season=" + S(req.season)
+        txt = HttpGet(ApiBase() + "/api/meta?mac=" + ut.Escape(req.mac) + "&key=" + req.key + "&type=" + req.kind + "&title=" + ut.Escape(req.title) + extra, 15000)
         j = invalid
         if txt <> invalid and m.lastCode = 200 then j = ParseJson(txt)
         if type(j) = "roAssociativeArray" and j.found = true
@@ -139,6 +141,7 @@ function BuildEpisodes(j as Object, c as Object) as Object
         if type(list) = "roArray" and list.Count() > 0
             season = root.CreateChild("ContentNode")
             season.title = "Temporada " + num.ToStr()
+            season.id = num.ToStr()
             for each e in list
                 ext = S(e.container_extension)
                 if ext = "" then ext = "mp4"
@@ -150,11 +153,13 @@ function BuildEpisodes(j as Object, c as Object) as Object
                 if rx.IsMatch(t) then t = rx.Replace(t, "")
                 if t = "" then t = "Episódio " + S(e.episode_num)
                 it.title = "E" + S(e.episode_num) + "  ·  " + t
+                it.addFields({ epNum: S(e.episode_num), epName: t, epPlot: "" })
                 it.url = c.dns + "/series/" + c.user + "/" + c.pass + "/" + it.id + "." + ext
                 it.streamFormat = FormatFor("x." + ext)
                 if type(e.info) = "roAssociativeArray"
                     it.HDPosterUrl = S(e.info.movie_image)
                     it.Length = S(e.info.duration_secs).ToInt()
+                    it.epPlot = S(e.info.plot)
                 end if
             end for
         end if

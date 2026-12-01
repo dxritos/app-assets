@@ -58,13 +58,13 @@ sub OnInfo(ev as Object)
     end if
     d = res.data
     m.top.findNode("plot").text = d.plot
-    if d.plot = "" then m.metaTask = RunTask({ cmd: "meta", kind: "tv", title: m.top.params.title, mac: GetDeviceMac(), key: GetDeviceKey() }, "OnMeta")
-    meta = []
-    if d.year <> "" then meta.Push(d.year)
-    if d.genre <> "" then meta.Push(d.genre)
+    m.serverBackdrop = (m.top.params.poster <> invalid and m.top.params.poster <> "")
+    ' nota e imagem de fundo da série (TMDB)
+    m.metaTask = RunTask({ cmd: "meta", kind: "tv", title: m.top.params.title, mac: GetDeviceMac(), key: GetDeviceKey() }, "OnMeta")
+    m.info = d
     root = ev.getRoSGNode().content
-    meta.Push(root.getChildCount().ToStr() + " temporada(s)")
-    m.top.findNode("meta").text = meta.Join("   ·   ")
+    m.root = root
+    UpdateMeta()
     if root.getChildCount() = 0
         m.status.text = "Nenhum episódio disponível."
         return
@@ -84,6 +84,7 @@ sub OnInfo(ev as Object)
     m.seasons.content = root
     m.seasons.jumpToItem = tgt.s
     m.episodes.content = root.getChild(tgt.s)
+    FillSeason(root.getChild(tgt.s))
     m.episodes.jumpToItem = tgt.e
     if tgt.any then m.area = "episodes"
     UpdateEpHeader()
@@ -97,9 +98,8 @@ sub ApplyWatched()
     m.seenCount = 0
     for each season in m.root.getChildren(-1, 0)
         for each ep in season.getChildren(-1, 0)
-            if not ep.hasField("epRight") then ep.addFields({ epState: "", epPct: 0.0, epRight: "" })
+            if not ep.hasField("epLeft") then ep.addFields({ epState: "", epPct: 0.0, epLeft: "" })
             st = "" : pct = 0.0 : right = ""
-            if ep.Length > 0 then right = Int((ep.Length + 30) / 60).ToStr() + " min"
             ri = LoadResumeInfo(ep.url)
             if seen[WatchedKey(ep.url)] = true
                 st = "w"
@@ -113,10 +113,10 @@ sub ApplyWatched()
                     if left < 1 then left = 1
                     right = "Restam " + left.ToStr() + " min"
                 else
-                    right = "Continuar"
+                    right = "Continuar de onde parou"
                 end if
             end if
-            ep.setFields({ epState: st, epPct: pct, epRight: right })
+            ep.setFields({ epPct: pct, epLeft: right, epState: st })
         end for
     end for
 end sub
@@ -151,6 +151,7 @@ sub OnSeasonFocused()
     end for
     season.shortDescriptionLine1 = "sel"
     m.episodes.content = season
+    FillSeason(season)
     UpdateEpHeader()
 end sub
 
@@ -189,11 +190,59 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     return false
 end function
 
-' Série sem sinopse no servidor: completa com o TMDB
+' Série: nota, ano/gênero e imagem de fundo do TMDB
 sub OnMeta(ev as Object)
     r = ev.getData()
     if not r.ok then return
     t = r.data
-    if m.top.findNode("plot").text = "" then m.top.findNode("plot").text = S(t.overview)
     if S(t.backdrop) <> "" then m.top.findNode("backdrop").uri = t.backdrop
+    m.tmdb = t
+    UpdateMeta()
+end sub
+
+sub UpdateMeta()
+    parts = []
+    t = m.tmdb
+    if m.info <> invalid and m.info.year <> "" then parts.Push(m.info.year) else if t <> invalid and S(t.year) <> "" then parts.Push(t.year)
+    if m.info <> invalid and m.info.genre <> "" then parts.Push(m.info.genre) else if t <> invalid and S(t.genres) <> "" then parts.Push(t.genres)
+    if t <> invalid and t.rating <> invalid and t.rating > 0 then parts.Push("★ " + Str(t.rating).Trim().Replace(".", ","))
+    if m.root <> invalid
+        n = m.root.getChildCount()
+        if n = 1 then parts.Push("1 temporada") else parts.Push(n.ToStr() + " temporadas")
+    end if
+    m.top.findNode("meta").text = parts.Join("  ·  ")
+end sub
+
+' Episódios sem imagem/sinopse/duração: completa a temporada com o TMDB (uma vez por temporada)
+sub FillSeason(season as Object)
+    if season = invalid or season.id = "" then return
+    if m.filled = invalid then m.filled = {}
+    if m.filled[season.id] = true then return
+    need = false
+    for each ep in season.getChildren(-1, 0)
+        if ep.HDPosterUrl = "" or (ep.hasField("epPlot") and ep.epPlot = "") then need = true
+    end for
+    m.filled[season.id] = true
+    if not need then return
+    m.seasonFill = season
+    m.seasonTask = RunTask({ cmd: "meta", kind: "tv", season: season.id, title: m.top.params.title, mac: GetDeviceMac(), key: GetDeviceKey() }, "OnSeasonMeta")
+end sub
+
+sub OnSeasonMeta(ev as Object)
+    r = ev.getData()
+    if not r.ok or m.seasonFill = invalid then return
+    byNum = {}
+    for each e in r.data.episodes
+        byNum[S(e.n)] = e
+    end for
+    for each ep in m.seasonFill.getChildren(-1, 0)
+        if ep.hasField("epNum")
+            e = byNum[ep.epNum]
+            if e <> invalid
+                if ep.Length = 0 and e.runtime <> invalid and e.runtime > 0 then ep.Length = e.runtime * 60
+                if ep.epPlot = "" then ep.epPlot = S(e.overview)
+                if ep.HDPosterUrl = "" then ep.HDPosterUrl = S(e.still)
+            end if
+        end if
+    end for
 end sub
