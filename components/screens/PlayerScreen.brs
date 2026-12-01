@@ -90,6 +90,7 @@ sub PlayIndex(i as Integer, startAt as Integer)
     if item = invalid then return
     m.index = i
     m.item = item
+    if type(m.cw) = "roAssociativeArray" then RecordRecent(item, i)
     if startAt < 0 then startAt = LoadResume(item.url)
     m.pendingSeek = startAt
     c = CreateObject("roSGNode", "ContentNode")
@@ -955,4 +956,23 @@ sub ToggleTech()
     t = m.top.findNode("tech")
     t.video = m.video
     t.open = not t.open
+end sub
+
+' Guarda o que está tocando para a fileira "Continuar assistindo" da Home
+sub RecordRecent(item as Object, i as Integer)
+    if m.cw.kind = "vod"
+        PushRecent({ k: "vod", c: m.cw.compact, t: item.title, img: item.HDPosterUrl, u: item.url })
+    else if m.cw.kind = "series"
+        f = m.cw.compact.Split(Chr(1))
+        st = item.title
+        if f.Count() > 0 then st = f[0]
+        img = item.HDPosterUrl
+        if img = "" and f.Count() > 1 then img = f[1]
+        e = ""
+        if item.hasField("epNum")
+            e = "E" + item.epNum
+            if m.list.id <> "" then e = "T" + m.list.id + " · " + e
+        end if
+        PushRecent({ k: "series", c: m.cw.compact, t: st, img: img, u: item.url, e: e })
+    end if
 end sub

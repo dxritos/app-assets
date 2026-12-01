@@ -664,6 +664,30 @@ sub SaveCwList(kind as String, list as Object)
     sec.Flush()
 end sub
 
+' ---------- Recentes da Home (canais, filmes e episódios juntos) ----------
+function LoadRecent() as Object
+    sec = CreateObject("roRegistrySection", "playtv")
+    k = FavKey("recent")
+    if sec.Exists(k)
+        j = ParseJson(sec.Read(k))
+        if type(j) = "roArray" then return j
+    end if
+    return []
+end function
+
+' r = { k: live|vod|series, c: compacto, t: título, img, u: url do vídeo, e: "S1 · E4" }
+sub PushRecent(r as Object)
+    if r.c = invalid or r.c = "" or IsAdultName(r.c) then return
+    id = r.k + "|" + FavIdOf(r.c)
+    out = [r]
+    for each x in LoadRecent()
+        if x.k + "|" + FavIdOf(x.c) <> id and out.Count() < 12 then out.Push(x)
+    end for
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Write(FavKey("recent"), FormatJson(out))
+    sec.Flush()
+end sub
+
 ' Coloca no topo (mais recente primeiro); máximo 20
 sub PushCw(kind as String, compact as String)
     if compact = "" or IsAdultName(compact) then return

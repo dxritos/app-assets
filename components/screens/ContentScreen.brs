@@ -606,6 +606,7 @@ sub StartChannel(list as Object, idx as Integer)
     if item = invalid then return
     if not ItemIsAdult(item.description)
         PushCw(m.kind, item.description)
+        if m.kind = "live" then PushRecent({ k: "live", c: item.description, t: item.title, img: item.HDPosterUrl })
         if m.cats.content <> invalid then m.cats.content.getChild(3).description = LoadCw(m.kind).Count().ToStr()
     end if
     if m.playList <> invalid

@@ -14,6 +14,9 @@ sub init()
     AddTile(root, "settings", "Configurações", "Conta, listas e mais")
     m.tiles.content = root
     m.tiles.observeField("itemSelected", "OnSelect")
+    m.area = "tiles"
+    m.cwSel = 0
+    m.cwOff = 0
 end sub
 
 sub AddTile(root as Object, id as String, title as String, desc as String)
@@ -76,7 +79,10 @@ sub UpdateExpiry()
     end if
     lbl = m.top.findNode("expLbl")
     lbl.text = t
-    m.top.findNode("expBg").width = lbl.boundingRect().width + 62
+    bw = lbl.boundingRect().width + 62
+    m.top.findNode("expBg").width = bw
+    ' fica logo abaixo do relógio (não disputa espaço com a fileira)
+    eb.translation = [1842 - bw, 148]
     eb.visible = true
 end sub
 
@@ -91,8 +97,168 @@ sub UpdateGreeting()
 end sub
 
 sub OnActive()
-    if m.top.active then m.tiles.setFocus(true)
+    if m.top.active
+        LoadCwRow()
+        if m.area = "cw" and m.cwItems.Count() > 0
+            m.global.focusArea = "home_cw"
+            m.top.setFocus(true)
+        else
+            SetTiles()
+        end if
+    end if
 end sub
+
+' ---------- Continuar assistindo ----------
+sub LoadCwRow()
+    m.cwItems = LoadRecent()
+    has = m.cwItems.Count() > 0
+    m.top.findNode("cwRow").visible = has
+    ' com a fileira, os cards de cima ficam mais baixos e o título sobe
+    if has
+        m.top.findNode("greet").translation = [80, 170]
+        m.top.findNode("greetSub").translation = [80, 246]
+        m.tiles.translation = [80, 300]
+        m.tiles.itemSize = [400, 360]
+    else
+        m.top.findNode("greet").translation = [80, 230]
+        m.top.findNode("greetSub").translation = [80, 310]
+        m.tiles.translation = [80, 410]
+        m.tiles.itemSize = [400, 460]
+        m.area = "tiles"
+    end if
+    if m.cwSel >= m.cwItems.Count() then m.cwSel = 0 : m.cwOff = 0
+    DrawCw()
+end sub
+
+sub SetTiles()
+    m.area = "tiles"
+    m.global.focusArea = "tiles"
+    m.tiles.setFocus(true)
+    DrawCw()
+end sub
+
+function MkFont(uri as String, size as Integer) as Object
+    f = CreateObject("roSGNode", "Font")
+    f.uri = uri
+    f.size = size
+    return f
+end function
+
+sub DrawCw()
+    g = m.top.findNode("cwCards")
+    g.removeChildrenIndex(g.getChildCount(), 0)
+    if m.cwItems = invalid then return
+    VIS = 5
+    if m.cwSel < m.cwOff then m.cwOff = m.cwSel
+    if m.cwSel >= m.cwOff + VIS then m.cwOff = m.cwSel - VIS + 1
+    for i = 0 to VIS - 1
+        idx = m.cwOff + i
+        if idx >= m.cwItems.Count() then exit for
+        r = m.cwItems[idx]
+        x = i * 348
+        bg = g.createChild("Rectangle")
+        bg.translation = [x, 0] : bg.width = 320 : bg.height = 180 : bg.color = "0x1A1D27FF"
+        img = g.createChild("Poster")
+        img.translation = [x, 0] : img.width = 320 : img.height = 180 : img.uri = S(r.img)
+        img.loadWidth = 320 : img.loadHeight = 180
+        if r.k = "live"
+            img.loadDisplayMode = "scaleToFit"
+            img.translation = [x + 60, 30] : img.width = 200 : img.height = 120
+        else
+            img.loadDisplayMode = "scaleToZoom"
+        end if
+        sub2 = ""
+        tag = ""
+        if r.k = "live"
+            tag = "AO VIVO"
+            sub2 = "Canal ao vivo"
+        else
+            if r.k = "vod" then tag = "Filme" else tag = S(r.e)
+            ri = LoadResumeInfo(S(r.u))
+            if ri.pos > 0 and ri.dur > 0
+                pct = ri.pos / ri.dur
+                tr = g.createChild("Rectangle")
+                tr.translation = [x + 14, 164] : tr.width = 292 : tr.height = 5 : tr.color = "0xFFFFFF40"
+                fl = g.createChild("Rectangle")
+                fl.translation = [x + 14, 164] : fl.width = Int(292 * pct) : fl.height = 5 : fl.color = "0xE5484DFF"
+                left = Int((ri.dur - ri.pos + 30) / 60)
+                if left >= 60 then sub2 = "Restam " + Int(left / 60).ToStr() + "h " + TwoDigits(left mod 60) + "min" else sub2 = "Restam " + left.ToStr() + " min"
+            else if r.k = "series"
+                sub2 = "Próximo episódio"
+            else
+                sub2 = "Assistir de novo"
+            end if
+        end if
+        mk = g.createChild("Poster")
+        mk.translation = [x, 0] : mk.width = 320 : mk.height = 180 : mk.uri = "pkg:/images/cw_mask.png"
+        if tag <> ""
+            tb = g.createChild("Rectangle")
+            tw = 24 + Len(tag) * 11
+            tb.translation = [x + 12, 12] : tb.width = tw : tb.height = 30
+            if r.k = "live" then tb.color = "0xFF4D6DFF" else tb.color = "0x000000A0"
+            tl = g.createChild("Label")
+            tl.translation = [x + 12, 12] : tl.width = tw : tl.height = 30 : tl.horizAlign = "center" : tl.vertAlign = "center"
+            tl.text = tag : tl.color = "0xFFFFFFFF" : tl.font = MkFont("pkg:/fonts/Poppins-SemiBold.ttf", 16)
+        end if
+        focused = (m.area = "cw" and idx = m.cwSel)
+        if focused
+            rg = g.createChild("Poster")
+            rg.translation = [x, 0] : rg.width = 320 : rg.height = 180 : rg.uri = "pkg:/images/cw_ring.png"
+        end if
+        t = g.createChild("Label")
+        t.translation = [x, 192] : t.width = 320 : t.text = S(r.t)
+        if focused then t.color = "0xFFFFFFFF" else t.color = "0xD8DCE6FF"
+        t.font = MkFont("pkg:/fonts/Poppins-SemiBold.ttf", 22)
+        s2 = g.createChild("Label")
+        s2.translation = [x, 224] : s2.width = 320 : s2.text = sub2 : s2.color = "0x8A90A2FF"
+        s2.font = MkFont("pkg:/fonts/Inter-Regular.otf", 19)
+    end for
+end sub
+
+sub OpenCw()
+    r = m.cwItems[m.cwSel]
+    if r.k = "live"
+        Navigate({ action: "push", screen: "ContentScreen", params: { kind: "live", playCompact: r.c } })
+    else if r.k = "vod"
+        list = BuildNodesFrom([r.c], "vod")
+        Navigate({ action: "push", screen: "PlayerScreen", params: { list: list, index: 0, startAt: -1, cw: { kind: "vod", compact: r.c } } })
+    else
+        f = r.c.Split(Chr(1))
+        while f.Count() < 6
+            f.Push("")
+        end while
+        Navigate({ action: "push", screen: "EpisodesScreen", params: { seriesId: f[5], title: f[0], poster: f[1], compact: r.c, autoplay: true } })
+    end if
+end sub
+
+function onKeyEvent(key as String, press as Boolean) as Boolean
+    if not press then return false
+    if m.area = "tiles" and key = "down" and m.cwItems <> invalid and m.cwItems.Count() > 0
+        m.area = "cw"
+        m.global.focusArea = "home_cw"
+        m.top.setFocus(true)
+        if m.cwSel < m.cwOff then m.cwSel = m.cwOff
+        DrawCw()
+        return true
+    end if
+    if m.area = "cw"
+        if key = "up" or key = "back"
+            SetTiles()
+            return true
+        else if key = "left"
+            if m.cwSel > 0 then m.cwSel = m.cwSel - 1 : DrawCw()
+            return true
+        else if key = "right"
+            if m.cwSel < m.cwItems.Count() - 1 then m.cwSel = m.cwSel + 1 : DrawCw()
+            return true
+        else if key = "OK"
+            OpenCw()
+            return true
+        end if
+        return true
+    end if
+    return false
+end function
 
 sub OnSelect()
     id = m.tiles.content.getChild(m.tiles.itemSelected).id

@@ -87,6 +87,11 @@ sub OnInfo(ev as Object)
     FillSeason(root.getChild(tgt.s))
     m.episodes.jumpToItem = tgt.e
     if tgt.any then m.area = "episodes"
+    if m.top.params.autoplay = true and m.autoplayed <> true
+        m.autoplayed = true
+        m.played = true
+        Navigate({ action: "push", screen: "PlayerScreen", params: { list: root.getChild(tgt.s), index: tgt.e, startAt: -1, cw: CwInfo() } })
+    end if
     UpdateEpHeader()
     SetArea(m.area)
 end sub

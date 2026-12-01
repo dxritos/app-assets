@@ -28,11 +28,18 @@
     <Label id="greet" translation="[80,230]" color="0xFFFFFFFF">
       <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="60"/>
     </Label>
-    <Label translation="[80,310]" text="O que você quer assistir hoje?" color="0x8A93A6FF">
+    <Label id="greetSub" translation="[80,310]" text="O que você quer assistir hoje?" color="0x8A93A6FF">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="32"/>
     </Label>
     <MarkupGrid id="tiles" translation="[80,410]" itemComponentName="HomeTile" horizFocusAnimationStyle="floatingFocus" vertFocusAnimationStyle="floatingFocus"
       numColumns="4" numRows="1" itemSize="[400,460]" itemSpacing="[40,0]" drawFocusFeedback="false"/>
+    <!-- Continuar assistindo (canais, filmes e episódios) -->
+    <Group id="cwRow" translation="[80,700]" visible="false">
+      <Label text="Continuar assistindo" color="0xFFFFFFFF">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="26"/>
+      </Label>
+      <Group id="cwCards" translation="[0,48]"/>
+    </Group>
     <!-- Aviso de vencimento da lista (até 7 dias antes) -->
     <Group id="expBox" translation="[80,920]" visible="false">
       <Poster id="expBg" uri="pkg:/images/pill_glass.9.png" height="48"/>
