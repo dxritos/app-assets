@@ -7,7 +7,7 @@ export async function onRequestDelete({ request, env }) {
   const a = await deviceAuth(env, request, q.get('mac'), q.get('key') || '');
   if (a.error) return a.error;
   const d = await db(env);
-  await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'diag', 'devices']
+  await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'diag', 'device_status', 'devices']
     .map((t) => d.prepare(`DELETE FROM ${t} WHERE mac = ?`).bind(a.mac)));
   return json({ ok: true });
 }

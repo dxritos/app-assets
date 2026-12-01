@@ -86,9 +86,12 @@ export async function onRequestGet({ request, env }) {
         (SELECT MAX(created_at) FROM backups b WHERE b.mac = dv.mac) AS last_backup,
         (SELECT COUNT(*) FROM backups b WHERE b.mac = dv.mac) AS backups,
         (SELECT COUNT(*) FROM restores r WHERE r.mac = dv.mac) AS pending,
-        (SELECT COUNT(*) FROM diag g WHERE g.mac = dv.mac AND g.at > strftime('%s','now') - 86400) AS errors24
+        (SELECT COUNT(*) FROM diag g WHERE g.mac = dv.mac AND g.at > strftime('%s','now') - 86400) AS errors24,
+        (SELECT at FROM device_status st WHERE st.mac = dv.mac) AS status_at,
+        (SELECT data FROM device_status st WHERE st.mac = dv.mac) AS status
       FROM devices dv LEFT JOIN device_meta m ON m.mac = dv.mac ORDER BY dv.last_seen DESC`).all();
-    return json({ devices: results });
+    for (const r of results) { try { r.status = r.status ? JSON.parse(r.status) : null; } catch { r.status = null; } }
+    return json({ devices: results, now: now() });
   }
 
   const mac = normalizeMac(q.get('mac'));
@@ -226,7 +229,7 @@ export async function onRequestPost({ request, env }) {
   if (body.action === 'devicedel') {
     const mac = normalizeMac(body.mac);
     if (!mac) return fail('Aparelho inválido.');
-    await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'diag', 'devices']
+    await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'diag', 'device_status', 'devices']
       .map((t) => d.prepare(`DELETE FROM ${t} WHERE mac = ?`).bind(mac)));
     return json({ ok: true });
   }

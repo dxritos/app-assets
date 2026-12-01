@@ -11,6 +11,7 @@ sub init()
     m.global.addField("backupNow", "boolean", true)
     m.global.addField("diag", "array", true)
     m.global.addField("backupState", "string", true)
+    m.global.addField("nowPlaying", "assocarray", false)
     m.loginTimer = m.top.findNode("loginTimer")
     m.loginTimer.observeField("fire", "OnLoginTimeout")
     m.remTimer = CreateObject("roSGNode", "Timer")
@@ -412,6 +413,7 @@ end sub
 
 sub CheckBackup()
     SendDiag()
+    SendStatus()
     if m.global.backupNow = true
         m.global.backupNow = false
         m.bkForce = true
@@ -470,4 +472,40 @@ sub OnDiagSent(ev as Object)
         out.Push(q[i])
     end for
     m.global.diag = out
+end sub
+
+' ---------- Status ao vivo (painel) ----------
+' A cada 60 s, ou na hora em que muda a tela / o que está tocando.
+function CurrentScreenName() as String
+    if m.stack.Count() = 0 then return ""
+    top = m.stack.Peek()
+    t = top.subtype()
+    if t = "HomeScreen" then return "home"
+    if t = "SettingsScreen" then return "settings"
+    if t = "EpisodesScreen" then return "episodes"
+    if t = "DetailsScreen" then return "details"
+    if t = "DeviceScreen" then return "device"
+    if t = "PlayerScreen" then return "player"
+    if t = "ContentScreen" and top.params <> invalid then return S(top.params.kind)
+    return ""
+end function
+
+sub SendStatus()
+    if m.statusTask <> invalid then return
+    np = m.global.nowPlaying
+    if np = invalid or np.t = invalid or np.t = "" then np = invalid
+    scr = CurrentScreenName()
+    sig = scr
+    if np <> invalid then sig = sig + "|" + S(np.t) + "|" + S(np.paused)
+    if m.stClock = invalid then m.stClock = CreateObject("roTimespan") : m.stLast = -999999
+    elapsed = m.stClock.TotalMilliseconds() - m.stLast
+    if sig = m.stSig and elapsed < 60000 then return
+    m.stSig = sig
+    m.stLast = m.stClock.TotalMilliseconds()
+    v = CreateObject("roAppInfo").GetVersion()
+    m.statusTask = RunTask({ cmd: "status", mac: GetDeviceMac(), key: GetDeviceKey(), screen: scr, playing: np, version: v }, "OnStatusSent")
+end sub
+
+sub OnStatusSent(ev as Object)
+    m.statusTask = invalid
 end sub

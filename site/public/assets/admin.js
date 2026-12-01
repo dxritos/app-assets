@@ -54,17 +54,20 @@ $('#login-form').addEventListener('submit', async (e) => {
 $('#logout').addEventListener('click', async () => { await api('POST', null, { action: 'logout' }).catch(() => {}); show('login'); });
 $('#refresh').addEventListener('click', load);
 
-async function load() {
-  loadExpiry(false); loadFailures(); loadLog();
+async function load(quiet) {
+  if (!quiet) { loadExpiry(false); loadFailures(); loadLog(); }
   try {
-    devices = (await api('GET', { action: 'devices' })).devices;
-    $('#dev-count').textContent = `${devices.length} aparelho(s)`;
+    const rd = await api('GET', { action: 'devices' });
+    devices = rd.devices;
+    if (rd.now) clockSkew = rd.now - Date.now() / 1000;
+    const on = devices.filter(isOnline).length;
+    $('#dev-count').textContent = `${devices.length} aparelho(s) · ${on} online agora`;
     $('#dev-list').innerHTML = devices.map((d, i) => `
       <button class="dev" data-i="${i}" type="button">
         <span class="dev-ic">${icon(d.kind)}</span>
         <span><span class="dev-name">${esc(nameOf(d))}</span>${d.pending ? '<span class="tag tag-pend">restauração pendente</span>' : ''}${d.errors24 ? `<span class="tag tag-none">${d.errors24} erro(s) em 24 h</span>` : ''}
-          <span class="dev-sub mono">${esc(d.mac)}${d.model ? ' · ' + esc(d.model) : ''}</span></span>
-        <span class="dev-meta">Visto <b>${ago(d.last_seen)}</b><br>${d.lists} lista(s) · backup ${d.last_backup ? '<b>' + ago(d.last_backup) + '</b>' : '<span class="tag tag-none">nenhum</span>'}</span>
+          <span class="dev-sub mono">${esc(d.mac)}${d.model ? ' · ' + esc(d.model) : ''}</span>${nowLine(d)}</span>
+        <span class="dev-meta">${onlineTag(d)}<br>${d.lists} lista(s) · backup ${d.last_backup ? '<b>' + ago(d.last_backup) + '</b>' : '<span class="tag tag-none">nenhum</span>'}</span>
       </button>`).join('') || '<p class="muted">Nenhum aparelho ainda. Abra o NexoTV na TV para ele aparecer aqui.</p>';
     document.querySelectorAll('.dev').forEach((b) => b.addEventListener('click', () => openDev(devices[+b.dataset.i])));
   } catch (err) {
@@ -146,6 +149,31 @@ $('#do-copy').addEventListener('click', async () => {
   catch (err) { msg($('#dlg-msg'), err.message, 'err'); }
 });
 
+// ---- Status ao vivo ----
+const ONLINE_S = 150;
+const isOnline = (d) => d.status_at && (srvNow() - d.status_at) < ONLINE_S;
+let clockSkew = 0;
+const srvNow = () => Date.now() / 1000 + clockSkew;
+function onlineTag(d) {
+  if (isOnline(d)) return '<span class="st st-on">● Online</span>';
+  return `<span class="st st-off">● Offline</span> <span class="muted">visto ${ago(d.status_at || d.last_seen)}</span>`;
+}
+const SCREENS = { home: 'Na tela inicial', live: 'Navegando em TV ao vivo', vod: 'Navegando em Filmes', series: 'Navegando em Séries', settings: 'Em Configurações', episodes: 'Escolhendo episódio', details: 'Vendo detalhes de um filme', guide: 'No guia de programação', device: 'Na tela de ativação' };
+function nowLine(d) {
+  if (!isOnline(d) || !d.status) return '';
+  const p = d.status.playing;
+  if (p) {
+    const kind = p.k === 'live' ? 'Ao vivo' : p.k === 'episode' ? 'Série' : 'Filme';
+    let prog = '';
+    if (p.dur > 0) { const pct = Math.min(100, Math.round((p.pos / p.dur) * 100)); prog = `<span class="np-bar"><i style="width:${pct}%"></i></span><span class="muted">${fmtDur(p.pos)} de ${fmtDur(p.dur)}</span>`; }
+    return `<span class="np"><span class="np-tag ${p.k === 'live' ? 'live' : ''}">${p.paused ? 'Pausado' : kind}</span> <b>${esc(p.t)}</b>${p.s ? ' <span class="muted">· ' + esc(p.s) + '</span>' : ''}${prog}</span>`;
+  }
+  return `<span class="np muted">${esc(SCREENS[d.status.screen] || 'Com o app aberto')}</span>`;
+}
+const fmtDur = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`; };
+// atualiza sozinho enquanto a página estiver aberta
+setInterval(() => { if (!document.hidden && !$('#view-panel').hidden && !$('#dlg').open) load(true); }, 30000);
+
 // ---- Listas ----
 function listForm(l) {
   $('#list-form').hidden = false;
@@ -203,7 +231,7 @@ async function loadExpiry(refresh) {
         if (!x.canCheck) vence = '<span class="muted">Lista M3U sem dados da conta</span>';
         else if (x.ok) { const dl = daysLeft(x.exp); vence = `<span class="days ${dl.c}">${dl.t}</span>`; data = x.exp ? new Date(x.exp * 1000).toLocaleDateString('pt-BR') : '—'; con = `${x.active}/${x.max || '∞'}`; }
         else if (x.error) vence = `<span class="err-txt">${esc(x.error)}</span>`;
-        return `<tr><td>${esc(x.name)}</td><td>${esc(x.device)}</td><td class="mono">${esc(x.host || '—')}</td><td>${vence}</td><td>${data}</td><td class="num">${con}</td></tr>`;
+        return `<tr><td class="main">${esc(x.name)}</td><td data-l="Aparelho">${esc(x.device)}</td><td data-l="Servidor" class="mono">${esc(x.host || '—')}</td><td data-l="Vence em">${vence}</td><td data-l="Data">${data}</td><td data-l="Conexões" class="num">${con}</td></tr>`;
       }).join('')}</tbody></table>` : '<p class="empty">Nenhuma lista cadastrada.</p>';
     const last = Math.max(0, ...r.lists.map((x) => x.checked_at || 0));
     $('#exp-sub').textContent = last ? `Consultado direto nos servidores das listas · última verificação ${ago(last)}.` : 'Consultado direto nos servidores das listas.';
@@ -217,7 +245,7 @@ async function loadFailures() {
   try {
     const r = await api('GET', { action: 'failures', days: $('#fail-days').value });
     $('#fail-list').innerHTML = r.rows.length ? `<table class="tbl"><thead><tr><th>Canal</th><th>Lista</th><th>Aparelho</th><th class="num">Quedas</th><th>Última</th></tr></thead><tbody>
-      ${r.rows.map((x) => `<tr><td>${esc(x.channel)}</td><td>${esc(x.list)}</td><td>${esc(x.device)}</td><td class="num">${x.n}</td><td>${x.at ? fmt(x.at) : '—'}</td></tr>`).join('')}</tbody></table>`
+      ${r.rows.map((x) => `<tr><td class="main">${esc(x.channel)}</td><td data-l="Lista">${esc(x.list)}</td><td data-l="Aparelho">${esc(x.device)}</td><td data-l="Quedas" class="num">${x.n}</td><td data-l="Última">${x.at ? fmt(x.at) : '—'}</td></tr>`).join('')}</tbody></table>`
       : '<p class="empty">Nenhum canal caiu nesse período.</p>';
   } catch { $('#fail-list').innerHTML = ''; }
 }
@@ -228,7 +256,7 @@ async function loadLog() {
   try {
     const r = await api('GET', { action: 'log' });
     $('#log-list').innerHTML = r.log.length ? `<table class="tbl"><thead><tr><th></th><th>Quando</th><th>IP</th><th>País</th><th>Navegador</th></tr></thead><tbody>
-      ${r.log.map((x) => `<tr><td class="${x.ok ? 'ok-dot' : 'bad-dot'}">${x.ok ? '✓ entrou' : '✕ senha errada'}</td><td>${fmt(x.at)}</td><td class="mono">${esc(x.ip)}</td><td>${esc(x.country)}</td><td>${esc(browserOf(x.ua))}</td></tr>`).join('')}</tbody></table>`
+      ${r.log.map((x) => `<tr><td class="main ${x.ok ? 'ok-dot' : 'bad-dot'}">${x.ok ? '✓ entrou' : '✕ senha errada'}</td><td data-l="Quando">${fmt(x.at)}</td><td data-l="IP" class="mono">${esc(x.ip)}</td><td data-l="País">${esc(x.country || '—')}</td><td data-l="Navegador">${esc(browserOf(x.ua))}</td></tr>`).join('')}</tbody></table>`
       : '<p class="empty">Sem registros.</p>';
   } catch { $('#log-list').innerHTML = ''; }
 }

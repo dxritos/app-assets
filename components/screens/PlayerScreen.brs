@@ -65,6 +65,7 @@ sub OnActive()
         m.saveTimer.control = "stop"
         m.video.control = "stop"
         m.global.videoBusy = false
+        m.global.nowPlaying = {}
     end if
 end sub
 
@@ -91,6 +92,7 @@ sub PlayIndex(i as Integer, startAt as Integer)
     if item = invalid then return
     m.index = i
     m.item = item
+    SetNowPlaying(0, 0, false)
     if type(m.cw) = "roAssociativeArray" then RecordRecent(item, i)
     if startAt < 0 then startAt = LoadResume(item.url)
     m.pendingSeek = startAt
@@ -114,6 +116,7 @@ end sub
 sub OnState()
     st = m.video.state
     m.global.videoBusy = (st = "playing" or st = "buffering" or st = "paused")
+    if m.item <> invalid and (st = "paused" or st = "playing") then SetNowPlaying(Int(m.video.position), Int(m.video.duration), st = "paused")
     if st <> "buffering" then m.slowTimer.control = "stop"
     if st = "playing"
         m.retries = 0
@@ -203,6 +206,7 @@ sub SavePos()
     curPos = Int(m.video.position)
     dur = Int(m.video.duration)
     SaveResume(m.item.url, curPos, dur)
+    SetNowPlaying(curPos, dur, m.userPaused = true)
     ' episódio visto: chegou nos créditos (ou nos últimos 90 s)
     if m.item.shortDescriptionLine2 = "episode" and dur > 300 and curPos > dur * 0.5
         tail = 90
@@ -978,4 +982,22 @@ sub RecordRecent(item as Object, i as Integer)
         end if
         PushRecent({ k: "series", c: m.cw.compact, t: st, img: img, u: item.url, e: e })
     end if
+end sub
+
+' O que está tocando, para o status ao vivo no painel
+sub SetNowPlaying(posS as Integer, durS as Integer, paused as Boolean)
+    if m.item = invalid then return
+    k = "vod"
+    t = m.item.title
+    sb = ""
+    if m.item.shortDescriptionLine2 = "episode"
+        k = "episode"
+        if type(m.cw) = "roAssociativeArray" and m.cw.compact <> invalid
+            f = m.cw.compact.Split(Chr(1))
+            if f.Count() > 0 then t = f[0]
+        end if
+        sb = m.item.title
+        if m.list <> invalid and m.list.id <> "" then sb = "T" + m.list.id + " · " + sb
+    end if
+    m.global.nowPlaying = { k: k, t: t, s: sb, pos: posS, dur: durS, paused: paused }
 end sub

@@ -43,6 +43,10 @@ sub ExecRequest()
             res.data = j
         end if
 
+    else if req.cmd = "status"
+        HttpPostJson(ApiBase() + "/api/status", FormatJson({ mac: req.mac, key: req.key, screen: req.screen, playing: req.playing, version: req.version }), 10000)
+        res.ok = (m.lastCode = 200)
+
     else if req.cmd = "diag"
         HttpPostJson(ApiBase() + "/api/diag", FormatJson({ mac: req.mac, key: req.key, events: req.events }), 15000)
         res.ok = (m.lastCode = 200)

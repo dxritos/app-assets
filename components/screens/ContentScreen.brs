@@ -674,6 +674,9 @@ sub StartChannel(list as Object, idx as Integer)
     m.video.control = "play"
     m.top.findNode("pvMsg").text = "Carregando canal..."
     m.top.findNode("pvTitle").text = item.title
+    npS = ""
+    if m.selCat >= 0 and not m.searching and m.cats.content <> invalid then npS = m.cats.content.getChild(m.selCat).title
+    m.global.nowPlaying = { k: "live", t: item.title, s: npS }
     sub2 = "Canal " + item.TitleSeason
     if m.selCat >= 0 and not m.searching then sub2 = sub2 + "  ·  " + m.cats.content.getChild(m.selCat).title
     m.top.findNode("pvSub").text = sub2
@@ -889,6 +892,7 @@ sub StopVideo()
     if m.retryTimer <> invalid then m.retryTimer.control = "stop"
     if m.video <> invalid then m.video.control = "stop"
     m.global.videoBusy = false
+    m.global.nowPlaying = {}
 end sub
 
 sub EnterFullscreen()
