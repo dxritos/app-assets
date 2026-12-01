@@ -584,6 +584,7 @@ end function
 
 sub PlayChannel(list as Object, idx as Integer)
     m.retries = 0
+    m.failMarked = false
     if m.retryTimer <> invalid then m.retryTimer.control = "stop"
     StartChannel(list, idx)
 end sub
@@ -757,7 +758,8 @@ sub TryReconnect(reason as String)
         SetPlayMsg("Este canal está fora do ar agora." + Chr(10) + "Troque de canal ou tente mais tarde.")
         if m.fs then ShowOsd()
         it = m.playList.getChild(m.playIdx)
-        if it <> invalid
+        if it <> invalid and m.failMarked <> true
+            m.failMarked = true
             MarkChannel(ChKey(it), false)
             if ChFailMap()[ChKey(it)] >= 2 then SetFlag(it, "bad", true)
         end if
