@@ -76,7 +76,7 @@ sub UpdateExpiry()
     end if
     lbl = m.top.findNode("expLbl")
     lbl.text = t
-    m.top.findNode("expBg").width = lbl.boundingRect().width + 102
+    m.top.findNode("expBg").width = lbl.boundingRect().width + 62
     eb.visible = true
 end sub
 
@@ -91,7 +91,13 @@ sub UpdateGreeting()
 end sub
 
 sub OnActive()
-    if m.top.active then m.tiles.setFocus(true)
+    anim = m.top.findNode("bgAnim")
+    if m.top.active
+        m.tiles.setFocus(true)
+        anim.control = "start"
+    else
+        anim.control = "pause"
+    end if
 end sub
 
 sub OnSelect()
