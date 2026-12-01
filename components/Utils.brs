@@ -212,6 +212,8 @@ function BuildNodesRange(list as Object, kind as String, start as Integer, count
     favs = FavSet(kind)
     news = {}
     if kind = "series" then news = LoadEpNew()
+    bad = {}
+    if kind = "live" or kind = "m3u" then bad = ChFailMap()
     i = start
     last = start + count - 1
     if last > list.Count() - 1 then last = list.Count() - 1
@@ -225,6 +227,11 @@ function BuildNodesRange(list as Object, kind as String, start as Integer, count
         flags = ""
         if favs[FavIdOf(it)] = true then flags = "fav"
         if news.Count() > 0 and news[f[5]] <> invalid then flags = flags + ",new"
+        if bad.Count() > 0
+            bk = f[5]
+            if bk = "" then bk = f[2]
+            if bad[bk] <> invalid and bad[bk] >= 2 then flags = flags + ",bad"
+        end if
         n = root.CreateChild("ContentNode")
         n.setFields({ title: f[0], HDPosterUrl: f[1], url: f[2], streamFormat: f[3], shortDescriptionLine2: f[4], id: f[5], description: it, TitleSeason: i.ToStr(), shortDescriptionLine1: flags })
     end for
@@ -282,6 +289,28 @@ sub MarkSeriesSeen(id as String)
     news.Delete(id)
     SaveEpSeen(seen)
     SaveEpNew(news)
+end sub
+
+' ---------- Canais que costumam falhar ----------
+function ChFailMap() as Object
+    return EpMapLoad("chfail")
+end function
+
+' ok = tocou bem (limpa) · senão soma uma falha (até 9). Guarda no máximo 300 canais.
+sub MarkChannel(id as String, ok as Boolean)
+    if id = "" then return
+    mp = ChFailMap()
+    if ok
+        if mp[id] = invalid then return
+        mp.Delete(id)
+    else
+        n = 0
+        if mp[id] <> invalid then n = mp[id]
+        if n < 9 then n = n + 1
+        mp[id] = n
+        if mp.Count() > 300 then mp.Delete(mp.Keys()[0])
+    end if
+    EpMapSave("chfail", mp)
 end sub
 
 ' ---------- Lembretes de programas (guia) ----------
@@ -396,6 +425,43 @@ function LoadResumeMap() as Object
     return {}
 end function
 
+' { pos, dur } da última vez (dur = 0 se não souber)
+function LoadResumeInfo(url as String) as Object
+    e = LoadResumeMap()[ResumeKey(url)]
+    if type(e) = "roArray" and e.Count() > 0
+        d = 0
+        if e.Count() > 2 then d = e[2]
+        return { pos: e[0], dur: d }
+    end if
+    return { pos: 0, dur: 0 }
+end function
+
+' ---------- Episódios assistidos (chaves curtas, mais recentes no fim) ----------
+function WatchedKey(url as String) as String
+    return Left(ResumeKey(url), 8)
+end function
+
+function WatchedSet() as Object
+    out = {}
+    for each k in GetPref("watched", "").Split(",")
+        if k <> "" then out[k] = true
+    end for
+    return out
+end function
+
+sub MarkWatched(url as String)
+    k = WatchedKey(url)
+    parts = []
+    for each x in GetPref("watched", "").Split(",")
+        if x <> "" and x <> k then parts.Push(x)
+    end for
+    parts.Push(k)
+    while parts.Count() > 400
+        parts.Shift()
+    end while
+    SetPref("watched", parts.Join(","))
+end sub
+
 function LoadResume(url as String) as Integer
     e = LoadResumeMap()[ResumeKey(url)]
     if type(e) = "roArray" and e.Count() > 0 then return e[0]
@@ -408,7 +474,7 @@ sub SaveResume(url as String, position as Integer, duration as Integer)
     if position < 30 or (duration > 0 and duration - position < 90)
         mp.Delete(k)
     else
-        mp[k] = [position, CreateObject("roDateTime").AsSeconds()]
+        mp[k] = [position, CreateObject("roDateTime").AsSeconds(), duration]
     end if
     while mp.Count() > 40
         oldK = "" : oldT = 2147483647

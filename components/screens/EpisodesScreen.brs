@@ -31,7 +31,17 @@ sub OnParams()
 end sub
 
 sub OnActive()
-    if m.top.active then SetArea(m.area)
+    if m.top.active
+        ' voltou do player: atualiza vistos/restantes e vai para o próximo
+        if m.root <> invalid and m.played = true
+            m.played = false
+            ApplyWatched()
+            tgt = NextToWatch()
+            if tgt.s = m.seasons.itemFocused then m.episodes.jumpToItem = tgt.e
+            UpdateEpHeader()
+        end if
+        SetArea(m.area)
+    end if
 end sub
 
 sub SetArea(a as String)
@@ -65,11 +75,71 @@ sub OnInfo(ev as Object)
         season.shortDescriptionLine2 = "episodes"
         season.releaseDate = "ep"
     end for
-    root.getChild(0).shortDescriptionLine1 = "sel"
+    m.root = root
+    ApplyWatched()
+    ' abre na temporada/episódio para continuar
+    tgt = NextToWatch()
+    root.getChild(tgt.s).shortDescriptionLine1 = "sel"
     m.seasons.content = root
-    m.episodes.content = root.getChild(0)
+    m.seasons.jumpToItem = tgt.s
+    m.episodes.content = root.getChild(tgt.s)
+    m.episodes.jumpToItem = tgt.e
+    if tgt.any then m.area = "episodes"
+    UpdateEpHeader()
     SetArea(m.area)
 end sub
+
+' Marca cada episódio: w = visto, p = começado (com % e tempo restante)
+sub ApplyWatched()
+    if m.root = invalid then return
+    seen = WatchedSet()
+    m.seenCount = 0
+    for each season in m.root.getChildren(-1, 0)
+        for each ep in season.getChildren(-1, 0)
+            if not ep.hasField("epRight") then ep.addFields({ epState: "", epPct: 0.0, epRight: "" })
+            st = "" : pct = 0.0 : right = ""
+            if ep.Length > 0 then right = Int((ep.Length + 30) / 60).ToStr() + " min"
+            ri = LoadResumeInfo(ep.url)
+            if seen[WatchedKey(ep.url)] = true
+                st = "w"
+            else if ri.pos > 0
+                st = "p"
+                dur = ri.dur
+                if dur <= 0 then dur = ep.Length
+                if dur > 0
+                    pct = ri.pos / dur
+                    left = Int((dur - ri.pos + 30) / 60)
+                    if left < 1 then left = 1
+                    right = "Restam " + left.ToStr() + " min"
+                else
+                    right = "Continuar"
+                end if
+            end if
+            ep.setFields({ epState: st, epPct: pct, epRight: right })
+        end for
+    end for
+end sub
+
+' Primeiro episódio começado; senão o seguinte ao último visto; senão o primeiro
+function NextToWatch() as Object
+    seen = WatchedSet()
+    lastS = -1 : lastE = -1
+    si = 0
+    for each season in m.root.getChildren(-1, 0)
+        ei = 0
+        for each ep in season.getChildren(-1, 0)
+            if ep.epState = "p" then return { s: si, e: ei, any: true }
+            if ep.epState = "w" then lastS = si : lastE = ei
+            ei = ei + 1
+        end for
+        si = si + 1
+    end for
+    if lastS < 0 then return { s: 0, e: 0, any: false }
+    sn = m.root.getChild(lastS)
+    if lastE + 1 < sn.getChildCount() then return { s: lastS, e: lastE + 1, any: true }
+    if lastS + 1 < m.root.getChildCount() then return { s: lastS + 1, e: 0, any: true }
+    return { s: lastS, e: lastE, any: true }
+end function
 
 sub OnSeasonFocused()
     if m.seasons.content = invalid then return
@@ -80,9 +150,24 @@ sub OnSeasonFocused()
     end for
     season.shortDescriptionLine1 = "sel"
     m.episodes.content = season
+    UpdateEpHeader()
+end sub
+
+sub UpdateEpHeader()
+    season = m.episodes.content
+    if season = invalid then return
+    n = season.getChildCount()
+    w = 0
+    for each ep in season.getChildren(-1, 0)
+        if ep.hasField("epState") and ep.epState = "w" then w = w + 1
+    end for
+    t = "EPISÓDIOS"
+    if w > 0 then t = t + "  ·  " + w.ToStr() + " de " + n.ToStr() + " assistidos"
+    m.top.findNode("epHeader").text = t
 end sub
 
 sub OnEpisodeSelected()
+    m.played = true
     Navigate({ action: "push", screen: "PlayerScreen", params: { list: m.episodes.content, index: m.episodes.itemSelected, startAt: -1, cw: CwInfo() } })
 end sub
 

@@ -18,9 +18,16 @@ sub Paint()
     if c = invalid then return
     flags = c.shortDescriptionLine1
     isFav = Instr(1, flags, "fav") > 0
+    isBad = Instr(1, flags, "bad") > 0
     m.top.findNode("fav").visible = isFav
-    ' sem estrela, o nome usa o espaço dela
-    if isFav then m.top.findNode("name").width = 320 else m.top.findNode("name").width = 366
+    badIc = m.top.findNode("bad")
+    badIc.visible = isBad
+    if isFav then badIc.translation = [490, 28] else badIc.translation = [530, 28]
+    ' sem ícones, o nome usa o espaço deles
+    w = 366
+    if isFav then w = w - 46
+    if isBad then w = w - 40
+    m.top.findNode("name").width = w
     m.top.findNode("playing").visible = Instr(1, flags, "play") > 0
     cursor = m.top.focusPercent > 0.5
     f = cursor and (m.global.focusArea = "items")

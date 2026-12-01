@@ -756,6 +756,11 @@ sub TryReconnect(reason as String)
     else
         SetPlayMsg("Este canal está fora do ar agora." + Chr(10) + "Troque de canal ou tente mais tarde.")
         if m.fs then ShowOsd()
+        it = m.playList.getChild(m.playIdx)
+        if it <> invalid
+            MarkChannel(ChKey(it), false)
+            if ChFailMap()[ChKey(it)] >= 2 then SetFlag(it, "bad", true)
+        end if
     end if
 end sub
 
@@ -766,6 +771,11 @@ sub OnVideoState()
     if st = "playing"
         m.retries = 0
         SetPlayMsg("")
+        if m.playList <> invalid
+            it = m.playList.getChild(m.playIdx)
+            if it <> invalid and Instr(1, it.shortDescriptionLine1, "bad") > 0 then SetFlag(it, "bad", false)
+            if it <> invalid then MarkChannel(ChKey(it), true)
+        end if
     else if st = "buffering"
         if m.retries = 0 then SetPlayMsg("Carregando canal...")
         m.slowTimer.control = "stop"
@@ -1328,3 +1338,9 @@ sub CycleSort()
         SelectCategory(m.selCat)
     end if
 end sub
+
+' Chave do canal para o histórico de falhas (id Xtream ou URL na M3U)
+function ChKey(it as Object) as String
+    if it.id <> "" then return it.id
+    return it.url
+end function

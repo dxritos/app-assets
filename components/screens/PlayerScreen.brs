@@ -144,6 +144,7 @@ sub OnState()
         m.top.findNode("spinner").visible = false
     else if st = "finished"
         SaveResume(m.item.url, 0, 0)
+        if m.item.shortDescriptionLine2 = "episode" then MarkWatched(m.item.url)
         if type(m.cw) = "roAssociativeArray" and m.cw.kind = "vod" then RemoveCw("vod", m.cw.compact)
         if HasNext() and GetPref("autonext", "1") = "1" then PlayIndex(m.index + 1, 0) else Navigate({ action: "back" })
     end if
@@ -195,7 +196,16 @@ end sub
 
 sub SavePos()
     if m.item = invalid then return
-    SaveResume(m.item.url, Int(m.video.position), Int(m.video.duration))
+    curPos = Int(m.video.position)
+    dur = Int(m.video.duration)
+    SaveResume(m.item.url, curPos, dur)
+    ' episódio visto: chegou nos créditos (ou nos últimos 90 s)
+    if m.item.shortDescriptionLine2 = "episode" and dur > 300 and curPos > dur * 0.5
+        tail = 90
+        if dur >= 600 then tail = CreditsOffset(dur).s
+        if tail < 90 then tail = 90
+        if dur - curPos <= tail then MarkWatched(m.item.url)
+    end if
 end sub
 
 function HasPrev() as Boolean

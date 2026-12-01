@@ -20,6 +20,8 @@
     <Label id="count" translation="[300,0]" width="92" height="64" vertAlign="center" horizAlign="right" color="0x6A6F7CFF">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
     </Label>
+    <Rectangle id="epProg" height="4" color="0xFF4D6DFF" visible="false"/>
+    <Poster id="epChk" width="30" height="30" uri="pkg:/images/ic_check.png" visible="false"/>
     <Label id="sub" visible="false" color="0x8A90A2FF">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="20"/>
     </Label>

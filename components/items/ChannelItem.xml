@@ -17,5 +17,6 @@
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
     </Label>
     <Poster id="fav" translation="[528,26]" width="32" height="32" uri="pkg:/images/ic_star.png" visible="false"/>
+    <Poster id="bad" translation="[530,28]" width="28" height="28" uri="pkg:/images/ic_unstable.png" visible="false"/>
   </children>
 </component>

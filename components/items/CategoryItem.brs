@@ -36,6 +36,7 @@ sub OnContent()
     c = m.top.itemContent
     if c = invalid then return
     c.observeField("shortDescriptionLine1", "Paint")
+    if c.hasField("epRight") then c.observeField("epRight", "OnContent")
     if CardUnit() <> ""
         LayoutCard(c)
         Paint()
@@ -143,6 +144,38 @@ sub LayoutCard(c as Object)
     nameLbl.font = f
     nameLbl.vertAlign = "center"
     nameLbl.width = w - nameLbl.translation[0] - 20
+    LayoutEpisode(c, w)
+end sub
+
+' Episódios: ✓ nos vistos, "Restam X min" + barra nos começados, duração nos demais
+sub LayoutEpisode(c as Object, w as Integer)
+    chk = m.top.findNode("epChk")
+    bar = m.top.findNode("epProg")
+    chk.visible = false
+    bar.visible = false
+    if CardUnit() <> "ep" or FocusArea() <> "episodes" then return
+    if not c.hasField("epRight") then return
+    h = m.top.height
+    if h <= 0 then h = 64
+    cnt = m.top.findNode("count")
+    cnt.visible = c.epRight <> ""
+    cnt.text = c.epRight
+    cnt.horizAlign = "right"
+    cnt.height = h
+    rightPad = 24
+    if c.epState = "w"
+        chk.visible = true
+        chk.translation = [w - 54, Int((h - 30) / 2)]
+        rightPad = 70
+    end if
+    cnt.width = 320
+    cnt.translation = [w - 320 - rightPad, 0]
+    m.top.findNode("name").width = w - m.top.findNode("name").translation[0] - 360
+    if c.epState = "p" and c.epPct > 0
+        bar.visible = true
+        bar.translation = [14, h - 7]
+        bar.width = Int((w - 28) * c.epPct)
+    end if
 end sub
 
 sub PaintCard(c as Object)
@@ -168,6 +201,9 @@ sub PaintCard(c as Object)
     end if
     cnt = m.top.findNode("count")
     if focused then cnt.color = "0xE6E0FFFF" else cnt.color = "0x9C9FB0FF"
+    if c.hasField("epState")
+        if focused then m.top.findNode("epProg").color = "0xFFFFFFFF" else m.top.findNode("epProg").color = "0xFF4D6DFF"
+    end if
     if suf <> "" and focused
         nameLbl.color = "0xFFFFFFFF" : sub2.color = "0xE6E0FFFF"
     else if suf <> "" and selected
@@ -194,6 +230,7 @@ sub Paint()
     if c = invalid then return
     if CardUnit() <> ""
         PaintCard(c)
+        if c.hasField("epState") and c.epState = "w" and not (m.top.focusPercent > 0.5 and m.global.focusArea = FocusArea()) then m.top.findNode("name").color = "0x8A90A2FF"
         return
     end if
     isBox = (c.releaseDate = "search")

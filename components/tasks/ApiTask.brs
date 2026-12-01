@@ -126,7 +126,10 @@ function BuildEpisodes(j as Object, c as Object) as Object
                 it.title = "E" + S(e.episode_num) + "  ·  " + t
                 it.url = c.dns + "/series/" + c.user + "/" + c.pass + "/" + it.id + "." + ext
                 it.streamFormat = FormatFor("x." + ext)
-                if type(e.info) = "roAssociativeArray" then it.HDPosterUrl = S(e.info.movie_image)
+                if type(e.info) = "roAssociativeArray"
+                    it.HDPosterUrl = S(e.info.movie_image)
+                    it.Length = S(e.info.duration_secs).ToInt()
+                end if
             end for
         end if
     end for
