@@ -83,7 +83,7 @@ sub OnParams()
             { k: "lr", t: "Ir da lista para o miniplayer" },
             { k: "back", t: "Voltar às categorias / fechar o player" }
         ]
-        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "ok", t: "Programação" }, { k: "star", t: "Favoritar" }, { k: "back", t: "Sair da tela cheia" }]
+        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "ok", t: "Programação" }, { k: "back", t: "Sair da tela cheia" }]
         m.statusPos = [790, 560]
     else
         m.grid.visible = true
@@ -949,6 +949,24 @@ sub UpdateStarHints()
     end if
 end sub
 
+sub ShowKeyName(k as String)
+    box = m.top.findNode("fsMsgBox")
+    m.top.findNode("fsMsg").text = "Tecla recebida: " + k
+    box.visible = true
+    if m.keyTimer = invalid
+        m.keyTimer = CreateObject("roSGNode", "Timer")
+        m.keyTimer.duration = 3
+        m.keyTimer.observeField("fire", "HideKeyName")
+        m.top.appendChild(m.keyTimer)
+    end if
+    m.keyTimer.control = "stop"
+    m.keyTimer.control = "start"
+end sub
+
+sub HideKeyName()
+    if Left(m.top.findNode("fsMsg").text, 15) = "Tecla recebida:" then m.top.findNode("fsMsgBox").visible = false
+end sub
+
 sub Toast(t as String)
     lbl = m.top.findNode("count")
     if m.toastTimer = invalid
@@ -1087,6 +1105,9 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             ToggleFavorite(m.playList.getChild(m.playIdx))
         else
             ShowOsd()
+            ' diagnóstico temporário: descobrir o nome das teclas coloridas do controle
+            known = { play: 1, rewind: 1, fastforward: 1, replay: 1, instantreplay: 1 }
+            if known[LCase(key)] = invalid then ShowKeyName(key)
         end if
         return true
     end if
