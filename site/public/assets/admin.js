@@ -62,7 +62,7 @@ async function load() {
     $('#dev-list').innerHTML = devices.map((d, i) => `
       <button class="dev" data-i="${i}" type="button">
         <span class="dev-ic">${icon(d.kind)}</span>
-        <span><span class="dev-name">${esc(nameOf(d))}</span>${d.pending ? '<span class="tag tag-pend">restauração pendente</span>' : ''}
+        <span><span class="dev-name">${esc(nameOf(d))}</span>${d.pending ? '<span class="tag tag-pend">restauração pendente</span>' : ''}${d.errors24 ? `<span class="tag tag-none">${d.errors24} erro(s) em 24 h</span>` : ''}
           <span class="dev-sub mono">${esc(d.mac)}${d.model ? ' · ' + esc(d.model) : ''}</span></span>
         <span class="dev-meta">Visto <b>${ago(d.last_seen)}</b><br>${d.lists} lista(s) · backup ${d.last_backup ? '<b>' + ago(d.last_backup) + '</b>' : '<span class="tag tag-none">nenhum</span>'}</span>
       </button>`).join('') || '<p class="muted">Nenhum aparelho ainda. Abra o NexoTV na TV para ele aparecer aqui.</p>';
@@ -101,6 +101,17 @@ async function openDev(d) {
     document.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => listForm(curLists[+b.dataset.edit])));
     document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => delList(curLists[+b.dataset.del])));
   } catch (err) { msg($('#dlg-msg'), err.message, 'err'); }
+  loadDiag(d.mac);
+}
+
+const DIAG_LABEL = { canal: 'Canal', video: 'Vídeo', lista: 'Lista', login: 'Login', crash: 'App fechou', rede: 'Rede' };
+async function loadDiag(mac) {
+  $('#diag').innerHTML = '<p class="muted small">Carregando…</p>';
+  try {
+    const r = await api('GET', { action: 'diag', mac });
+    $('#diag').innerHTML = r.diag.length ? r.diag.map((x) => `<div class="bk"><span><b>${esc(DIAG_LABEL[x.kind] || x.kind)}</b> · ${esc(x.msg)}</span><span class="muted">${fmt(x.at)}</span></div>`).join('')
+      : '<p class="muted small">Nenhum erro registrado.</p>';
+  } catch { $('#diag').innerHTML = ''; }
 }
 
 $('#save-lbl').addEventListener('click', async () => {

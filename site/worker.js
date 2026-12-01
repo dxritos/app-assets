@@ -5,8 +5,9 @@ import * as playlists from './functions/api/playlists.js';
 import * as backup from './functions/api/backup.js';
 import * as admin from './functions/api/admin.js';
 import * as meta from './functions/api/meta.js';
+import * as diag from './functions/api/diag.js';
 
-const routes = { '/api/device': device, '/api/auth': auth, '/api/playlists': playlists, '/api/backup': backup, '/api/admin': admin, '/api/meta': meta };
+const routes = { '/api/device': device, '/api/auth': auth, '/api/playlists': playlists, '/api/backup': backup, '/api/admin': admin, '/api/meta': meta, '/api/diag': diag };
 
 export default {
   async fetch(request, env, ctx) {

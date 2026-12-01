@@ -7,6 +7,7 @@ sub init()
     m.menu.observeField("itemSelected", "OnMenuSelect")
     m.opts.observeField("itemSelected", "OnOptSelect")
     m.area = "menu"
+    m.optsW = m.opts.itemSize[0]
     m.parentalUnlocked = false
     m.pages = [
         { id: "account", t: "Minha conta" },
@@ -51,6 +52,7 @@ sub SetArea(a as String)
         okT = "Alterar"
         if PageId() = "lists" then okT = "Abrir"
         if PageId() = "speed" then okT = "Testar"
+        if PageId() = "device" then okT = "Fazer backup"
         m.top.findNode("hints").hints = [{ k: "ok", t: okT }, { k: "back", t: "Menu" }]
     else
         m.global.focusArea = "cats"
@@ -96,7 +98,10 @@ sub ShowPanel()
         k = GetDeviceKey()
         rows.Push(["Endereço MAC", GetDeviceMac()])
         rows.Push(["Senha do dispositivo", Left(k, 3) + " " + Mid(k, 4)])
-        rows.Push(["Site", "nexotv.farias.app.br"])
+        rows.Push(["Último backup", BackupAgo()])
+        v = ""
+        if m.bkWaiting = true then v = "Enviando..."
+        m.optList = [{ id: "bknow", t: "Fazer backup agora", v: v }]
         qr = true
     else if id = "prefs"
         desc = "Ajuste o funcionamento do app. Aperte OK no item para alterar."
@@ -153,13 +158,15 @@ sub ShowPanel()
     else if id = "about"
         desc = "Player IPTV para Roku, com listas gerenciadas pelo celular."
         rows.Push(["Versão", CreateObject("roAppInfo").GetVersion()])
+        kb = Int(RegistryBytes() / 102.4 + 0.5) / 10.0
+        rows.Push(["Memória do app", Str(kb).Trim().Replace(".", ",") + " KB de 16 KB"])
         rows.Push(["Aparelho", CreateObject("roDeviceInfo").GetModelDisplayName()])
         rows.Push(["Site", "nexotv.farias.app.br"])
     end if
     m.top.findNode("pTitle").text = m.pages[m.menu.itemFocused].t
     m.top.findNode("pDesc").text = desc
     m.top.findNode("qrBox").visible = qr
-    if id = "speed" then m.top.findNode("rows").translation = [600, 410] else m.top.findNode("rows").translation = [600, 300]
+    if id = "speed" or id = "device" then m.top.findNode("rows").translation = [600, 410] else m.top.findNode("rows").translation = [600, 300]
     DrawRows(rows)
     if id = "speed" and m.speed <> invalid and S(m.speed.verdict) <> "" then Feedback(m.speed.verdict)
     if m.optList <> invalid
@@ -172,6 +179,8 @@ sub ShowPanel()
             n.description = o.v
         end for
         keep = m.opts.itemFocused
+        ' com o QR ao lado, a opção fica mais estreita
+        if id = "device" then m.opts.itemSize = [488, m.opts.itemSize[1]] else m.opts.itemSize = [m.optsW, m.opts.itemSize[1]]
         m.opts.content = root
         if m.area = "opts" and keep > 0 and keep < m.optList.Count() then m.opts.jumpToItem = keep
         m.opts.visible = true
@@ -256,6 +265,15 @@ sub OnOptSelect()
         return
     else if o.id = "speedrun"
         StartSpeed()
+        return
+    else if o.id = "bknow"
+        if m.bkObs <> true
+            m.global.observeField("backupState", "OnBackupState")
+            m.bkObs = true
+        end if
+        m.bkWaiting = true
+        m.global.backupNow = true
+        ShowPanel()
         return
     end if
     page = PageId()
@@ -403,3 +421,23 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
     return false
 end function
+
+' ---------------- backup ----------------
+function BackupAgo() as String
+    p = "cachefs:/nexo_bk_at.txt"
+    if not CreateObject("roFileSystem").Exists(p) then return "Ainda não feito"
+    t = ReadAsciiFile(p).ToInt()
+    if t <= 0 then return "Ainda não feito"
+    d = CreateObject("roDateTime").AsSeconds() - t
+    if d < 120 then return "Agora há pouco"
+    if d < 3600 then return "Há " + Int(d / 60).ToStr() + " min"
+    if d < 86400 then return "Há " + Int(d / 3600).ToStr() + " h"
+    return "Há " + Int(d / 86400).ToStr() + " dias"
+end function
+
+sub OnBackupState()
+    if m.bkWaiting <> true then return
+    m.bkWaiting = false
+    if PageId() = "device" then ShowPanel()
+    if m.global.backupState = "ok" then Feedback("Backup salvo no site.") else Feedback("Não foi possível enviar o backup agora.")
+end sub

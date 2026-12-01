@@ -305,6 +305,61 @@ sub MarkSeriesSeen(id as String)
     SaveEpNew(news)
 end sub
 
+' ---------- Diagnóstico remoto (vai para o painel) ----------
+' Tira usuário/senha da lista de qualquer texto
+function Redact(t as String) as String
+    c = m.global.creds
+    if c <> invalid
+        if c.user <> invalid and S(c.user) <> "" then t = t.Replace(S(c.user), "***")
+        if c.pass <> invalid and S(c.pass) <> "" then t = t.Replace(S(c.pass), "***")
+    end if
+    return t
+end function
+
+sub Diag(kind as String, msg as String)
+    q = m.global.diag
+    if q = invalid then q = []
+    q.Push({ at: CreateObject("roDateTime").AsSeconds(), k: kind, m: Left(Redact(msg), 280) })
+    while q.Count() > 30
+        q.Shift()
+    end while
+    m.global.diag = q
+end sub
+
+' ---------- Espaço da memória permanente (a Roku dá ~16 KB por app) ----------
+function RegistryBytes() as Integer
+    sec = CreateObject("roRegistrySection", "playtv")
+    n = 0
+    for each k in sec.GetKeyList()
+        n = n + Len(k) + Len(sec.Read(k))
+    end for
+    return n
+end function
+
+function ChFailMax() as Integer
+    if RegistryBytes() > 12000 then return 20
+    return 60
+end function
+
+' Perto do limite: corta os históricos menos importantes (o backup no site guarda o resto)
+sub TrimRegistry()
+    if RegistryBytes() < 13500 then return
+    sec = CreateObject("roRegistrySection", "playtv")
+    for each k in sec.GetKeyList()
+        if Right(k, 7) = "_chfail" then sec.Delete(k)
+    end for
+    w = GetPref("watched", "").Split(",")
+    if w.Count() > 120
+        keep = []
+        for i = w.Count() - 120 to w.Count() - 1
+            keep.Push(w[i])
+        end for
+        SetPref("watched", keep.Join(","))
+    end if
+    sec.Flush()
+    print "[memória] históricos reduzidos: "; RegistryBytes(); " bytes"
+end sub
+
 ' ---------- Backup na conta da TV (site) ----------
 ' Chaves que são deste aparelho e não vão para o backup
 function BackupSkip() as Object
@@ -325,6 +380,10 @@ sub RegistryApply(data as Object)
     if type(data) <> "roAssociativeArray" then return
     sec = CreateObject("roRegistrySection", "playtv")
     skip = BackupSkip()
+    ' substitui: apaga o que era só desta TV antes de aplicar o backup
+    for each k in sec.GetKeyList()
+        if skip[k] <> true then sec.Delete(k)
+    end for
     for each k in data
         v = data[k]
         if skip[k] <> true and (type(v) = "roString" or type(v) = "String") then sec.Write(k, v)
@@ -367,8 +426,8 @@ sub MarkChannel(id as String, ok as Boolean, title as String)
         tot = 0
         if type(mp[id]) = "roAssociativeArray" and mp[id].tot <> invalid then tot = mp[id].tot
         if n < 9 then n = n + 1
-        mp[id] = { n: n, tot: tot + 1, t: Left(title, 60), at: CreateObject("roDateTime").AsSeconds() }
-        if mp.Count() > 200
+        mp[id] = { n: n, tot: tot + 1, t: Left(title, 30), at: CreateObject("roDateTime").AsSeconds() }
+        if mp.Count() > ChFailMax()
             ' tira o mais antigo
             oldK = "" : oldT = 2147483647
             for each k in mp
@@ -526,7 +585,7 @@ sub MarkWatched(url as String)
         if x <> "" and x <> k then parts.Push(x)
     end for
     parts.Push(k)
-    while parts.Count() > 400
+    while parts.Count() > 250
         parts.Shift()
     end while
     SetPref("watched", parts.Join(","))

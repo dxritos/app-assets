@@ -53,11 +53,36 @@ async function tmdb(env, path, params) {
   return r.json();
 }
 
+// Semelhança entre o título da lista e o do TMDB (0..1), sem acentos/pontuação
+const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const STOP = new Set(['o', 'a', 'os', 'as', 'the', 'de', 'da', 'do', 'e', 'and', 'of', 'um', 'uma']);
+export function similarity(a, b) {
+  a = norm(a); b = norm(b);
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const ta = a.split(' ').filter((w) => !STOP.has(w)), tb = new Set(b.split(' ').filter((w) => !STOP.has(w)));
+  if (!ta.length || !tb.size) return 0;
+  const hit = ta.filter((w) => tb.has(w)).length;
+  return (2 * hit) / (ta.length + tb.size);
+}
+// Melhor resultado aceitável: nome parecido (com ano, aceita um pouco menos)
+function pick(results, title, year, type) {
+  let best = null, score = 0;
+  for (const r of (results || []).slice(0, 8)) {
+    const names = [r.title, r.name, r.original_title, r.original_name];
+    let s = Math.max(...names.map((n) => similarity(title, n)));
+    const ry = String(r.release_date || r.first_air_date || '').slice(0, 4);
+    if (year && ry === year) s += 0.15;
+    if (s > score) { score = s; best = r; }
+  }
+  return score >= (year ? 0.6 : 0.75) ? best : null;
+}
+
 async function lookup(env, type, title, year) {
   const yearKey = type === 'movie' ? 'year' : 'first_air_date_year';
   let s = await tmdb(env, `/search/${type}`, { query: title, language: 'pt-BR', [yearKey]: year, include_adult: 'false' });
   if ((!s.results || !s.results.length) && year) s = await tmdb(env, `/search/${type}`, { query: title, language: 'pt-BR', include_adult: 'false' });
-  const hit = s.results && s.results[0];
+  const hit = pick(s.results, title, year, type);
   if (!hit) return { found: false };
   const det = await tmdb(env, `/${type}/${hit.id}`, { language: 'pt-BR' });
   let overview = det.overview || hit.overview || '';
@@ -84,7 +109,7 @@ async function lookup(env, type, title, year) {
 async function lookupSeason(env, title, year, season) {
   let s = await tmdb(env, '/search/tv', { query: title, language: 'pt-BR', first_air_date_year: year });
   if ((!s.results || !s.results.length) && year) s = await tmdb(env, '/search/tv', { query: title, language: 'pt-BR' });
-  const hit = s.results && s.results[0];
+  const hit = pick(s.results, title, year, 'tv');
   if (!hit) return { found: false };
   let se;
   try { se = await tmdb(env, `/tv/${hit.id}/season/${season}`, { language: 'pt-BR' }); } catch { return { found: false }; }

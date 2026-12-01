@@ -64,6 +64,7 @@ sub OnActive()
         SavePos()
         m.saveTimer.control = "stop"
         m.video.control = "stop"
+        m.global.videoBusy = false
     end if
 end sub
 
@@ -112,6 +113,7 @@ end sub
 ' ---------- Estado / progresso ----------
 sub OnState()
     st = m.video.state
+    m.global.videoBusy = (st = "playing" or st = "buffering" or st = "paused")
     if st <> "buffering" then m.slowTimer.control = "stop"
     if st = "playing"
         m.retries = 0
@@ -141,6 +143,7 @@ sub OnState()
             return
         end if
         m.loading.visible = false
+        Diag("video", m.item.title + ": " + S(m.video.errorMsg) + " (código " + S(m.video.errorCode) + ")")
         ShowLoading("Não foi possível reproduzir este conteúdo." + Chr(10) + m.video.errorMsg)
         m.top.findNode("spinner").visible = false
     else if st = "finished"

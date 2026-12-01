@@ -43,6 +43,10 @@ sub ExecRequest()
             res.data = j
         end if
 
+    else if req.cmd = "diag"
+        HttpPostJson(ApiBase() + "/api/diag", FormatJson({ mac: req.mac, key: req.key, events: req.events }), 15000)
+        res.ok = (m.lastCode = 200)
+
     else if req.cmd = "backup_get"
         ut = CreateObject("roUrlTransfer")
         txt = HttpGet(ApiBase() + "/api/backup?mac=" + ut.Escape(req.mac) + "&key=" + req.key, 20000)

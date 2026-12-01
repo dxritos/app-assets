@@ -42,6 +42,12 @@ export async function onRequestGet({ request, env }) {
     return json({ lists: out });
   }
 
+  if (action === 'diag') {
+    const mac = normalizeMac(q.get('mac'));
+    const { results } = await d.prepare('SELECT at, kind, msg FROM diag WHERE mac = ? ORDER BY id DESC LIMIT 40').bind(mac).all();
+    return json({ diag: results });
+  }
+
   if (action === 'log') {
     const { results } = await d.prepare('SELECT at, ok, ip, country, ua FROM admin_log ORDER BY id DESC LIMIT 15').all();
     return json({ log: results });
@@ -79,7 +85,8 @@ export async function onRequestGet({ request, env }) {
         (SELECT COUNT(*) FROM playlists p WHERE p.mac = dv.mac) AS lists,
         (SELECT MAX(created_at) FROM backups b WHERE b.mac = dv.mac) AS last_backup,
         (SELECT COUNT(*) FROM backups b WHERE b.mac = dv.mac) AS backups,
-        (SELECT COUNT(*) FROM restores r WHERE r.mac = dv.mac) AS pending
+        (SELECT COUNT(*) FROM restores r WHERE r.mac = dv.mac) AS pending,
+        (SELECT COUNT(*) FROM diag g WHERE g.mac = dv.mac AND g.at > strftime('%s','now') - 86400) AS errors24
       FROM devices dv LEFT JOIN device_meta m ON m.mac = dv.mac ORDER BY dv.last_seen DESC`).all();
     return json({ devices: results });
   }
@@ -219,7 +226,7 @@ export async function onRequestPost({ request, env }) {
   if (body.action === 'devicedel') {
     const mac = normalizeMac(body.mac);
     if (!mac) return fail('Aparelho inválido.');
-    await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'devices']
+    await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'diag', 'devices']
       .map((t) => d.prepare(`DELETE FROM ${t} WHERE mac = ?`).bind(mac)));
     return json({ ok: true });
   }

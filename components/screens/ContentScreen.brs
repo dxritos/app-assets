@@ -63,6 +63,8 @@ sub OnParams()
     p = m.top.params
     m.kind = p.kind
     m.isLive = (m.kind = "live" or m.kind = "m3u")
+    used = GetPref("used", "")
+    if m.kind <> "m3u" and Instr(1, used, m.kind) = 0 then SetPref("used", used + m.kind + ",")
     names = { live: "TV ao Vivo", vod: "Filmes", series: "Séries", m3u: "Minha lista" }
     m.sectionName = names[m.kind]
     if m.kind = "m3u" and S(p.name) <> "" then m.sectionName = S(p.name)
@@ -159,6 +161,7 @@ end sub
 
 sub OnCatalogError()
     SetPref("opening", "0")
+    Diag("lista", m.sectionName + ": " + S(m.catalog.error))
     ShowStatus(m.catalog.error + Chr(10) + "Aperte VOLTAR para sair.", false)
 end sub
 
@@ -212,11 +215,58 @@ sub OnGroups()
     RestoreFocus()
     ' veio de um lembrete: abre o canal direto em tela cheia
     pc = m.top.params.playCompact
-    if pc <> invalid and pc <> "" and m.isLive
-        lst = BuildNodesFrom([pc], m.kind)
-        PlayChannel(lst, 0)
-        EnterFullscreen()
+    if pc <> invalid and pc <> "" and m.isLive then OpenChannelFromOutside(pc)
+end sub
+
+' Lembrete / Home: abre a categoria do canal (para ▲▼ trocar de canal) e toca em tela cheia
+sub OpenChannelFromOutside(pc as String)
+    f = pc.Split(Chr(1))
+    catIdx = -1
+    if f.Count() > 6 and f[6] <> "" and m.catMap <> invalid
+        gi = -1
+        k = 0
+        for each g in m.catalog.groups.getChildren(-1, 0)
+            if g.id = f[6] then gi = k
+            k = k + 1
+        end for
+        for i = 0 to m.catMap.Count() - 1
+            if m.catMap[i] = gi then catIdx = i + 4
+        end for
     end if
+    if catIdx < 0
+        PlayChannel(BuildNodesFrom([pc], m.kind), 0)
+        EnterFullscreen()
+        return
+    end if
+    id = ""
+    if f.Count() > 5 then id = f[5]
+    m.pendingPlay = { id: id, url: f[2], pc: pc }
+    m.cats.jumpToItem = catIdx
+    SelectCategory(catIdx)
+end sub
+
+sub PlayPending()
+    pp = m.pendingPlay
+    m.pendingPlay = invalid
+    lst = CurrentList()
+    idx = -1
+    if lst <> invalid
+        for i = 0 to lst.getChildCount() - 1
+            it = lst.getChild(i)
+            if (pp.id <> "" and it.id = pp.id) or it.url = pp.url
+                idx = i
+                exit for
+            end if
+        end for
+    end if
+    if idx < 0
+        lst = BuildNodesFrom([pp.pc], m.kind)
+        idx = 0
+    else
+        m.channels.jumpToItem = idx
+    end if
+    PlayChannel(lst, idx)
+    EnterFullscreen()
 end sub
 
 sub UpdateCatInfo()
@@ -411,6 +461,7 @@ sub OnResponse(ev as Object)
     end if
     if m.focusAfterLoad = true and not m.kbOpen and m.area <> "items" and HasItems() then FocusItems()
     m.focusAfterLoad = false
+    if m.pendingPlay <> invalid then PlayPending()
 end sub
 
 ' Carrega a próxima página quando o foco chega perto do fim do que já foi carregado
@@ -764,6 +815,8 @@ sub TryReconnect(reason as String)
     else
         SetPlayMsg("Este canal está fora do ar agora." + Chr(10) + "Troque de canal ou tente mais tarde.")
         if m.fs then ShowOsd()
+        dt = m.playList.getChild(m.playIdx)
+        if dt <> invalid and m.failMarked <> true then Diag("canal", dt.title + ": fora do ar (" + reason + ")")
         it = m.playList.getChild(m.playIdx)
         if it <> invalid and m.failMarked <> true
             m.failMarked = true
@@ -777,6 +830,7 @@ sub OnVideoState()
     st = m.video.state
     msg = m.top.findNode("pvMsg")
     if st <> "buffering" then m.slowTimer.control = "stop"
+    m.global.videoBusy = (st = "playing" or st = "buffering")
     if st = "playing"
         m.retries = 0
         SetPlayMsg("")
@@ -834,6 +888,7 @@ end sub
 sub StopVideo()
     if m.retryTimer <> invalid then m.retryTimer.control = "stop"
     if m.video <> invalid then m.video.control = "stop"
+    m.global.videoBusy = false
 end sub
 
 sub EnterFullscreen()

@@ -98,6 +98,7 @@ end sub
 
 sub OnActive()
     if m.top.active
+        CheckListChanges()
         LoadCwRow()
         if m.area = "cw" and m.cwItems.Count() > 0
             m.global.focusArea = "home_cw"
@@ -267,4 +268,36 @@ sub OnSelect()
     else
         Navigate({ action: "push", screen: "ContentScreen", params: { kind: id } })
     end if
+end sub
+
+' ---------- Lista editada no celular/painel: recarrega sozinha ----------
+' Ao voltar para a Home (no máximo 1 vez por minuto) confere se a lista aberta mudou.
+sub CheckListChanges()
+    if m.firstShown <> true
+        m.firstShown = true
+        m.listClock = CreateObject("roTimespan")
+        return
+    end if
+    if m.listClock.TotalSeconds() < 60 or m.listTask <> invalid then return
+    m.listClock.Mark()
+    m.listTask = RunTask({ cmd: "device", mac: GetDeviceMac(), key: GetDeviceKey() }, "OnListsChecked")
+end sub
+
+sub OnListsChecked(ev as Object)
+    r = ev.getData()
+    m.listTask = invalid
+    if not r.ok or not m.top.active then return
+    c = m.global.creds
+    if c = invalid or c.id = invalid then return
+    last = LoadLastPlaylistData()
+    for each p in r.data
+        if S(p.id) = S(c.id)
+            changed = (last = invalid) or S(p.updatedAt) <> S(last.updatedAt)
+            if changed and last <> invalid
+                SaveLastPlaylistData(p)
+                Navigate({ action: "login", creds: PlaylistToCreds(p) })
+            end if
+            return
+        end if
+    end for
 end sub

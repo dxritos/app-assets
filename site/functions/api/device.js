@@ -1,5 +1,16 @@
 // GET /api/device?mac=&key=  — usado pela TV: registra no 1º acesso e devolve as listas.
-import { db, json, fail, normalizeMac, validKey, hashKey, now, tooManyAttempts, recordAttempt, listPlaylists } from '../../src/lib.js';
+import { db, json, fail, normalizeMac, validKey, hashKey, now, tooManyAttempts, recordAttempt, listPlaylists, deviceAuth } from '../../src/lib.js';
+
+// DELETE /api/device?mac=&key= — o próprio aparelho apaga o cadastro (listas, backups, diagnóstico)
+export async function onRequestDelete({ request, env }) {
+  const q = new URL(request.url).searchParams;
+  const a = await deviceAuth(env, request, q.get('mac'), q.get('key') || '');
+  if (a.error) return a.error;
+  const d = await db(env);
+  await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'diag', 'devices']
+    .map((t) => d.prepare(`DELETE FROM ${t} WHERE mac = ?`).bind(a.mac)));
+  return json({ ok: true });
+}
 
 export async function onRequestGet({ request, env }) {
   const q = new URL(request.url).searchParams;

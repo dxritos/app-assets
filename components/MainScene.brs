@@ -6,6 +6,10 @@ sub init()
     m.stack = []
     m.global.addField("creds", "assocarray", false)
     m.global.addField("focusArea", "string", false)
+    m.global.addField("videoBusy", "boolean", false)
+    m.global.addField("backupNow", "boolean", true)
+    m.global.addField("diag", "array", true)
+    m.global.addField("backupState", "string", true)
     m.loginTimer = m.top.findNode("loginTimer")
     m.loginTimer.observeField("fire", "OnLoginTimeout")
     m.remTimer = CreateObject("roSGNode", "Timer")
@@ -23,6 +27,7 @@ sub init()
     updated = GetPref("build", "") <> AppBuild()
     SetPref("opening", "0")
     SetPref("build", AppBuild())
+    if crashed then Diag("crash", "O app fechou sozinho ao abrir a última lista")
     if GetPref("autoopen", "1") = "1" and not crashed and not updated then last = LoadLastPlaylistData()
     if last = invalid
         Push("DeviceScreen", { autoOpen: true })
@@ -77,6 +82,7 @@ sub OnLoginResponse(ev as Object)
         Push("ContentScreen", { kind: "m3u", name: c.name, url: c.fallbackUrl })
     else
         SetPref("opening", "0")
+        Diag("login", S(c.name) + ": " + S(res.error))
         PopToRoot()
         m.stack[0].error = res.error
     end if
@@ -251,8 +257,26 @@ sub NextBgRefresh()
     m.bgTask = invalid
     c = m.global.creds
     if c = invalid or c.mode = "m3u" or c.dns = invalid or m.bgKinds.Count() = 0 then return
+    ' com vídeo tocando não baixa nada (evita travar a imagem): tenta de novo em 2 min
+    if m.global.videoBusy = true
+        if m.bgWait = invalid
+            m.bgWait = CreateObject("roSGNode", "Timer")
+            m.bgWait.duration = 120
+            m.bgWait.observeField("fire", "NextBgRefresh")
+            m.top.appendChild(m.bgWait)
+        end if
+        m.bgWait.control = "start"
+        return
+    end if
+    ' só as seções que você usa
+    used = GetPref("used", "")
+    kind = m.bgKinds.Shift()
+    while used <> "" and Instr(1, used, kind) = 0
+        if m.bgKinds.Count() = 0 then return
+        kind = m.bgKinds.Shift()
+    end while
     t = CreateObject("roSGNode", "PrefetchTask")
-    t.kind = m.bgKinds.Shift()
+    t.kind = kind
     t.creds = c
     t.silent = true
     t.observeField("state", "OnBgState")
@@ -386,15 +410,27 @@ sub OnBackupGet(ev as Object)
 end sub
 
 sub CheckBackup()
+    SendDiag()
+    if m.global.backupNow = true
+        m.global.backupNow = false
+        m.bkForce = true
+    end if
     if m.bkPut <> invalid then return
+    TrimRegistry()
     txt = FormatJson(RegistryDump())
     h = Md5Of(txt)
-    if h = m.bkSent then return
-    if h <> m.bkPend
-        m.bkPend = h
+    force = (m.bkForce = true)
+    m.bkForce = false
+    if h = m.bkSent and not force
         return
     end if
-    if m.bkClock.TotalMilliseconds() - m.bkLastSend < 60000 then return
+    if not force
+        if h <> m.bkPend
+            m.bkPend = h
+            return
+        end if
+        if m.bkClock.TotalMilliseconds() - m.bkLastSend < 60000 then return
+    end if
     m.bkLastSend = m.bkClock.TotalMilliseconds()
     m.bkPutHash = h
     m.bkPut = RunTask({ cmd: "backup_put", mac: GetDeviceMac(), key: GetDeviceKey(), data: txt, model: CreateObject("roDeviceInfo").GetModelDisplayName() }, "OnBackupPut")
@@ -406,7 +442,31 @@ sub OnBackupPut(ev as Object)
     if r.ok
         m.bkSent = m.bkPutHash
         WriteAsciiFile("cachefs:/nexo_bk.txt", m.bkSent)
+        WriteAsciiFile("cachefs:/nexo_bk_at.txt", CreateObject("roDateTime").AsSeconds().ToStr())
+        m.global.backupState = "ok"
     else
+        m.global.backupState = "erro"
         print "[backup] "; r.error
     end if
+end sub
+
+' Envia os erros acumulados (a cada 10 s, se houver)
+sub SendDiag()
+    if m.diagTask <> invalid then return
+    q = m.global.diag
+    if q = invalid or q.Count() = 0 then return
+    m.diagSending = q.Count()
+    m.diagTask = RunTask({ cmd: "diag", mac: GetDeviceMac(), key: GetDeviceKey(), events: q }, "OnDiagSent")
+end sub
+
+sub OnDiagSent(ev as Object)
+    r = ev.getData()
+    m.diagTask = invalid
+    if not r.ok then return
+    q = m.global.diag
+    out = []
+    for i = m.diagSending to q.Count() - 1
+        out.Push(q[i])
+    end for
+    m.global.diag = out
 end sub
