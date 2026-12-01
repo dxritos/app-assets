@@ -22,6 +22,10 @@ sub init()
     m.slowTimer.observeField("fire", "OnSlow")
     m.scrubTimer = m.top.findNode("scrubTimer")
     m.scrubTimer.observeField("fire", "CommitScrub")
+    m.holdTimer = m.top.findNode("holdTimer")
+    m.holdTimer.observeField("fire", "OnHold")
+    m.holdKey = ""
+    m.holdTicks = 0
     m.scrubResume = false
     m.retries = 0
     m.retryTimer = m.top.findNode("retryTimer")
@@ -235,6 +239,8 @@ sub MoveScrub(dir as String)
     if m.scrubCount >= 3 then stepS = base * 3
     if m.scrubCount >= 8 then stepS = base * 6
     if m.scrubCount >= 15 then stepS = base * 12
+    if m.scrubCount >= 30 then stepS = base * 24
+    if m.scrubCount >= 50 then stepS = base * 48
     if dir = "left" then m.scrubPos = m.scrubPos - stepS else m.scrubPos = m.scrubPos + stepS
     if m.scrubPos < 0 then m.scrubPos = 0
     if m.scrubPos > dur - 3 then m.scrubPos = dur - 3
@@ -560,8 +566,34 @@ sub HideUi()
     m.ui.visible = false
 end sub
 
+' Segurar ◀/▶ (ou ⏪/⏩) continua movendo a timeline, cada vez mais rápido
+sub StartHold(key as String)
+    m.holdKey = key
+    m.holdTicks = 0
+    m.holdTimer.control = "stop"
+    m.holdTimer.control = "start"
+end sub
+
+sub StopHold()
+    m.holdKey = ""
+    m.holdTimer.control = "stop"
+end sub
+
+sub OnHold()
+    if m.holdKey = "" or m.focus <> "timeline" or m.picker.visible
+        StopHold()
+        return
+    end if
+    m.holdTicks = m.holdTicks + 1
+    if m.holdTicks < 4 then return ' espera ~0,5s antes de repetir
+    if m.holdKey = "left" or m.holdKey = "rewind" then MoveScrub("left") else MoveScrub("right")
+end sub
+
 function onKeyEvent(key as String, press as Boolean) as Boolean
-    if not press then return false
+    if not press
+        if key = m.holdKey then StopHold()
+        return false
+    end if
     if m.picker.visible
         if key = "back" or key = "left"
             ClosePicker()
@@ -573,6 +605,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if m.focus = "timeline"
         if key = "left" or key = "right"
             MoveScrub(key)
+            StartHold(key)
         else if key = "OK"
             ' com ponto escolhido: vai agora; parado na posição atual: pausa/continua
             if m.scrubPos <> m.scrubOrigin or m.scrubTimer.control = "start"
@@ -598,6 +631,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             TogglePause()
         else if key = "rewind" or key = "fastforward"
             if key = "rewind" then MoveScrub("left") else MoveScrub("right")
+            StartHold(key)
         end if
         return true
     end if
@@ -632,6 +666,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             ShowUi("mini")
             EnterTimeline()
             MoveScrub(key)
+            StartHold(key)
         else
             ShowUi("full")
             if key = "up" then EnterTimeline()
