@@ -78,10 +78,9 @@ sub OnParams()
         m.top.findNode("searchBg").width = 580
         m.sbW = "580"
         m.top.findNode("pvHints").hints = [
-            { k: "ok", t: "Assistir aqui  ·  OK de novo: tela cheia" },
-            { k: "star", t: "Favoritar / remover canal" },
-            { k: "lr", t: "Ir da lista para o miniplayer" },
-            { k: "back", t: "Voltar às categorias / fechar o player" }
+            { k: "ok", t: "Assistir · tela cheia" },
+            { k: "star", t: "Favoritar" },
+            { k: "back", t: "Voltar" }
         ]
         m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "ok", t: "Programação" }, { k: "back", t: "Sair da tela cheia" }]
         m.statusPos = [790, 560]
@@ -932,13 +931,12 @@ end sub
 sub UpdateStarHints()
     inCw = (m.selCat = 3)
     if m.isLive
-        star = "Favoritar / remover canal"
-        if inCw then star = "Remover de Continuar assistindo"
+        star = "Favoritar"
+        if inCw then star = "Remover da lista"
         m.top.findNode("pvHints").hints = [
-            { k: "ok", t: "Assistir aqui  ·  OK de novo: tela cheia" },
+            { k: "ok", t: "Assistir · tela cheia" },
             { k: "star", t: star },
-            { k: "lr", t: "Ir da lista para o miniplayer" },
-            { k: "back", t: "Voltar às categorias / fechar o player" }
+            { k: "back", t: "Voltar" }
         ]
     else
         okText = "Detalhes"
@@ -950,9 +948,9 @@ sub UpdateStarHints()
 end sub
 
 sub ShowKeyName(k as String)
-    box = m.top.findNode("fsMsgBox")
+    mb = m.top.findNode("fsMsgBox")
     m.top.findNode("fsMsg").text = "Tecla recebida: " + k
-    box.visible = true
+    mb.visible = true
     if m.keyTimer = invalid
         m.keyTimer = CreateObject("roSGNode", "Timer")
         m.keyTimer.duration = 3
