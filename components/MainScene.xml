@@ -29,6 +29,29 @@
       <Vector2DFieldInterpolator key="[0.0,1.0]" keyValue="[[1.0,1.0],[1.06,1.06]]" fieldToInterp="introLogo.scale"/>
     </Animation>
     <Timer id="introHold" duration="0.6" repeat="false"/>
+    <!-- Card de lembrete (canto superior direito) -->
+    <Group id="remCard" translation="[1268,60]" visible="false" focusable="true">
+      <Poster uri="pkg:/images/upnext_bg.png" width="600" height="250"/>
+      <Poster uri="pkg:/images/ic_bell.png" translation="[32,24]" width="26" height="26"/>
+      <Label translation="[66,24]" width="500" text="LEMBRETE · VAI COMEÇAR" color="0x9B85FFFF">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="20"/>
+      </Label>
+      <Label id="rcTitle" translation="[32,58]" width="536" color="0xFFFFFFFF">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="28"/>
+      </Label>
+      <Label id="rcSub" translation="[32,100]" width="536" color="0x8A90A2FF">
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
+      </Label>
+      <Poster id="rcB0" translation="[32,146]" width="260" height="76"/>
+      <Label id="rcL0" translation="[32,146]" width="260" height="76" horizAlign="center" vertAlign="center" text="Assistir">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="24"/>
+      </Label>
+      <Poster id="rcB1" translation="[308,146]" width="260" height="76"/>
+      <Label id="rcL1" translation="[308,146]" width="260" height="76" horizAlign="center" vertAlign="center" text="Depois">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="24"/>
+      </Label>
+    </Group>
+    <Timer id="rcTimer" duration="20" repeat="false"/>
     <Timer id="introSafety" duration="4" repeat="false"/>
     <Timer id="loginTimer" duration="35" repeat="false"/>
     <SoundEffect id="introSfx" uri="pkg:/sounds/intro.wav" volume="45"/>

@@ -147,6 +147,17 @@ end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if m.top.findNode("remCard").visible
+        if key = "left" or key = "right"
+            m.rcSel = 1 - m.rcSel
+            DrawRemCard()
+        else if key = "OK"
+            if m.rcSel = 0 then RemCardGo() else HideRemCard()
+        else if key = "back"
+            HideRemCard()
+        end if
+        return true
+    end if
     if m.loading.visible then return true
     if key = "back"
         top = m.stack.Peek()
@@ -257,7 +268,7 @@ end sub
 sub CheckReminders()
     c = m.global.creds
     if c = invalid or c.id = invalid then return
-    if m.top.dialog <> invalid then return
+    if m.top.dialog <> invalid or m.top.findNode("remCard").visible then return
     list = LoadReminders()
     if list.Count() = 0 then return
     nowS = CreateObject("roDateTime").AsSeconds()
@@ -275,14 +286,66 @@ sub CheckReminders()
     if keep.Count() <> list.Count() then SaveReminders(keep)
     if due = invalid then return
     m.dueReminder = due
-    d = CreateObject("roSGNode", "StandardMessageDialog")
-    d.title = "Vai começar: " + S(due.t)
-    d.message = [S(due.ch) + "  ·  " + HmLocal(due.s)]
-    d.buttons = ["Assistir agora", "Dispensar"]
-    d.observeField("buttonSelected", "OnReminderButton")
-    d.observeField("wasClosed", "OnReminderClosed")
-    m.remDialog = d
-    m.top.dialog = d
+    ShowRemCard(due)
+end sub
+
+' Card pequeno no canto: guarda quem estava com o foco e devolve ao fechar
+sub ShowRemCard(due as Object)
+    node = m.top
+    while node.focusedChild <> invalid and not node.focusedChild.isSameNode(node)
+        node = node.focusedChild
+    end while
+    m.rcPrevFocus = node
+    m.top.findNode("rcTitle").text = S(due.t)
+    m.top.findNode("rcSub").text = S(due.ch) + "  ·  " + HmLocal(due.s)
+    m.rcSel = 0
+    DrawRemCard()
+    card = m.top.findNode("remCard")
+    card.visible = true
+    card.setFocus(true)
+    t = m.top.findNode("rcTimer")
+    if m.rcObs <> true
+        t.observeField("fire", "HideRemCard")
+        m.rcObs = true
+    end if
+    t.control = "stop"
+    t.control = "start"
+end sub
+
+sub DrawRemCard()
+    for i = 0 to 1
+        if i = m.rcSel
+            m.top.findNode("rcB" + i.ToStr()).uri = "pkg:/images/btn_on_260.png"
+            m.top.findNode("rcL" + i.ToStr()).color = "0x0B0B0CFF"
+        else
+            m.top.findNode("rcB" + i.ToStr()).uri = "pkg:/images/btn_off_260.png"
+            m.top.findNode("rcL" + i.ToStr()).color = "0xFFFFFFFF"
+        end if
+    end for
+end sub
+
+sub HideRemCard()
+    card = m.top.findNode("remCard")
+    if not card.visible then return
+    card.visible = false
+    m.top.findNode("rcTimer").control = "stop"
+    if m.rcPrevFocus <> invalid then m.rcPrevFocus.setFocus(true)
+    m.rcPrevFocus = invalid
+end sub
+
+sub RemCardGo()
+    due = m.dueReminder
+    m.rcPrevFocus = invalid
+    m.top.findNode("remCard").visible = false
+    m.top.findNode("rcTimer").control = "stop"
+    m.dueReminder = invalid
+    if due = invalid then return
+    c = m.global.creds
+    if c.mode = "m3u"
+        Push("ContentScreen", { kind: "m3u", name: c.name, url: c.url, playCompact: due.c })
+    else
+        Push("ContentScreen", { kind: "live", playCompact: due.c })
+    end if
 end sub
 
 function HmLocal(t as Integer) as String
@@ -292,25 +355,3 @@ function HmLocal(t as Integer) as String
     return TwoDigits(dt.GetHours()) + ":" + TwoDigits(dt.GetMinutes())
 end function
 
-sub OnReminderButton()
-    d = m.remDialog
-    watch = (d.buttonSelected = 0)
-    due = m.dueReminder
-    d.close = true
-    m.top.dialog = invalid
-    m.dueReminder = due
-    if watch and m.dueReminder <> invalid
-        c = m.global.creds
-        if c.mode = "m3u"
-            Push("ContentScreen", { kind: "m3u", name: c.name, url: c.url, playCompact: m.dueReminder.c })
-        else
-            Push("ContentScreen", { kind: "live", playCompact: m.dueReminder.c })
-        end if
-    end if
-    m.dueReminder = invalid
-end sub
-
-sub OnReminderClosed()
-    m.top.dialog = invalid
-    m.dueReminder = invalid
-end sub
