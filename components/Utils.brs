@@ -167,7 +167,7 @@ end function
 
 ' Versão do app (muda a cada pacote que corrige travamentos de abertura)
 function AppBuild() as String
-    return "2026113003"
+    return "2026113003" ' APP_BUILD (o build.sh troca a cada versão)
 end function
 
 ' ---------- Tasks (somente render thread) ----------
