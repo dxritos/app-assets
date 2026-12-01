@@ -61,7 +61,7 @@ sub Draw()
             fnt.uri = "pkg:/fonts/Inter-Regular.otf"
             fnt.size = 30
         else
-            fnt.uri = "pkg:/fonts/Inter-Bold.otf"
+            fnt.uri = "pkg:/fonts/Poppins-SemiBold.ttf"
             fnt.size = 24
         end if
         lbl.font = fnt

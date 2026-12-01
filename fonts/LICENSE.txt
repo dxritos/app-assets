@@ -1,2 +1,5 @@
 Inter — Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
 Licenciada sob a SIL Open Font License, Version 1.1 — https://openfontlicense.org
+
+Poppins — Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+Licenciada sob a SIL Open Font License, Version 1.1 — https://openfontlicense.org

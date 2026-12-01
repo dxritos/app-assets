@@ -14,7 +14,7 @@
 
     <!-- Esquerda: listas ou instruções -->
     <Label id="title" translation="[120,230]" width="840" color="0xFFFFFFFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="60"/>
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="60"/>
     </Label>
     <Label id="subtitle" translation="[120,310]" width="840" wrap="true" color="0x9C9C9DFF">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="30"/>
@@ -22,16 +22,16 @@
 
     <Group id="steps" visible="false" translation="[120,420]">
       <Rectangle width="56" height="56" color="0x17181BFF"/>
-      <Label width="56" height="56" horizAlign="center" vertAlign="center" text="1" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="28"/></Label>
-      <Label translation="[84,0]" text="Escaneie o QR code com o celular" color="0xF4F4F6FF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="32"/></Label>
+      <Label width="56" height="56" horizAlign="center" vertAlign="center" text="1" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="28"/></Label>
+      <Label translation="[84,0]" text="Escaneie o QR code com o celular" color="0xF4F4F6FF"><Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="32"/></Label>
       <Label translation="[84,42]" text="ou acesse nexotv.farias.app.br" color="0x9C9C9DFF"><Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/></Label>
       <Rectangle translation="[0,130]" width="56" height="56" color="0x17181BFF"/>
-      <Label translation="[0,130]" width="56" height="56" horizAlign="center" vertAlign="center" text="2" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="28"/></Label>
-      <Label translation="[84,130]" text="Entre com o MAC e a senha ao lado" color="0xF4F4F6FF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="32"/></Label>
+      <Label translation="[0,130]" width="56" height="56" horizAlign="center" vertAlign="center" text="2" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="28"/></Label>
+      <Label translation="[84,130]" text="Entre com o MAC e a senha ao lado" color="0xF4F4F6FF"><Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="32"/></Label>
       <Label translation="[84,172]" text="exatamente como aparecem na tela" color="0x9C9C9DFF"><Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/></Label>
       <Rectangle translation="[0,260]" width="56" height="56" color="0x17181BFF"/>
-      <Label translation="[0,260]" width="56" height="56" horizAlign="center" vertAlign="center" text="3" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="28"/></Label>
-      <Label translation="[84,260]" text="Adicione sua lista M3U ou Xtream" color="0xF4F4F6FF"><Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="32"/></Label>
+      <Label translation="[0,260]" width="56" height="56" horizAlign="center" vertAlign="center" text="3" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="28"/></Label>
+      <Label translation="[84,260]" text="Adicione sua lista M3U ou Xtream" color="0xF4F4F6FF"><Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="32"/></Label>
       <Label translation="[84,302]" text="ela aparece aqui automaticamente" color="0x9C9C9DFF"><Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/></Label>
     </Group>
 
@@ -52,7 +52,7 @@
     <Rectangle translation="[1080,90]" width="720" height="900" color="0x111214FF"/>
     <Rectangle translation="[1080,90]" width="720" height="2" color="0x8B6CFFFF"/>
     <Label translation="[1080,140]" width="720" horizAlign="center" text="Gerencie pelo celular" color="0xF4F4F6FF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="40"/>
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="40"/>
     </Label>
     <Label translation="[1080,196]" width="720" horizAlign="center" text="Escaneie para adicionar ou editar listas" color="0x9C9C9DFF">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>
@@ -60,21 +60,21 @@
     <Rectangle translation="[1260,262]" width="360" height="360" color="0xFFFFFFFF"/>
     <Poster uri="pkg:/images/qr.png" translation="[1270,272]" width="340" height="340"/>
     <Label translation="[1080,646]" width="720" horizAlign="center" text="nexotv.farias.app.br" color="0xB39DFFFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="34"/>
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="34"/>
     </Label>
 
     <Rectangle translation="[1140,730]" width="600" height="1" color="0x242728FF"/>
     <Label translation="[1140,760]" text="ENDEREÇO MAC" color="0x6A6B6CFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="22"/>
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="22"/>
     </Label>
     <Label id="mac" translation="[1140,792]" width="600" color="0xFFFFFFFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="46"/>
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="46"/>
     </Label>
     <Label translation="[1140,870]" text="SENHA DO DISPOSITIVO" color="0x6A6B6CFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="22"/>
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="22"/>
     </Label>
     <Label id="key" translation="[1140,902]" width="600" color="0xFFFFFFFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="46"/>
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="46"/>
     </Label>
 
     <Timer id="poll" duration="15" repeat="true"/>

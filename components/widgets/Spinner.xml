@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spinner próprio: gira em volta do centro exato (o BusySpinner fica torto em alguns aparelhos) -->
+<component name="Spinner" extends="Group">
+  <interface>
+    <field id="control" type="string" onChange="OnControl"/>
+    <field id="size" type="float" value="96" onChange="OnSize"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/widgets/Spinner.brs"/>
+  <children>
+    <Poster id="img" uri="pkg:/images/spinner.png" width="96" height="96" scaleRotateCenter="[48,48]"/>
+    <Animation id="spin" duration="0.9" repeat="true" easeFunction="linear">
+      <FloatFieldInterpolator id="rot" key="[0.0,1.0]" keyValue="[0.0,-6.2832]" fieldToInterp="img.rotation"/>
+    </Animation>
+  </children>
+</component>

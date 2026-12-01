@@ -16,7 +16,7 @@
     <Rectangle translation="[519,0]" width="1" height="1080" color="0xFFFFFF0D"/>
     <Poster uri="pkg:/images/logo.png" translation="[56,52]" width="184" height="62"/>
     <Label translation="[56,140]" text="Configurações" color="0xFFFFFFFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="42"/>
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="42"/>
     </Label>
     <MarkupList id="menu" translation="[40,226]" itemComponentName="CategoryItem"
       itemSize="[440,68]" itemSpacing="[0,10]" numRows="10" drawFocusFeedback="false"
@@ -24,7 +24,7 @@
     <HintBar id="hints" translation="[600,1000]" fontSize="21"/>
 
     <Label id="pTitle" translation="[600,140]" width="1220" color="0xFFFFFFFF">
-      <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="42"/>
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="42"/>
     </Label>
     <Label id="pDesc" translation="[600,200]" width="1180" wrap="true" maxLines="2" color="0x8A90A2FF">
       <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="26"/>

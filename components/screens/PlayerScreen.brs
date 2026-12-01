@@ -8,7 +8,6 @@ sub init()
     m.picker = m.top.findNode("picker")
     m.pickerList = m.top.findNode("pickerList")
     m.loading = m.top.findNode("loading")
-    m.top.findNode("spinner").poster.uri = "pkg:/images/spinner.png"
     m.hideTimer = m.top.findNode("hideTimer")
     m.saveTimer = m.top.findNode("saveTimer")
     m.video.notificationInterval = 1

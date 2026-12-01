@@ -20,7 +20,7 @@
       <Rectangle translation="[459,0]" width="1" height="1080" color="0xFFFFFF0D"/>
       <Poster uri="pkg:/images/logo.png" translation="[44,44]" width="184" height="62"/>
       <Label id="section" translation="[44,110]" width="390" color="0x9B85FFFF">
-        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="22"/>
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="22"/>
       </Label>
       <Label id="sectionInfo" translation="[44,138]" width="390" color="0x6A6F7CFF">
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
@@ -40,7 +40,7 @@
       </Group>
 
       <Label id="catTitle" translation="[520,128]" width="760" color="0xFFFFFFFF">
-        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="38"/>
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="38"/>
       </Label>
       <Label id="count" translation="[520,176]" width="760" color="0x6A6F7CFF">
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="22"/>
@@ -62,7 +62,7 @@
 
       <!-- Estados -->
       <Poster id="emptyIcon" uri="pkg:/images/empty_pick2.png" width="128" height="128" visible="false"/>
-      <BusySpinner id="spinner" visible="false"/>
+      <Spinner id="spinner" visible="false"/>
       <Label id="status" width="560" horizAlign="center" wrap="true" color="0x8A90A2FF" visible="false">
         <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="28"/>
       </Label>
@@ -84,17 +84,17 @@
       <Group id="pvInfo">
         <Rectangle id="pvLive" translation="[0,452]" width="108" height="34" color="0xFF4D6DFF" visible="false"/>
         <Label id="pvLiveLbl" translation="[0,452]" width="108" height="34" horizAlign="center" vertAlign="center" text="AO VIVO" color="0xFFFFFFFF" visible="false">
-          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="18"/>
+          <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="18"/>
         </Label>
         <Label id="pvTitle" translation="[0,502]" width="748" color="0xFFFFFFFF">
-          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="32"/>
+          <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="32"/>
         </Label>
         <Label id="pvSub" translation="[0,554]" width="748" color="0x8A90A2FF">
           <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
         </Label>
         <Group id="pvEpg" translation="[0,606]" visible="false">
           <Label id="pvNow" width="748" color="0xFFFFFFFF">
-            <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="24"/>
+            <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="24"/>
           </Label>
           <Rectangle translation="[0,42]" width="748" height="6" color="0xFFFFFF26"/>
           <Rectangle id="pvProg" translation="[0,42]" width="0" height="6" color="0xFF4D6DFF"/>
@@ -104,7 +104,7 @@
         </Group>
         <Rectangle translation="[0,726]" width="748" height="1" color="0x262935FF"/>
         <Label translation="[0,746]" text="COMO USAR" color="0x6A6F7CFF">
-          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="20"/>
+          <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="20"/>
         </Label>
         <HintBar id="pvHints" translation="[0,784]" vertical="true" fontSize="22"/>
       </Group>
@@ -117,7 +117,7 @@
     <Group id="fsMsgBox" visible="false">
       <Rectangle id="fsMsgBg" translation="[560,470]" width="800" height="140" color="0x000000B3"/>
       <Label id="fsMsg" translation="[560,470]" width="800" height="140" horizAlign="center" vertAlign="center" wrap="true" color="0xFFFFFFFF">
-        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="30"/>
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="30"/>
       </Label>
     </Group>
 
@@ -126,10 +126,10 @@
       <Poster uri="pkg:/images/osd_grad.png" translation="[0,720]" width="1920" height="360"/>
       <Rectangle translation="[80,860]" width="120" height="96" color="0x7C5CFFFF"/>
       <Label id="osdNum" translation="[80,860]" width="120" height="96" horizAlign="center" vertAlign="center" color="0xFFFFFFFF">
-        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="44"/>
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="44"/>
       </Label>
       <Label id="osdTitle" translation="[230,858]" width="740" color="0xFFFFFFFF">
-        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="48"/>
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="48"/>
       </Label>
       <Poster id="osdFav" translation="[230,924]" width="32" height="32" uri="pkg:/images/ic_star.png" visible="false"/>
       <Label id="osdSub" translation="[230,922]" width="700" color="0xB8C0D4FF">
@@ -137,7 +137,7 @@
       </Label>
       <Group id="osdEpg" translation="[1000,836]" visible="false">
         <Label id="osdNow" width="840" horizAlign="right" color="0xFFFFFFFF">
-          <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="24"/>
+          <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="24"/>
         </Label>
         <Rectangle id="osdTrack" translation="[440,38]" width="400" height="6" color="0xFFFFFF33"/>
         <Rectangle id="osdProg" translation="[440,38]" width="0" height="6" color="0xFF4D6DFF"/>
@@ -146,7 +146,7 @@
         </Label>
       </Group>
       <Label id="osdClock" translation="[1440,60]" width="400" horizAlign="right" color="0xFFFFFFFF">
-        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="40"/>
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="40"/>
       </Label>
       <HintBar id="osdHints" translation="[80,1000]" fontSize="22"/>
     </Group>
@@ -155,10 +155,10 @@
     <Group id="guide" visible="false">
       <Rectangle translation="[1140,0]" width="780" height="1080" color="0x0D0E14F5"/>
       <Label id="gChannel" translation="[1190,56]" width="680" color="0x9B85FFFF">
-        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="22"/>
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="22"/>
       </Label>
       <Label translation="[1190,88]" text="Programação" color="0xFFFFFFFF">
-        <Font role="font" uri="pkg:/fonts/Inter-Bold.otf" size="40"/>
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="40"/>
       </Label>
       <MarkupList id="gList" translation="[1190,160]" itemComponentName="EpgItem"
         itemSize="[680,76]" itemSpacing="[0,6]" numRows="9" drawFocusFeedback="false"

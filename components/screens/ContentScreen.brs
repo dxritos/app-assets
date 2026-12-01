@@ -12,7 +12,6 @@ sub init()
     m.preview = m.top.findNode("preview")
     m.status = m.top.findNode("status")
     m.spinner = m.top.findNode("spinner")
-    m.spinner.poster.uri = "pkg:/images/spinner.png"
     m.emptyIcon = m.top.findNode("emptyIcon")
     m.osd = m.top.findNode("osd")
     m.osdTimer = m.top.findNode("osdTimer")

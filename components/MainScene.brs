@@ -3,7 +3,6 @@ sub init()
     m.screens = m.top.findNode("screens")
     m.loading = m.top.findNode("loading")
     m.spinner = m.top.findNode("spinner")
-    m.spinner.poster.uri = "pkg:/images/spinner.png"
     m.stack = []
     m.global.addField("creds", "assocarray", false)
     m.global.addField("focusArea", "string", false)

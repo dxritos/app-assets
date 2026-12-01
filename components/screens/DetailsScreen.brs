@@ -81,7 +81,7 @@ sub Paint()
         lbl.text = b.t
         if f then lbl.color = "0x0B0B0CFF" else lbl.color = "0xFFFFFFFF"
         fnt = CreateObject("roSGNode", "Font")
-        fnt.uri = "pkg:/fonts/Inter-Bold.otf"
+        fnt.uri = "pkg:/fonts/Poppins-SemiBold.ttf"
         fnt.size = 28
         lbl.font = fnt
         x = x + w + 20

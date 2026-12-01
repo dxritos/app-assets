@@ -197,14 +197,14 @@ sub DrawRows(rows as Object)
         k.translation = [x, y]
         k.text = UCase(r[0])
         k.color = "0x6A6F7CFF"
-        f1 = CreateObject("roSGNode", "Font") : f1.uri = "pkg:/fonts/Inter-Bold.otf" : f1.size = 19
+        f1 = CreateObject("roSGNode", "Font") : f1.uri = "pkg:/fonts/Poppins-SemiBold.ttf" : f1.size = 19
         k.font = f1
         v = g.createChild("Label")
         v.translation = [x, y + 30]
         v.width = 420
         v.text = r[1]
         v.color = "0xFFFFFFFF"
-        f2 = CreateObject("roSGNode", "Font") : f2.uri = "pkg:/fonts/Inter-Bold.otf" : f2.size = 32
+        f2 = CreateObject("roSGNode", "Font") : f2.uri = "pkg:/fonts/Poppins-SemiBold.ttf" : f2.size = 32
         v.font = f2
     end for
 end sub

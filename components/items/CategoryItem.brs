@@ -99,7 +99,7 @@ sub LayoutCard(c as Object)
     else
         icon.translation = [22, 20]
         icon.width = 36 : icon.height = 36
-        f.uri = "pkg:/fonts/Inter-Bold.otf" : f.size = 25
+        f.uri = "pkg:/fonts/Poppins-SemiBold.ttf" : f.size = 25
         n = c.description
         cnt = m.top.findNode("count")
         if unit = "opt"
