@@ -53,7 +53,7 @@ sub OnMeta(ev as Object)
     if (d.rating = "" or d.rating = "0") and t.rating <> invalid and t.rating > 0 then d.rating = Str(t.rating).Trim()
     if d.year = "" then d.year = S(t.year)
     if d.genre = "" then d.genre = S(t.genres)
-    if d.duration = "" and t.runtime <> invalid and t.runtime > 0 then d.duration = Int(t.runtime / 60).ToStr() + "h " + TwoDigits(t.runtime mod 60) + "min"
+    if d.duration = "" and t.runtime <> invalid and t.runtime > 0 then d.duration = TwoDigits(Int(t.runtime / 60)) + ":" + TwoDigits(t.runtime mod 60) + ":00"
     if d.backdrop = "" then d.backdrop = S(t.backdrop)
     if d.poster = "" then d.poster = S(t.poster)
     m.info = d
@@ -63,7 +63,7 @@ end sub
 sub ShowInfo(d as Object)
     meta = []
     if d.year <> "" then meta.Push(d.year)
-    if d.duration <> "" then meta.Push(d.duration)
+    if d.duration <> "" then meta.Push(NiceDuration(d.duration))
     rb = m.top.findNode("rateBox")
     if d.rating <> "" and d.rating <> "0"
         r = Val(d.rating)
@@ -175,4 +175,18 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
     return false
+end function
+
+' "02:04:18" -> "2h 04min" ("00:45:00" -> "45 min"); outros formatos ficam como vieram
+function NiceDuration(t as String) as String
+    p = t.Split(":")
+    if p.Count() < 2 then return t
+    h = 0 : mi = 0
+    if p.Count() = 3
+        h = p[0].ToInt() : mi = p[1].ToInt()
+    else
+        mi = p[0].ToInt()
+    end if
+    if h = 0 then return mi.ToStr() + " min"
+    return h.ToStr() + "h " + TwoDigits(mi) + "min"
 end function

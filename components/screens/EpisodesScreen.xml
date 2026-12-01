@@ -19,9 +19,17 @@
     <Label id="title" translation="[80,100]" width="1700" color="0xFFFFFFFF">
       <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="60"/>
     </Label>
-    <Label id="meta" translation="[80,184]" width="1500" color="0xB8C0D4FF">
-      <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
-    </Label>
+    <LayoutGroup translation="[80,194]" layoutDirection="horiz" vertAlignment="top" itemSpacings="[30]">
+      <Group id="rateBox" visible="false">
+        <Poster uri="pkg:/images/ic_star.png" translation="[0,1]" width="26" height="26"/>
+        <Label id="rate" translation="[34,0]" color="0xFFC533FF">
+          <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="24"/>
+        </Label>
+      </Group>
+      <Label id="meta" color="0xB8C0D4FF">
+        <Font role="font" uri="pkg:/fonts/Inter-Regular.otf" size="24"/>
+      </Label>
+    </LayoutGroup>
     <Label id="plot" visible="false"/>
     <Poster id="poster" visible="false"/>
 

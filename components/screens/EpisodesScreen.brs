@@ -210,12 +210,20 @@ sub UpdateMeta()
     t = m.tmdb
     if m.info <> invalid and m.info.year <> "" then parts.Push(m.info.year) else if t <> invalid and S(t.year) <> "" then parts.Push(t.year)
     if m.info <> invalid and m.info.genre <> "" then parts.Push(m.info.genre) else if t <> invalid and S(t.genres) <> "" then parts.Push(t.genres)
-    if t <> invalid and t.rating <> invalid and t.rating > 0 then parts.Push("★ " + Str(t.rating).Trim().Replace(".", ","))
+    rb = m.top.findNode("rateBox")
+    if t <> invalid and t.rating <> invalid and t.rating > 0
+        rt = Str(Int(t.rating * 10 + 0.5) / 10).Trim()
+        if Instr(1, rt, ".") = 0 then rt = rt + ".0"
+        m.top.findNode("rate").text = rt.Replace(".", ",")
+        rb.visible = true
+    else
+        rb.visible = false
+    end if
     if m.root <> invalid
         n = m.root.getChildCount()
         if n = 1 then parts.Push("1 temporada") else parts.Push(n.ToStr() + " temporadas")
     end if
-    m.top.findNode("meta").text = parts.Join("  ·  ")
+    m.top.findNode("meta").text = parts.Join("   ·   ")
 end sub
 
 ' Episódios sem imagem/sinopse/duração: completa a temporada com o TMDB (uma vez por temporada)
