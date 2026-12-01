@@ -14,6 +14,7 @@ sub init()
     m.remTimer.observeField("fire", "CheckReminders")
     m.top.appendChild(m.remTimer)
     m.remTimer.control = "start"
+    StartBackupSync()
     StartIntro()
 
     last = invalid
@@ -355,3 +356,56 @@ function HmLocal(t as Integer) as String
     return TwoDigits(dt.GetHours()) + ":" + TwoDigits(dt.GetMinutes())
 end function
 
+
+' ---------- Backup automático no site ----------
+' Ao abrir: aplica uma restauração pedida pelo painel. Depois, a cada 10 s confere se algo mudou;
+' quando a mudança "assenta" (10 s sem mexer) e já passou 1 min do último envio, manda o backup.
+sub StartBackupSync()
+    m.bkSent = ReadAsciiFile("cachefs:/nexo_bk.txt")
+    m.bkPend = ""
+    m.bkClock = CreateObject("roTimespan")
+    m.bkLastSend = -999999
+    m.bkGet = RunTask({ cmd: "backup_get", mac: GetDeviceMac(), key: GetDeviceKey() }, "OnBackupGet")
+end sub
+
+sub OnBackupGet(ev as Object)
+    r = ev.getData()
+    m.bkGet = invalid
+    if r.ok and type(r.data) = "roAssociativeArray"
+        RegistryApply(r.data)
+        print "[backup] restauração aplicada"
+    end if
+    t = CreateObject("roSGNode", "Timer")
+    t.duration = 10
+    t.repeat = true
+    t.observeField("fire", "CheckBackup")
+    m.top.appendChild(t)
+    t.control = "start"
+    m.bkTimer = t
+end sub
+
+sub CheckBackup()
+    if m.bkPut <> invalid then return
+    txt = FormatJson(RegistryDump())
+    h = Md5Of(txt)
+    if h = m.bkSent then return
+    if h <> m.bkPend
+        m.bkPend = h
+        return
+    end if
+    if m.bkClock.TotalMilliseconds() - m.bkLastSend < 60000 then return
+    m.bkLastSend = m.bkClock.TotalMilliseconds()
+    m.bkPutHash = h
+    m.bkPut = RunTask({ cmd: "backup_put", mac: GetDeviceMac(), key: GetDeviceKey(), data: txt, model: CreateObject("roDeviceInfo").GetModelDisplayName() }, "OnBackupPut")
+end sub
+
+sub OnBackupPut(ev as Object)
+    r = ev.getData()
+    m.bkPut = invalid
+    if r.ok
+        m.bkSent = m.bkPutHash
+        WriteAsciiFile("cachefs:/nexo_bk.txt", m.bkSent)
+    else
+        print "[backup] "; r.error
+    end if
+end sub

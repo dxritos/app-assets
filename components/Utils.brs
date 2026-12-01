@@ -291,6 +291,41 @@ sub MarkSeriesSeen(id as String)
     SaveEpNew(news)
 end sub
 
+' ---------- Backup na conta da TV (site) ----------
+' Chaves que são deste aparelho e não vão para o backup
+function BackupSkip() as Object
+    return { last: true, last_data: true, pref_opening: true, pref_build: true }
+end function
+
+function RegistryDump() as Object
+    sec = CreateObject("roRegistrySection", "playtv")
+    skip = BackupSkip()
+    out = {}
+    for each k in sec.GetKeyList()
+        if skip[k] <> true then out[k] = sec.Read(k)
+    end for
+    return out
+end function
+
+sub RegistryApply(data as Object)
+    if type(data) <> "roAssociativeArray" then return
+    sec = CreateObject("roRegistrySection", "playtv")
+    skip = BackupSkip()
+    for each k in data
+        v = data[k]
+        if skip[k] <> true and (type(v) = "roString" or type(v) = "String") then sec.Write(k, v)
+    end for
+    sec.Flush()
+end sub
+
+function Md5Of(txt as String) as String
+    ba = CreateObject("roByteArray")
+    ba.FromAsciiString(txt)
+    d = CreateObject("roEVPDigest")
+    d.Setup("md5")
+    return d.Process(ba)
+end function
+
 ' ---------- Canais que costumam falhar ----------
 function ChFailMap() as Object
     return EpMapLoad("chfail")

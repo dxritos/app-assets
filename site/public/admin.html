@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NexoTV — Painel</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#07080a">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="assets/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+  <link rel="stylesheet" href="assets/admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="admin.html" aria-label="NexoTV — painel">
+      <img class="brand-logo" src="assets/logo.png" alt="NexoTV" width="214" height="72" translate="no">
+    </a>
+    <div class="topbar-right" id="session" hidden>
+      <span class="chip" id="who"></span>
+      <button class="btn btn-ghost btn-sm" id="logout" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main id="main" class="admin">
+    <!-- Login -->
+    <section id="view-login" hidden>
+      <div class="card login-card adm-login">
+        <div class="card-head">
+          <h2>Painel do NexoTV</h2>
+          <p class="muted">Acesso do administrador.</p>
+        </div>
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="user">Usuário</label>
+            <input id="user" autocomplete="username" spellcheck="false" autocapitalize="off" required>
+          </div>
+          <div class="field">
+            <label for="pass">Senha</label>
+            <input id="pass" type="password" autocomplete="current-password" required>
+          </div>
+          <p class="form-msg" id="login-msg" role="alert"></p>
+          <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Aparelhos -->
+    <section id="view-panel" hidden>
+      <div class="adm-head">
+        <div>
+          <h1>Aparelhos</h1>
+          <p class="muted" id="dev-count"></p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="refresh" type="button">Atualizar</button>
+      </div>
+      <p class="form-msg" id="panel-msg" role="status"></p>
+      <div class="dev-list" id="dev-list"></div>
+    </section>
+  </main>
+
+  <!-- Detalhe / ações de um aparelho -->
+  <dialog id="dlg" class="adm-dlg">
+    <form method="dialog" class="dlg-x"><button class="btn btn-ghost btn-sm" aria-label="Fechar">✕</button></form>
+    <h2 id="dlg-title"></h2>
+    <p class="muted mono" id="dlg-mac"></p>
+
+    <div class="dlg-sec">
+      <h3>Nome e tipo</h3>
+      <div class="row">
+        <input id="lbl" placeholder="Ex.: TV da sala" maxlength="60">
+        <select id="kind"><option value="tv">TV</option><option value="celular">Celular</option></select>
+        <button class="btn btn-sm" id="save-lbl" type="button">Salvar</button>
+      </div>
+    </div>
+
+    <div class="dlg-sec">
+      <h3>Backups</h3>
+      <div id="bk-list" class="bk-list"></div>
+    </div>
+
+    <div class="dlg-sec">
+      <h3>Restaurar neste aparelho</h3>
+      <p class="muted small">Aplicado na próxima vez que o app abrir neste aparelho.</p>
+      <div class="row">
+        <select id="from"></select>
+        <label class="chk"><input type="checkbox" id="copy-lists" checked> copiar as listas também</label>
+        <button class="btn btn-sm btn-primary" id="do-restore" type="button">Restaurar</button>
+      </div>
+      <div class="row">
+        <label class="btn btn-sm btn-ghost file-btn">Enviar arquivo de backup…<input type="file" id="file" accept=".json,application/json" hidden></label>
+      </div>
+      <p class="pending" id="pending" hidden>Restauração pendente: será aplicada quando o app abrir. <button class="linkish" id="cancel-restore" type="button">Cancelar</button></p>
+    </div>
+
+    <div class="dlg-sec">
+      <h3>Listas</h3>
+      <div id="lists" class="small"></div>
+      <div class="row">
+        <select id="copy-from"></select>
+        <button class="btn btn-sm" id="do-copy" type="button">Copiar listas para cá</button>
+      </div>
+    </div>
+    <p class="form-msg" id="dlg-msg" role="status"></p>
+  </dialog>
+
+  <script src="assets/admin.js" defer></script>
+</body>
+</html>

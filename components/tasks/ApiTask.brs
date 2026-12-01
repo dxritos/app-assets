@@ -25,6 +25,22 @@ sub ExecRequest()
     else if req.cmd = "login"
         LoginXtream(c, res)
 
+    else if req.cmd = "backup_put"
+        body = FormatJson({ mac: req.mac, key: req.key, data: req.data, model: req.model })
+        txt = HttpPostJson(ApiBase() + "/api/backup", body, 20000)
+        res.ok = (m.lastCode = 200)
+        if not res.ok then res.error = "Falha ao enviar backup (" + m.lastCode.ToStr() + ")"
+
+    else if req.cmd = "backup_get"
+        ut = CreateObject("roUrlTransfer")
+        txt = HttpGet(ApiBase() + "/api/backup?mac=" + ut.Escape(req.mac) + "&key=" + req.key, 20000)
+        j = invalid
+        if txt <> invalid then j = ParseJson(txt)
+        if m.lastCode = 200 and type(j) = "roAssociativeArray"
+            res.ok = true
+            res.data = j.restore
+        end if
+
     else if req.cmd = "vodinfo"
         j = HttpJson(XtBase(c) + "&action=get_vod_info&vod_id=" + S(req.vodId))
         if type(j) = "roAssociativeArray" and type(j.info) = "roAssociativeArray"
@@ -154,6 +170,28 @@ function HttpGet(url as String, timeoutMs as Integer) as Dynamic
         m.lastCode = msg.GetResponseCode()
         if m.lastCode = 200 or Left(url, Len(ApiBase())) = ApiBase() then return msg.GetString()
         return invalid
+    end if
+    ut.AsyncCancel()
+    return invalid
+end function
+
+function HttpPostJson(url as String, body as String, timeoutMs as Integer) as Dynamic
+    ut = CreateObject("roUrlTransfer")
+    port = CreateObject("roMessagePort")
+    ut.SetMessagePort(port)
+    ut.SetUrl(url)
+    ut.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    ut.InitClientCertificates()
+    ut.RetainBodyOnError(true)
+    ut.SetRequest("POST")
+    ut.AddHeader("Content-Type", "application/json")
+    ut.AddHeader("User-Agent", "NexoTV/1.0 (Roku)")
+    m.lastCode = 0
+    if not ut.AsyncPostFromString(body) then return invalid
+    msg = wait(timeoutMs, port)
+    if type(msg) = "roUrlEvent"
+        m.lastCode = msg.GetResponseCode()
+        return msg.GetString()
     end if
     ut.AsyncCancel()
     return invalid

@@ -10,7 +10,14 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, mac TEXT NOT NULL, expires INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_attempts_ip ON attempts(ip)`,
+  `CREATE TABLE IF NOT EXISTS backups (id INTEGER PRIMARY KEY AUTOINCREMENT, mac TEXT NOT NULL, created_at INTEGER NOT NULL, size INTEGER NOT NULL, data TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_backups_mac ON backups(mac, id)`,
+  `CREATE TABLE IF NOT EXISTS restores (mac TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS device_meta (mac TEXT PRIMARY KEY, label TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'tv', model TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS admin_sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
 ];
+export const BACKUP_KEEP = 10;
+export const BACKUP_MAX = 256 * 1024;
 let schemaReady = false;
 
 export async function db(env) {
@@ -105,4 +112,61 @@ export async function listPlaylists(env, mac) {
   return results.map((r) => ({
     id: r.id, name: r.name, type: r.type, url: r.url, dns: r.dns, user: r.username, pass: r.password, updatedAt: r.updated_at,
   }));
+}
+
+// ---------- Aparelho (TV/celular) autenticado por MAC + senha ----------
+export async function deviceAuth(env, request, mac, key) {
+  mac = normalizeMac(mac);
+  if (!mac || !validKey(key)) return { error: fail('Parâmetros inválidos.') };
+  const row = await (await db(env)).prepare('SELECT key_hash FROM devices WHERE mac = ?').bind(mac).first();
+  if (!row) return { error: fail('Dispositivo não encontrado.', 404) };
+  if (row.key_hash !== (await hashKey(env, mac, key))) {
+    if (await tooManyAttempts(env, request)) return { error: fail('Muitas tentativas. Aguarde alguns minutos.', 429) };
+    await recordAttempt(env, request);
+    return { error: fail('Senha do dispositivo não confere.', 403) };
+  }
+  return { mac };
+}
+
+export async function saveBackup(env, mac, data) {
+  const d = await db(env);
+  await d.prepare('INSERT INTO backups (mac, created_at, size, data) VALUES (?, ?, ?, ?)').bind(mac, now(), data.length, data).run();
+  await d.prepare('DELETE FROM backups WHERE mac = ? AND id NOT IN (SELECT id FROM backups WHERE mac = ? ORDER BY id DESC LIMIT ?)')
+    .bind(mac, mac, BACKUP_KEEP).run();
+}
+
+// ---------- Administrador (uma conta; senha no segredo ADMIN_PASSWORD) ----------
+const ADMIN_COOKIE = 'nexo_admin';
+const ADMIN_TTL = 60 * 60 * 24 * 14;
+export const adminUser = (env) => env.ADMIN_USER || 'mario.farias';
+
+async function sha(s) {
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+}
+export async function checkAdmin(env, user, pass) {
+  if (!env.ADMIN_PASSWORD) return false;
+  // compara os resumos (tempo constante na prática)
+  const a = await sha(`${user}\n${pass}`);
+  const b = await sha(`${adminUser(env)}\n${env.ADMIN_PASSWORD}`);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+export async function createAdminSession(env) {
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const d = await db(env);
+  await d.prepare('DELETE FROM admin_sessions WHERE expires < ?').bind(now()).run();
+  await d.prepare('INSERT INTO admin_sessions (token, expires) VALUES (?, ?)').bind(token, now() + ADMIN_TTL).run();
+  return `${ADMIN_COOKIE}=${token}; Path=/; Max-Age=${ADMIN_TTL}; HttpOnly; Secure; SameSite=Strict`;
+}
+export async function destroyAdminSession(env, request) {
+  const t = readCookie(request, ADMIN_COOKIE);
+  if (t) await (await db(env)).prepare('DELETE FROM admin_sessions WHERE token = ?').bind(t).run();
+  return `${ADMIN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
+}
+export async function isAdmin(env, request) {
+  const t = readCookie(request, ADMIN_COOKIE);
+  if (!t || !/^[0-9a-f]{64}$/.test(t)) return false;
+  const r = await (await db(env)).prepare('SELECT 1 AS ok FROM admin_sessions WHERE token = ? AND expires > ?').bind(t, now()).first();
+  return !!r;
 }
