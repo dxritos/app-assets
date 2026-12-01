@@ -260,7 +260,7 @@ function LoadM3U() as Boolean
 end function
 
 function DownloadFile(url as String) as String
-    for each path in ["cachefs:/playtv.m3u", "tmp:/playtv.m3u"]
+    for each path in ["cachefs:/nexotv.m3u", "tmp:/nexotv.m3u"]
         DeleteFile(path)
         ut = CreateObject("roUrlTransfer")
         port = CreateObject("roMessagePort")

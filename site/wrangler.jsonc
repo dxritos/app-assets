@@ -7,6 +7,7 @@
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "public", "binding": "ASSETS" },
   "d1_databases": [
+    // Nome antigo mantido: trocar criaria um banco novo e vazio (perderia aparelhos, listas e backups).
     { "binding": "DB", "database_name": "playtv" }
   ],
   "observability": { "enabled": true }

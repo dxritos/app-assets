@@ -1,4 +1,4 @@
-# Simulador de TV do PlayTV
+# Simulador de TV do NexoTV
 
 Roda o **app Roku de verdade** (o mesmo código BrightScript/SceneGraph) no navegador, em **1920×1080**,
 com controle remoto na tela e pelo teclado. Usa o emulador open source [brs-engine](https://github.com/lvcabral/brs-engine).

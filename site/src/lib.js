@@ -1,7 +1,7 @@
 // Utilitários compartilhados pelas Functions (Cloudflare Pages + D1).
 export const MAX_PLAYLISTS = 20;
 const SESSION_TTL = 60 * 60 * 24 * 30;
-const COOKIE = 'playtv_s';
+const COOKIE = 'nexo_s';
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS devices (mac TEXT PRIMARY KEY, key_hash TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL)`,

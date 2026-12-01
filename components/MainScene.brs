@@ -1,5 +1,6 @@
 ' Gerencia a pilha de telas. Raiz: DeviceScreen (QR/MAC/senha + listas do servidor).
 sub init()
+    MigrateRegistry()
     m.screens = m.top.findNode("screens")
     m.loading = m.top.findNode("loading")
     m.spinner = m.top.findNode("spinner")

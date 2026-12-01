@@ -38,7 +38,7 @@ Sem TV por perto? `cd tools/simulador && npm install && npm start` → http://lo
 
 ## Instalar (sideload)
 1. Na Roku: `Home ×3, ↑ ×2, → ← → ← →` → ativar **Developer Mode** (define senha).
-2. `./build.sh` → gera `out/playtv.zip`.
+2. `./build.sh` → gera `out/nexotv.zip`.
 3. Abrir `http://IP_DA_ROKU` no navegador (usuário `rokudev`) → **Upload** do zip → **Install**.
 
 ## Recursos

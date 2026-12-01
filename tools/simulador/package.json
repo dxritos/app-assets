@@ -1,7 +1,7 @@
 {
-  "name": "playtv-simulador",
+  "name": "nexotv-simulador",
   "private": true,
-  "description": "Simulador local de Roku TV (1920x1080) para o PlayTV, baseado no brs-engine",
+  "description": "Simulador local de Roku TV (1920x1080) para o NexoTV, baseado no brs-engine",
   "scripts": {
     "start": "node server.js"
   },

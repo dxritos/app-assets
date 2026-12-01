@@ -57,6 +57,7 @@ end function
 
 ' MAC virtual estável (derivado do ID do dispositivo; a Roku não expõe o MAC real)
 function GetDeviceMac() as String
+    ' semente antiga mantida de propósito: trocar mudaria o MAC/senha e a TV perderia o cadastro
     h = DeviceHash("playtv-mac")
     parts = []
     for i = 0 to 5
@@ -74,26 +75,26 @@ function GetDeviceKey() as String
 end function
 
 function LoadLastPlaylist() as Integer
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     if not sec.Exists("last") then return 0
     return sec.Read("last").ToInt()
 end function
 
 sub SaveLastPlaylist(id as Integer)
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Write("last", id.ToStr())
     sec.Flush()
 end sub
 
 sub SaveLastPlaylistData(p as Object)
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Write("last", S(p.id))
     sec.Write("last_data", FormatJson(p))
     sec.Flush()
 end sub
 
 function LoadLastPlaylistData() as Dynamic
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     if not sec.Exists("last_data") then return invalid
     j = ParseJson(sec.Read("last_data"))
     if type(j) = "roAssociativeArray" and j.type <> invalid then return j
@@ -263,7 +264,7 @@ end sub
 
 ' ---------- Episódios novos (séries favoritas) ----------
 function EpMapLoad(name as String) as Object
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     k = FavKey(name)
     if sec.Exists(k)
         j = ParseJson(sec.Read(k))
@@ -273,7 +274,7 @@ function EpMapLoad(name as String) as Object
 end function
 
 sub EpMapSave(name as String, mp as Object)
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Write(FavKey(name), FormatJson(mp))
     sec.Flush()
 end sub
@@ -326,9 +327,24 @@ sub Diag(kind as String, msg as String)
     m.global.diag = q
 end sub
 
+' ---------- Troca do nome antigo (PlayTV -> NexoTV) ----------
+' Copia uma vez os dados guardados com o nome antigo; nada se perde na atualização.
+sub MigrateRegistry()
+    newSec = CreateObject("roRegistrySection", "nexotv")
+    if newSec.GetKeyList().Count() > 0 then return
+    old = CreateObject("roRegistrySection", "playtv")
+    keys = old.GetKeyList()
+    if keys.Count() = 0 then return
+    for each k in keys
+        newSec.Write(k, old.Read(k))
+    end for
+    newSec.Flush()
+    CreateObject("roRegistry").Delete("playtv")
+end sub
+
 ' ---------- Espaço da memória permanente (a Roku dá ~16 KB por app) ----------
 function RegistryBytes() as Integer
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     n = 0
     for each k in sec.GetKeyList()
         n = n + Len(k) + Len(sec.Read(k))
@@ -344,7 +360,7 @@ end function
 ' Perto do limite: corta os históricos menos importantes (o backup no site guarda o resto)
 sub TrimRegistry()
     if RegistryBytes() < 13500 then return
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     for each k in sec.GetKeyList()
         if Right(k, 7) = "_chfail" then sec.Delete(k)
     end for
@@ -367,7 +383,7 @@ function BackupSkip() as Object
 end function
 
 function RegistryDump() as Object
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     skip = BackupSkip()
     out = {}
     for each k in sec.GetKeyList()
@@ -378,7 +394,7 @@ end function
 
 sub RegistryApply(data as Object)
     if type(data) <> "roAssociativeArray" then return
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     skip = BackupSkip()
     ' substitui: apaga o que era só desta TV antes de aplicar o backup
     for each k in sec.GetKeyList()
@@ -444,7 +460,7 @@ end sub
 
 ' ---------- Lembretes de programas (guia) ----------
 function LoadReminders() as Object
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     k = FavKey("remind")
     if sec.Exists(k)
         j = ParseJson(sec.Read(k))
@@ -454,7 +470,7 @@ function LoadReminders() as Object
 end function
 
 sub SaveReminders(list as Object)
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Write(FavKey("remind"), FormatJson(list))
     sec.Flush()
 end sub
@@ -493,7 +509,7 @@ function FavKey(kind as String) as String
 end function
 
 function LoadFavs(kind as String) as Object
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     k = FavKey(kind)
     if not sec.Exists(k) then return []
     j = ParseJson(sec.Read(k))
@@ -531,7 +547,7 @@ function ToggleFav(kind as String, compact as String) as Boolean
             out.Shift()
         end while
     end if
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Write(FavKey(kind), FormatJson(out))
     sec.Flush()
     return not removed
@@ -547,7 +563,7 @@ function ResumeKey(url as String) as String
 end function
 
 function LoadResumeMap() as Object
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     if not sec.Exists("resume") then return {}
     j = ParseJson(sec.Read("resume"))
     if type(j) = "roAssociativeArray" then return j
@@ -612,7 +628,7 @@ sub SaveResume(url as String, position as Integer, duration as Integer)
         end for
         mp.Delete(oldK)
     end while
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Write("resume", FormatJson(mp))
     sec.Flush()
 end sub
@@ -638,19 +654,19 @@ end function
 
 ' ---------- Preferências ----------
 function GetPref(key as String, default as String) as String
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     if sec.Exists("pref_" + key) then return sec.Read("pref_" + key)
     return default
 end function
 
 sub SetPref(key as String, value as String)
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Write("pref_" + key, value)
     sec.Flush()
 end sub
 
 sub ClearFavs()
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     for each kind in ["live", "vod", "series", "m3u"]
         sec.Delete(FavKey(kind))
     end for
@@ -658,7 +674,7 @@ sub ClearFavs()
 end sub
 
 sub ClearResume()
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Delete("resume")
     for each kind in ["live", "vod", "series", "m3u"]
         sec.Delete(CwKey(kind))
@@ -709,7 +725,7 @@ function CwKey(kind as String) as String
 end function
 
 function LoadCw(kind as String) as Object
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     k = CwKey(kind)
     if not sec.Exists(k) then return []
     j = ParseJson(sec.Read(k))
@@ -718,14 +734,14 @@ function LoadCw(kind as String) as Object
 end function
 
 sub SaveCwList(kind as String, list as Object)
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Write(CwKey(kind), FormatJson(list))
     sec.Flush()
 end sub
 
 ' ---------- Recentes da Home (canais, filmes e episódios juntos) ----------
 function LoadRecent() as Object
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     k = FavKey("recent")
     if sec.Exists(k)
         j = ParseJson(sec.Read(k))
@@ -742,7 +758,7 @@ sub PushRecent(r as Object)
     for each x in LoadRecent()
         if x.k + "|" + FavIdOf(x.c) <> id and out.Count() < 12 then out.Push(x)
     end for
-    sec = CreateObject("roRegistrySection", "playtv")
+    sec = CreateObject("roRegistrySection", "nexotv")
     sec.Write(FavKey("recent"), FormatJson(out))
     sec.Flush()
 end sub

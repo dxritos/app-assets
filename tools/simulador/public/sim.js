@@ -2,7 +2,7 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const params = new URLSearchParams(location.search);
-  let mode = params.get('mode') || localStorage.getItem('playtv-sim-mode') || 'demo';
+  let mode = params.get('mode') || localStorage.getItem('nexotv-sim-mode') || 'demo';
   const boot = $('#boot');
   const bootText = $('#bootText');
   const logEl = $('#log');
@@ -26,7 +26,7 @@
     b.setAttribute('aria-checked', String(b.dataset.mode === mode));
     b.addEventListener('click', () => {
       mode = b.dataset.mode;
-      localStorage.setItem('playtv-sim-mode', mode);
+      localStorage.setItem('nexotv-sim-mode', mode);
       for (const x of document.querySelectorAll('.seg button')) x.setAttribute('aria-checked', String(x === b));
       run();
     });
@@ -44,8 +44,8 @@
   }
 
   // ---------- ID fixo do "aparelho" (MAC/senha estáveis neste notebook) ----------
-  let clientId = localStorage.getItem('playtv-sim-client');
-  if (!clientId) { clientId = crypto.randomUUID(); localStorage.setItem('playtv-sim-client', clientId); }
+  let clientId = localStorage.getItem('nexotv-sim-client');
+  if (!clientId) { clientId = crypto.randomUUID(); localStorage.setItem('nexotv-sim-client', clientId); }
 
   // ---------- Engine ----------
   let ready = false;
@@ -61,7 +61,7 @@
     const customKeys = new Map([['NumpadMultiply', 'info'], ['Shift+Digit8', 'info'], ['Space', 'play'], ['F2', 'info']]);
     await brs.initialize(
       {
-        developerId: 'playtvsimulador',
+        developerId: 'nexotvsimulador',
         friendlyName: 'NexoTV Simulador',
         deviceModel: '7000X',
         clientId,
@@ -93,7 +93,7 @@
       const r = await fetch(`app.zip?mode=${mode}&t=${Date.now()}`);
       if (!r.ok) throw new Error(await r.text());
       const zip = await r.arrayBuffer();
-      brs.execute('playtv.zip', zip, { clearDisplayOnExit: false, debugOnCrash: false });
+      brs.execute('nexotv.zip', zip, { clearDisplayOnExit: false, debugOnCrash: false });
     } catch (e) {
       bootText.textContent = `Erro: ${e.message}`;
       log(`✖ ${e.message}`, true);
@@ -115,7 +115,7 @@
   $('#full').addEventListener('click', () => $('#tv').requestFullscreen?.());
   $('#shot').addEventListener('click', () => {
     const a = document.createElement('a');
-    a.download = `playtv-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
+    a.download = `nexotv-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
     a.href = $('#display').toDataURL('image/png');
     a.click();
   });
