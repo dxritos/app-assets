@@ -162,7 +162,7 @@ sub PaintCard(c as Object)
     card = m.top.findNode("card")
     w = Int(m.top.width)
     suf = ""
-    if w = 320 or w = 1380 or w = 440 or w = 1220 then suf = "_" + w.ToStr()
+    if w = 320 or w = 1380 or w = 440 or w = 1220 or w = 488 then suf = "_" + w.ToStr()
     if suf <> ""
         if focused then card.uri = "pkg:/images/card_focus" + suf + ".png" else if selected then card.uri = "pkg:/images/card_sel" + suf + ".png" else card.uri = "pkg:/images/card_card" + suf + ".png"
     end if

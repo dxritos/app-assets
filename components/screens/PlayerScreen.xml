@@ -66,11 +66,11 @@
     </Group>
 
     <!-- Feedback central (pausar / avançar / voltar com a tela limpa) -->
-    <Group id="fb" translation="[870,410]" visible="false">
-      <Poster uri="pkg:/images/fb_bg.png" width="180" height="180"/>
-      <Poster id="fbIcon" translation="[50,40]" width="80" height="80"/>
-      <Label id="fbLbl" translation="[0,124]" width="180" horizAlign="center" color="0xFFFFFFFF">
-        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="24"/>
+    <Group id="fb" translation="[900,480]" visible="false">
+      <Poster uri="pkg:/images/fb_bg.png" width="120" height="120"/>
+      <Poster id="fbIcon" translation="[32,32]" width="56" height="56"/>
+      <Label id="fbLbl" translation="[0,128]" width="120" horizAlign="center" color="0xFFFFFFFF">
+        <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="22"/>
       </Label>
     </Group>
     <Timer id="fbTimer" duration="0.9" repeat="false"/>

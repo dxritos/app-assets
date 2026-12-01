@@ -89,7 +89,7 @@ sub PlayIndex(i as Integer, startAt as Integer)
     m.top.findNode("subtitle").text = sub2.Trim()
     ShowLoading("Carregando...")
     BuildButtons()
-    ShowUi()
+    ShowUi("head")
     m.saveTimer.control = "start"
 end sub
 
@@ -140,6 +140,7 @@ sub OnSlow()
 end sub
 
 sub ShowLoading(t as String)
+    m.top.findNode("fb").visible = false
     if t = "Carregando..." then m.bufPct = 0
     m.loading.visible = true
     m.top.findNode("spinner").visible = true
@@ -251,8 +252,7 @@ end sub
 
 ' Dicas com ícones das teclas na timeline (no lugar do texto)
 sub TlHints(list as Object)
-    m.top.findNode("btnLabel").visible = false
-    m.top.findNode("tlHints").hints = list
+    ' dicas do controle desativadas (player limpo)
 end sub
 
 sub CommitScrub()
@@ -385,10 +385,38 @@ sub TogglePause()
 end sub
 
 ' ---------- Legendas / áudio ----------
+sub OpenMenu()
+    m.pickerKind = "menu"
+    root = CreateObject("roSGNode", "ContentNode")
+    root.shortDescriptionLine2 = "picker"
+    root.releaseDate = "opt"
+    m.pickerValues = []
+    items = []
+    if HasNext() then items.Push(["next", "Próximo episódio"])
+    if HasPrev() then items.Push(["prev", "Episódio anterior"])
+    items.Push(["sub", "Legendas" + TrackCount(m.video.availableSubtitleTracks)])
+    items.Push(["audio", "Áudio / dublagem" + TrackCount(m.video.availableAudioTracks)])
+    items.Push(["restart", "Assistir do início"])
+    for each it in items
+        n = root.CreateChild("ContentNode") : n.title = it[1]
+        m.pickerValues.Push(it[0])
+    end for
+    m.top.findNode("pickerTitle").text = "Opções"
+    m.top.findNode("pickerSub").text = ""
+    m.pickerList.content = root
+    m.pickerList.jumpToItem = 0
+    m.picker.visible = true
+    m.global.focusArea = "picker"
+    m.top.findNode("clock").visible = false
+    m.hideTimer.control = "stop"
+    m.pickerList.setFocus(true)
+end sub
+
 sub OpenPicker(kind as String)
     m.pickerKind = kind
     root = CreateObject("roSGNode", "ContentNode")
     root.shortDescriptionLine2 = "picker"
+    root.releaseDate = "opt"
     m.pickerValues = []
     focusIdx = 0
     if kind = "sub"
@@ -449,6 +477,15 @@ end function
 
 sub OnPick()
     v = m.pickerValues[m.pickerList.itemSelected]
+    if m.pickerKind = "menu"
+        if v = "sub" or v = "audio"
+            OpenPicker(v)
+        else
+            ClosePicker()
+            Activate(v)
+        end if
+        return
+    end if
     if m.pickerKind = "sub"
         if v = ""
             m.video.globalCaptionMode = "Off"
@@ -475,7 +512,8 @@ sub ShowUi(mode = "full" as String)
     m.uiMode = mode
     m.top.findNode("clock").text = ClockText()
     m.top.findNode("tl").visible = (mode <> "head")
-    m.top.findNode("btnBar").visible = (mode = "full")
+    m.top.findNode("btnBar").visible = false
+    m.top.findNode("tlHints").visible = false
     m.ui.visible = true
     m.hideTimer.control = "stop"
     if m.userPaused <> true and m.focus <> "timeline" then m.hideTimer.control = "start"
@@ -483,10 +521,17 @@ end sub
 
 ' Ícone grande no centro por um instante
 sub Feedback(icon as String, txt as String)
+    ' carregando: o círculo de carregamento já está no centro, não sobrepõe
+    if m.loading.visible then return
+    fb = m.top.findNode("fb")
+    ' voltar à esquerda, avançar à direita, pausar/continuar no centro
+    x = 900
+    if Instr(1, txt, "-") = 1 then x = 420
+    if Instr(1, txt, "+") = 1 then x = 1380
+    fb.translation = [x, 480]
     m.top.findNode("fbIcon").uri = "pkg:/images/" + icon + ".png"
     m.top.findNode("fbLbl").text = txt
-    if txt = "" then m.top.findNode("fbIcon").translation = [50, 50] else m.top.findNode("fbIcon").translation = [50, 34]
-    m.top.findNode("fb").visible = true
+    fb.visible = true
     m.fbTimer.control = "stop"
     m.fbTimer.control = "start"
 end sub
@@ -548,12 +593,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             LeaveTimeline()
         else if key = "down"
             if m.scrubTimer.control = "start" then CommitScrub()
-            if m.focus = "timeline"
-                m.uiMode = "full"
-                LeaveTimeline()
-            else
-                ShowUi("full")
-            end if
+            if m.focus = "timeline" then LeaveTimeline()
         else if key = "play"
             TogglePause()
         else if key = "rewind" or key = "fastforward"
@@ -565,6 +605,10 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if key = "back"
         SavePos()
         return false
+    end if
+    if key = "options"
+        OpenMenu()
+        return true
     end if
     clean = (not m.ui.visible) or m.uiMode = "head"
     if key = "play" or key = "rewind" or key = "fastforward" or key = "replay"
@@ -599,16 +643,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
-    if key = "left" and m.btnIndex > 0
-        m.btnIndex = m.btnIndex - 1
-        PaintButtons()
-    else if key = "right" and m.btnIndex < m.btns.Count() - 1
-        m.btnIndex = m.btnIndex + 1
-        PaintButtons()
+    ' sem barra de botões: setas mexem a timeline, OK pausa, baixo esconde
+    if key = "left" or key = "right"
+        EnterTimeline()
+        MoveScrub(key)
     else if key = "OK"
-        Activate(m.btns[m.btnIndex].id)
+        QuickAction("OK")
+        return true
     else if key = "down"
-        HideUi()
+        m.ui.visible = false
         return true
     end if
     ShowUi("full")
