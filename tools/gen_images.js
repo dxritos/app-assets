@@ -42,6 +42,8 @@ const keys = {
   star: [52, ico('<path d="M12 4v16M5 8l14 8M19 8L5 16"/>', 22, 2.6)],
   back: [64, ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>')],
   play: [76, tri(0) + ico('<path d="M9 5v14M15 5v14"/>', 18, 3)],
+  yellow: [52, '<div style="width:26px;height:16px;border-radius:6px;background:#F5C518"></div>'],
+  blue: [52, '<div style="width:26px;height:16px;border-radius:6px;background:#2F7BF5"></div>'],
   ffrew: [84, tri(180, 12) + tri(180, 12) + '&nbsp;' + tri(0, 12) + tri(0, 12)],
 };
 for (const [k, [w, inner]] of Object.entries(keys)) jobs.push([`key_${k}.png`, w, 40, pill(w, inner)]);

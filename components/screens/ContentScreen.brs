@@ -79,10 +79,11 @@ sub OnParams()
         m.sbW = "580"
         m.top.findNode("pvHints").hints = [
             { k: "ok", t: "Assistir · tela cheia" },
-            { k: "star", t: "Favoritar" },
+            { k: "yellow", t: "Favoritar" },
+            { k: "blue", t: "Guia de programação" },
             { k: "back", t: "Voltar" }
         ]
-        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "ok", t: "Programação" }, { k: "back", t: "Sair da tela cheia" }]
+        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "ok", t: "Programação" }, { k: "blue", t: "Guia" }, { k: "yellow", t: "Favoritar" }, { k: "back", t: "Sair" }]
         m.statusPos = [790, 560]
     else
         m.grid.visible = true
@@ -932,12 +933,11 @@ sub UpdateStarHints()
     inCw = (m.selCat = 3)
     if m.isLive
         star = "Favoritar"
-        if inCw then star = "Remover da lista"
-        m.top.findNode("pvHints").hints = [
-            { k: "ok", t: "Assistir · tela cheia" },
-            { k: "star", t: star },
-            { k: "back", t: "Voltar" }
-        ]
+        if inCw
+            m.top.findNode("pvHints").hints = [{ k: "ok", t: "Assistir · tela cheia" }, { k: "star", t: "Remover da lista" }, { k: "blue", t: "Guia de programação" }, { k: "back", t: "Voltar" }]
+        else
+            m.top.findNode("pvHints").hints = [{ k: "ok", t: "Assistir · tela cheia" }, { k: "yellow", t: "Favoritar" }, { k: "blue", t: "Guia de programação" }, { k: "back", t: "Voltar" }]
+        end if
     else
         okText = "Detalhes"
         if m.kind = "series" then okText = "Ver episódios"
@@ -945,24 +945,6 @@ sub UpdateStarHints()
         if inCw then star = "Remover da lista"
         m.top.findNode("gridHints").hints = [{ k: "ok", t: okText }, { k: "star", t: star }, { k: "back", t: "Categorias" }]
     end if
-end sub
-
-sub ShowKeyName(k as String)
-    mb = m.top.findNode("fsMsgBox")
-    m.top.findNode("fsMsg").text = "Tecla recebida: " + k
-    mb.visible = true
-    if m.keyTimer = invalid
-        m.keyTimer = CreateObject("roSGNode", "Timer")
-        m.keyTimer.duration = 3
-        m.keyTimer.observeField("fire", "HideKeyName")
-        m.top.appendChild(m.keyTimer)
-    end if
-    m.keyTimer.control = "stop"
-    m.keyTimer.control = "start"
-end sub
-
-sub HideKeyName()
-    if Left(m.top.findNode("fsMsg").text, 15) = "Tecla recebida:" then m.top.findNode("fsMsgBox").visible = false
 end sub
 
 sub Toast(t as String)
@@ -1076,6 +1058,12 @@ end function
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
     if m.kbOpen then return true
+    if m.egridOpen = true then return true
+    ck = LCase(key)
+    if m.isLive and (ck = "blue" or ck = "yellow")
+        ColorKey(ck)
+        return true
+    end if
 
     ' ---- Tela cheia ----
     if m.fs and m.guideOpen
@@ -1103,9 +1091,6 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             ToggleFavorite(m.playList.getChild(m.playIdx))
         else
             ShowOsd()
-            ' diagnóstico temporário: descobrir o nome das teclas coloridas do controle
-            known = { play: 1, rewind: 1, fastforward: 1, replay: 1, instantreplay: 1 }
-            if known[LCase(key)] = invalid then ShowKeyName(key)
         end if
         return true
     end if
@@ -1210,3 +1195,94 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
     return false
 end function
+
+' ================= Teclas coloridas e guia em grade =================
+' Amarelo = favoritar · Azul = guia de programação em grade
+sub ColorKey(ck as String)
+    if m.fs
+        if m.guideOpen then CloseGuide()
+        if ck = "yellow" then ToggleFavorite(m.playList.getChild(m.playIdx)) else OpenEpgGrid(m.playList, m.playIdx)
+        return
+    end if
+    list = invalid
+    idx = 0
+    if m.area = "items" and m.channels.content <> invalid
+        list = m.channels.content
+        idx = m.channels.itemFocused
+    else if m.playList <> invalid
+        list = m.playList
+        idx = m.playIdx
+    else if m.channels.content <> invalid
+        list = m.channels.content
+    end if
+    if list = invalid then return
+    if list.getChildCount() = 0 then return
+    if ck = "yellow"
+        ToggleFavorite(list.getChild(idx))
+    else
+        OpenEpgGrid(list, idx)
+    end if
+end sub
+
+sub OpenEpgGrid(list as Object, idx as Integer)
+    g = m.top.findNode("egrid")
+    if m.egridObs <> true
+        g.observeField("play", "OnGridPlay")
+        g.observeField("preview", "OnGridPreview")
+        g.observeField("closed", "OnGridClosed")
+        m.egridObs = true
+    end if
+    m.egridList = list
+    m.egridOpen = true
+    HideOsd()
+    m.top.findNode("fsMsgBox").visible = false
+    m.top.findNode("ui").visible = false
+    m.top.findNode("pvChrome").visible = false
+    m.top.findNode("pvFrame").visible = false
+    m.top.findNode("pvInfo").visible = false
+    m.preview.visible = true
+    m.preview.translation = [1280, 40]
+    m.video.width = 600
+    m.video.height = 338
+    g.channels = list
+    g.startIdx = idx
+    g.visible = true
+    g.open = true
+    g.setFocus(true)
+end sub
+
+sub CloseEpgGrid()
+    g = m.top.findNode("egrid")
+    g.open = false
+    g.visible = false
+    m.egridOpen = false
+    if m.fs and m.playList <> invalid
+        EnterFullscreen()
+    else
+        m.fs = false
+        ExitFullscreen()
+    end if
+end sub
+
+function GridSameChannel(idx as Integer) as Boolean
+    return m.playList <> invalid and m.playList.isSameNode(m.egridList) and m.playIdx = idx
+end function
+
+sub OnGridPreview()
+    idx = m.top.findNode("egrid").preview
+    if not GridSameChannel(idx) then PlayChannel(m.egridList, idx)
+end sub
+
+sub OnGridPlay()
+    g = m.top.findNode("egrid")
+    idx = g.play
+    if not GridSameChannel(idx) then PlayChannel(m.egridList, idx)
+    g.open = false
+    g.visible = false
+    m.egridOpen = false
+    EnterFullscreen()
+end sub
+
+sub OnGridClosed()
+    CloseEpgGrid()
+end sub

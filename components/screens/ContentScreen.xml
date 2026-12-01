@@ -68,6 +68,9 @@
       </Label>
     </Group>
 
+    <!-- Guia em grade (tecla azul) -->
+    <GuideGrid id="egrid" visible="false"/>
+
     <!-- Miniplayer (vira tela cheia) -->
     <Group id="preview" translation="[1136,40]" visible="false">
       <Group id="pvChrome">

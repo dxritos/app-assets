@@ -7,7 +7,7 @@ sub Build()
         row.itemSpacings = [18]
         row.horizAlignment = "left"
     end if
-    widths = { ok: 64, lr: 76, ud: 76, star: 52, back: 64, play: 76, ffrew: 84 }
+    widths = { ok: 64, lr: 76, ud: 76, star: 52, back: 64, play: 76, ffrew: 84, yellow: 52, blue: 52 }
     for each h in m.top.hints
         item = row.createChild("LayoutGroup")
         item.layoutDirection = "horiz"
