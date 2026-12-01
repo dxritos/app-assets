@@ -675,9 +675,9 @@ end sub
 sub TryReconnect(reason as String)
     if m.playList = invalid then return
     print "[canal] "; reason
-    if m.retries < 3
+    if m.retries < 5
         m.retries = m.retries + 1
-        SetPlayMsg("Sinal perdido. Reconectando em 3 s (tentativa " + m.retries.ToStr() + " de 3)")
+        SetPlayMsg("Sinal perdido. Reconectando em 3 s (tentativa " + m.retries.ToStr() + " de 5)")
         m.retryTimer.control = "stop"
         m.retryTimer.control = "start"
     else
@@ -736,7 +736,7 @@ end sub
 
 sub OnSlowChannel()
     if m.video.state <> "buffering" then return
-    TryReconnect("sem resposta há 15 s")
+    TryReconnect("sem resposta há 5 s")
 end sub
 
 sub StopVideo()

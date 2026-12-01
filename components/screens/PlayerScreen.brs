@@ -112,10 +112,10 @@ sub OnState()
         m.slowTimer.control = "start"
     else if st = "error"
         print "[player] falhou: "; m.video.errorMsg; " (código "; S(m.video.errorCode); ")"
-        if m.retries < 3
+        if m.retries < 5
             m.retries = m.retries + 1
             m.retryPos = Int(m.video.position)
-            ShowLoading("Reconectando em 3 s... (" + m.retries.ToStr() + "/3)")
+            ShowLoading("Conexão perdida. Reconectando em 3 s (tentativa " + m.retries.ToStr() + " de 5)")
             m.retryTimer.control = "start"
             return
         end if
