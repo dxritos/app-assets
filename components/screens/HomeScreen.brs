@@ -91,13 +91,7 @@ sub UpdateGreeting()
 end sub
 
 sub OnActive()
-    anim = m.top.findNode("bgAnim")
-    if m.top.active
-        m.tiles.setFocus(true)
-        anim.control = "start"
-    else
-        anim.control = "pause"
-    end if
+    if m.top.active then m.tiles.setFocus(true)
 end sub
 
 sub OnSelect()

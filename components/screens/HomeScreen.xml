@@ -8,18 +8,11 @@
   <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
   <script type="text/brightscript" uri="pkg:/components/screens/HomeScreen.brs"/>
   <children>
-    <!-- Fundo: luzes suaves que se movem devagar -->
+    <!-- Fundo: luzes suaves (estáticas) -->
     <Rectangle width="1920" height="1080" color="0x090A12FF"/>
     <Poster id="g1" uri="pkg:/images/glow_purple.png" width="1400" height="1400" translation="[1100,-600]" opacity="0.9"/>
     <Poster id="g2" uri="pkg:/images/glow_blue.png" width="1200" height="1200" translation="[-500,500]" opacity="0.55"/>
     <Poster id="g3" uri="pkg:/images/glow_pink.png" width="1000" height="1000" translation="[600,700]" opacity="0.45"/>
-    <Animation id="bgAnim" duration="26" repeat="true" easeFunction="inOutQuad">
-      <Vector2DFieldInterpolator fieldToInterp="g1.translation" key="[0.0, 0.5, 1.0]" keyValue="[[1100,-600],[700,-350],[1100,-600]]"/>
-      <Vector2DFieldInterpolator fieldToInterp="g2.translation" key="[0.0, 0.5, 1.0]" keyValue="[[-500,500],[-150,200],[-500,500]]"/>
-      <Vector2DFieldInterpolator fieldToInterp="g3.translation" key="[0.0, 0.5, 1.0]" keyValue="[[600,700],[1000,560],[600,700]]"/>
-      <FloatFieldInterpolator fieldToInterp="g1.opacity" key="[0.0, 0.5, 1.0]" keyValue="[0.9, 0.6, 0.9]"/>
-      <FloatFieldInterpolator fieldToInterp="g3.opacity" key="[0.0, 0.5, 1.0]" keyValue="[0.3, 0.55, 0.3]"/>
-    </Animation>
     <Poster uri="pkg:/images/logo.png" translation="[80,50]" width="297" height="100"/>
     <!-- Relógio: selo com data abreviada + hora -->
     <Poster id="clockPill" uri="pkg:/images/clock_pill.png" translation="[1500,56]" width="340" height="72"/>
