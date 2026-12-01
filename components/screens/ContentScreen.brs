@@ -204,6 +204,13 @@ sub OnGroups()
     m.area = "cats"
     m.cats.jumpToItem = 1
     RestoreFocus()
+    ' veio de um lembrete: abre o canal direto em tela cheia
+    pc = m.top.params.playCompact
+    if pc <> invalid and pc <> "" and m.isLive
+        lst = BuildNodesFrom([pc], m.kind)
+        PlayChannel(lst, 0)
+        EnterFullscreen()
+    end if
 end sub
 
 sub UpdateCatInfo()

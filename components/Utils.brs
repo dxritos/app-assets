@@ -284,6 +284,48 @@ sub MarkSeriesSeen(id as String)
     SaveEpNew(news)
 end sub
 
+' ---------- Lembretes de programas (guia) ----------
+function LoadReminders() as Object
+    sec = CreateObject("roRegistrySection", "playtv")
+    k = FavKey("remind")
+    if sec.Exists(k)
+        j = ParseJson(sec.Read(k))
+        if type(j) = "roArray" then return j
+    end if
+    return []
+end function
+
+sub SaveReminders(list as Object)
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Write(FavKey("remind"), FormatJson(list))
+    sec.Flush()
+end sub
+
+function ReminderKey(chId as String, startS as Integer) as String
+    return chId + "@" + startS.ToStr()
+end function
+
+' Liga/desliga; devolve true se ficou ligado
+function ToggleReminder(r as Object) as Boolean
+    list = LoadReminders()
+    out = []
+    removed = false
+    for each x in list
+        if x.k = r.k then removed = true else out.Push(x)
+    end for
+    if not removed then out.Push(r)
+    SaveReminders(out)
+    return not removed
+end function
+
+function ReminderSet() as Object
+    out = {}
+    for each x in LoadReminders()
+        out[x.k] = true
+    end for
+    return out
+end function
+
 ' ---------- Favoritos (por lista e por seção) ----------
 function FavKey(kind as String) as String
     id = "0"

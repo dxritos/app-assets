@@ -43,6 +43,7 @@ const keys = {
   back: [64, ico('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>')],
   play: [76, tri(0) + ico('<path d="M9 5v14M15 5v14"/>', 18, 3)],
   yellow: [52, '<div style="width:26px;height:16px;border-radius:6px;background:#F5C518"></div>'],
+  red: [52, '<div style="width:26px;height:16px;border-radius:6px;background:#E5484D"></div>'],
   green: [52, '<div style="width:26px;height:16px;border-radius:6px;background:#2BB673"></div>'],
   blue: [52, '<div style="width:26px;height:16px;border-radius:6px;background:#2F7BF5"></div>'],
   ffrew: [84, tri(180, 12) + tri(180, 12) + '&nbsp;' + tri(0, 12) + tri(0, 12)],
@@ -114,6 +115,7 @@ for (let w = 200; w <= 560; w += 20) {
 jobs.push(['plbtn_off.png', 80, 80, `<div style="width:80px;height:80px;border-radius:18px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)"></div>`]);
 jobs.push(['upnext_bg.png', 600, 250, `<div style="width:600px;height:250px;border-radius:22px;background:rgba(15,17,24,.94);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.12)"></div>`]);
 jobs.push(['new_badge.png', 116, 34, `<div style="width:116px;height:34px;border-radius:10px;background:#FF4D6D;box-shadow:0 2px 8px rgba(0,0,0,.35)"></div>`]);
+jobs.push(['ic_bell.png', 64, 64, `<svg width="64" height="64" viewBox="0 0 24 24" fill="#FFD36B" stroke="#FFD36B" stroke-width="1.4" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0" fill="none" stroke-linecap="round"/></svg>`]);
 jobs.push(['num_badge.png', 64, 40, `<div style="width:64px;height:40px;border-radius:12px;background:linear-gradient(140deg,#8F73FF,#5E3FE6)"></div>`]);
 jobs.push(['plbtn_on.png', 80, 80, `<div style="width:80px;height:80px;border-radius:18px;background:linear-gradient(140deg,#8F73FF,#5E3FE6);box-shadow:inset 0 0 0 2px rgba(205,190,255,.7)"></div>`]);
 jobs.push(['fb_bg.png', 120, 120, `<div style="width:120px;height:120px;border-radius:50%;background:rgba(10,11,16,.62);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18)"></div>`]);

@@ -8,6 +8,12 @@ sub init()
     m.global.addField("focusArea", "string", false)
     m.loginTimer = m.top.findNode("loginTimer")
     m.loginTimer.observeField("fire", "OnLoginTimeout")
+    m.remTimer = CreateObject("roSGNode", "Timer")
+    m.remTimer.duration = 20
+    m.remTimer.repeat = true
+    m.remTimer.observeField("fire", "CheckReminders")
+    m.top.appendChild(m.remTimer)
+    m.remTimer.control = "start"
     StartIntro()
 
     last = invalid
@@ -244,4 +250,67 @@ end sub
 
 sub OnBgState()
     if m.bgTask <> invalid and m.bgTask.state = "stop" then NextBgRefresh()
+end sub
+
+' ---------- Lembretes do guia ----------
+' A cada 20 s: avisa 1 min antes do programa começar (só da lista aberta)
+sub CheckReminders()
+    c = m.global.creds
+    if c = invalid or c.id = invalid then return
+    if m.top.dialog <> invalid then return
+    list = LoadReminders()
+    if list.Count() = 0 then return
+    nowS = CreateObject("roDateTime").AsSeconds()
+    keep = []
+    due = invalid
+    for each r in list
+        if nowS > r.s + 900
+            ' passou: descarta
+        else if due = invalid and nowS >= r.s - 60
+            due = r
+        else
+            keep.Push(r)
+        end if
+    end for
+    if keep.Count() <> list.Count() then SaveReminders(keep)
+    if due = invalid then return
+    m.dueReminder = due
+    d = CreateObject("roSGNode", "StandardMessageDialog")
+    d.title = "Vai começar: " + S(due.t)
+    d.message = [S(due.ch) + "  ·  " + HmLocal(due.s)]
+    d.buttons = ["Assistir agora", "Dispensar"]
+    d.observeField("buttonSelected", "OnReminderButton")
+    d.observeField("wasClosed", "OnReminderClosed")
+    m.remDialog = d
+    m.top.dialog = d
+end sub
+
+function HmLocal(t as Integer) as String
+    dt = CreateObject("roDateTime")
+    dt.FromSeconds(t)
+    dt.ToLocalTime()
+    return TwoDigits(dt.GetHours()) + ":" + TwoDigits(dt.GetMinutes())
+end function
+
+sub OnReminderButton()
+    d = m.remDialog
+    watch = (d.buttonSelected = 0)
+    due = m.dueReminder
+    d.close = true
+    m.top.dialog = invalid
+    m.dueReminder = due
+    if watch and m.dueReminder <> invalid
+        c = m.global.creds
+        if c.mode = "m3u"
+            Push("ContentScreen", { kind: "m3u", name: c.name, url: c.url, playCompact: m.dueReminder.c })
+        else
+            Push("ContentScreen", { kind: "live", playCompact: m.dueReminder.c })
+        end if
+    end if
+    m.dueReminder = invalid
+end sub
+
+sub OnReminderClosed()
+    m.top.dialog = invalid
+    m.dueReminder = invalid
 end sub

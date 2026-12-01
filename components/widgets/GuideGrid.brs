@@ -11,7 +11,7 @@ sub init()
     m.rowsG = m.top.findNode("rows")
     m.top.findNode("pvTimer").observeField("fire", "OnPvTimer")
     m.top.findNode("tick").observeField("fire", "Draw")
-    m.top.findNode("gHints").hints = [{ k: "ud", t: "Canais" }, { k: "lr", t: "Horários" }, { k: "ok", t: "Assistir" }, { k: "back", t: "Voltar" }]
+    m.top.findNode("gHints").hints = [{ k: "ud", t: "Canais" }, { k: "lr", t: "Horários" }, { k: "ok", t: "Assistir" }, { k: "red", t: "Lembrar" }, { k: "back", t: "Voltar" }]
 end sub
 
 sub OnOpen()
@@ -26,6 +26,7 @@ sub OnOpen()
     if m.row < 0 or m.row >= m.n then m.row = 0
     m.top0 = m.row - 1
     nowS = NowSec()
+    m.rem = ReminderSet()
     m.winStart = Int(nowS / 1800) * 1800
     m.focusT = nowS
     m.top.findNode("tick").control = "start"
@@ -195,6 +196,11 @@ sub DrawRow(i as Integer, y as Integer)
             if pr.s <= nowS and nowS < pr.e then img = "eg_now"
             if k = fi then img = "eg_sel"
             Cell(x1, y, x2 - x1 - 4, img, pr.t, Hm(pr.s), pr.e <= nowS and k <> fi)
+            if m.rem[ReminderKey(it.id, pr.s)] = true and x2 - x1 > 80
+                bell = m.rowsG.createChild("Poster")
+                bell.uri = "pkg:/images/ic_bell.png" : bell.width = 28 : bell.height = 28
+                bell.translation = [x2 - 44, y + 12]
+            end if
         end if
     end for
 end sub
@@ -212,6 +218,7 @@ sub DrawInfo()
         nowS = NowSec()
         if pr.s <= nowS and nowS < pr.e then meta = meta + "  ·  começou há " + Int((nowS - pr.s) / 60).ToStr() + " min"
         if pr.s > nowS then meta = meta + "  ·  começa em " + Int((pr.s - nowS) / 60).ToStr() + " min"
+        if m.rem[ReminderKey(it.id, pr.s)] = true then meta = meta + "  ·  lembrete ativado"
         desc = pr.d
     else if p = "loading"
         meta = meta + "  ·  carregando a programação..."
@@ -275,8 +282,27 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.top.closed = true
     else if LCase(key) = "blue"
         m.top.closed = true
+    else if LCase(key) = "red"
+        RemindFocused()
     else
         return false
     end if
     return true
 end function
+
+' Tecla vermelha: lembrete do programa em foco (só programas que ainda vão começar)
+sub RemindFocused()
+    it = ItemAt(m.row)
+    p = ProgsOf(m.row)
+    fi = FocusIdx(p)
+    if it = invalid or fi < 0 then return
+    pr = p[fi]
+    if pr.s <= NowSec()
+        m.top.findNode("gMeta").text = "Este programa já começou. Escolha um que ainda vai passar."
+        return
+    end if
+    on = ToggleReminder({ k: ReminderKey(it.id, pr.s), s: pr.s, e: pr.e, t: pr.t, ch: it.title, c: it.description })
+    m.rem = ReminderSet()
+    Draw()
+    if on then m.top.findNode("gMeta").text = "Lembrete ativado: avisamos quando " + Chr(34) + pr.t + Chr(34) + " começar." else m.top.findNode("gMeta").text = "Lembrete removido."
+end sub
