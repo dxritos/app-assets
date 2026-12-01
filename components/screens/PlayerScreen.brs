@@ -5,6 +5,9 @@ sub init()
     m.keyTrap = m.top.findNode("keyTrap")
     m.video = m.top.findNode("video")
     m.ui = m.top.findNode("ui")
+    m.uiMode = "full"
+    m.fbTimer = m.top.findNode("fbTimer")
+    m.fbTimer.observeField("fire", "HideFeedback")
     m.picker = m.top.findNode("picker")
     m.pickerList = m.top.findNode("pickerList")
     m.loading = m.top.findNode("loading")
@@ -103,7 +106,8 @@ sub OnState()
         if m.picker.visible = false then m.hideTimer.control = "start"
     else if st = "paused"
         BuildButtons()
-        ShowUi()
+        ' mantém o modo atual (pausar com a tela limpa mostra só o cabeçalho)
+        if m.ui.visible then ShowUi(m.uiMode) else ShowUi("head")
         m.hideTimer.control = "stop"
     else if st = "buffering"
         ShowLoading("Carregando...")
@@ -204,7 +208,7 @@ sub LeaveTimeline()
     m.top.findNode("durLbl").visible = true
     m.top.findNode("scrub").visible = false
     PaintButtons()
-    ShowUi()
+    if m.uiMode = "mini" then ShowUi("head") else ShowUi("full")
 end sub
 
 sub MoveScrub(dir as String)
@@ -248,6 +252,7 @@ sub CommitScrub()
         m.video.control = "resume"
     end if
     m.top.findNode("btnLabel").text = "Pulando para " + FormatTime(m.scrubPos) + "..."
+    if m.uiMode = "mini" then LeaveTimeline()
 end sub
 
 sub DrawScrub()
@@ -353,7 +358,6 @@ sub SeekBy(delta as Integer)
     if p < 0 then p = 0
     if m.video.duration > 0 and p > m.video.duration - 5 then p = m.video.duration - 5
     m.video.seek = p
-    ShowUi()
 end sub
 
 sub TogglePause()
@@ -446,11 +450,44 @@ sub ClosePicker()
 end sub
 
 ' ---------- Overlay ----------
-sub ShowUi()
+' Modos: full (cabeçalho + timeline + botões) | mini (cabeçalho + timeline) | head (só cabeçalho)
+sub ShowUi(mode = "full" as String)
+    m.uiMode = mode
     m.top.findNode("clock").text = ClockText()
+    m.top.findNode("tl").visible = (mode <> "head")
+    m.top.findNode("btnBar").visible = (mode = "full")
     m.ui.visible = true
     m.hideTimer.control = "stop"
     if m.video.state <> "paused" and m.focus <> "timeline" then m.hideTimer.control = "start"
+end sub
+
+' Ícone grande no centro por um instante
+sub Feedback(icon as String, txt as String)
+    m.top.findNode("fbIcon").uri = "pkg:/images/" + icon + ".png"
+    m.top.findNode("fbLbl").text = txt
+    if txt = "" then m.top.findNode("fbIcon").translation = [50, 50] else m.top.findNode("fbIcon").translation = [50, 34]
+    m.top.findNode("fb").visible = true
+    m.fbTimer.control = "stop"
+    m.fbTimer.control = "start"
+end sub
+
+sub HideFeedback()
+    m.top.findNode("fb").visible = false
+end sub
+
+' Ação rápida com a tela limpa: só cabeçalho + ícone central
+sub QuickAction(key as String)
+    if key = "OK" or key = "play"
+        TogglePause()
+        if m.video.state = "paused" then Feedback("pl_play", "") else Feedback("pl_pause", "")
+    else if key = "rewind"
+        SeekBy(-30) : Feedback("pl_rew30", "-30 s")
+    else if key = "fastforward"
+        SeekBy(30) : Feedback("pl_fwd30", "+30 s")
+    else if key = "replay"
+        SeekBy(-10) : Feedback("pl_rew", "-10 s")
+    end if
+    if m.uiMode <> "full" or not m.ui.visible then ShowUi("head")
 end sub
 
 sub HideUi()
@@ -480,6 +517,10 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
                 m.scrubResume = false
                 if m.video.state = "playing" then m.top.findNode("btnLabel").text = "Pausado" else m.top.findNode("btnLabel").text = "Continuando"
             end if
+        else if key = "down" and m.uiMode = "mini"
+            if m.scrubTimer.control = "start" then CommitScrub()
+            m.uiMode = "full"
+            LeaveTimeline()
         else if key = "down" or key = "back"
             if m.scrubTimer.control = "start"
                 CommitScrub()
@@ -501,30 +542,31 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         SavePos()
         return false
     end if
-    if key = "play"
-        TogglePause()
-        ShowUi()
-        return true
-    else if key = "rewind"
-        SeekBy(-30)
-        return true
-    else if key = "fastforward"
-        SeekBy(30)
-        return true
-    else if key = "replay"
-        SeekBy(-10)
+    clean = (not m.ui.visible) or m.uiMode = "head"
+    if key = "play" or key = "rewind" or key = "fastforward" or key = "replay"
+        if clean
+            QuickAction(key)
+        else
+            if key = "play" then TogglePause()
+            if key = "rewind" then SeekBy(-30)
+            if key = "fastforward" then SeekBy(30)
+            if key = "replay" then SeekBy(-10)
+            ShowUi("full")
+        end if
         return true
     end if
 
-    if not m.ui.visible
-        ShowUi()
+    if clean
         if key = "OK"
-            TogglePause()
+            QuickAction("OK")
         else if key = "left" or key = "right"
+            ' só a timeline aparece (sem a barra de botões)
+            ShowUi("mini")
             EnterTimeline()
             MoveScrub(key)
-        else if key = "up"
-            EnterTimeline()
+        else
+            ShowUi("full")
+            if key = "up" then EnterTimeline()
         end if
         return true
     end if
@@ -545,6 +587,6 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         HideUi()
         return true
     end if
-    ShowUi()
+    ShowUi("full")
     return true
 end function

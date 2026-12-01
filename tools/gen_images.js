@@ -45,17 +45,20 @@ const keys = {
   ffrew: [84, tri(180, 12) + tri(180, 12) + '&nbsp;' + tri(0, 12) + tri(0, 12)],
 };
 for (const [k, [w, inner]] of Object.entries(keys)) jobs.push([`key_${k}.png`, w, 40, pill(w, inner)]);
-const big = (d, s = 56, sw = 1.9) => `<div style="width:${s}px;height:${s}px;display:flex;align-items:center;justify-content:center">${ico(d, s - 8, sw)}</div>`;
+const big = (d, s = 56, sw = 1.8) => `<div style="width:${s}px;height:${s}px;display:flex;align-items:center;justify-content:center">${ico(d, s - 8, sw)}</div>`;
+const T = (t) => `<text x="12" y="15.6" text-anchor="middle" font-size="6.6" font-weight="700" fill="#fff" stroke="none" font-family="Poppins, Inter, sans-serif">${t}</text>`;
 const pl = {
-  play: '<path d="M7 4.5v15l12.5-7.5z" fill="#fff" stroke="none"/>',
-  pause: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="#fff" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="#fff" stroke="none"/>',
-  rew: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/><text x="12" y="15.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" stroke="none" font-family="Inter">10</text>',
-  fwd: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/><text x="12" y="15.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" stroke="none" font-family="Inter">10</text>',
-  sub: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/>',
-  audio: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
-  next: '<path d="M5 4.5v15l11-7.5z" fill="#fff" stroke="none"/><path d="M19 5v14" stroke-width="2.6"/>',
-  prev: '<path d="M19 4.5v15L8 12z" fill="#fff" stroke="none"/><path d="M5 5v14" stroke-width="2.6"/>',
-  restart: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/>',
+  play: '<path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z" fill="#fff" stroke="none"/>',
+  pause: '<rect x="6.5" y="5" width="3.8" height="14" rx="1.2" fill="#fff" stroke="none"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2" fill="#fff" stroke="none"/>',
+  rew: '<path d="M4.6 9.2A8 8 0 1 1 4 12"/><path d="M4.4 4.6v4.8h4.8"/>' + T('10'),
+  fwd: '<path d="M19.4 9.2A8 8 0 1 0 20 12"/><path d="M19.6 4.6v4.8h-4.8"/>' + T('10'),
+  rew30: '<path d="M4.6 9.2A8 8 0 1 1 4 12"/><path d="M4.4 4.6v4.8h4.8"/>' + T('30'),
+  fwd30: '<path d="M19.4 9.2A8 8 0 1 0 20 12"/><path d="M19.6 4.6v4.8h-4.8"/>' + T('30'),
+  sub: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M7 12.5h4M13 12.5h4M7 15.5h6M15 15.5h2"/>',
+  audio: '<path d="M11 5 6.5 9H3.5v6h3l4.5 4z" fill="#fff" fill-opacity=".15"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.2a8.5 8.5 0 0 1 0 11.6"/>',
+  next: '<path d="M5 5.6v12.8a.9.9 0 0 0 1.4.75L16 12.75a.9.9 0 0 0 0-1.5L6.4 4.85A.9.9 0 0 0 5 5.6z" fill="#fff" stroke="none"/><path d="M19.5 5v14" stroke-width="2.4"/>',
+  prev: '<path d="M19 5.6v12.8a.9.9 0 0 1-1.4.75L8 12.75a.9.9 0 0 1 0-1.5l9.6-6.4A.9.9 0 0 1 19 5.6z" fill="#fff" stroke="none"/><path d="M4.5 5v14" stroke-width="2.4"/>',
+  restart: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/><path d="M10.5 9.5v5l4-2.5z" fill="#fff" stroke="none"/>',
 };
 for (const [k, d] of Object.entries(pl)) jobs.push([`pl_${k}.png`, 56, 56, big(d)]);
 jobs.push(['ic_search.png', 40, 40, `<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center">${ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 30, 2.4)}</div>`]);
@@ -107,6 +110,7 @@ for (let w = 200; w <= 560; w += 20) {
 // Botões do player (quadrados arredondados)
 jobs.push(['plbtn_off.png', 80, 80, `<div style="width:80px;height:80px;border-radius:18px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)"></div>`]);
 jobs.push(['plbtn_on.png', 80, 80, `<div style="width:80px;height:80px;border-radius:18px;background:linear-gradient(140deg,#8F73FF,#5E3FE6);box-shadow:inset 0 0 0 2px rgba(205,190,255,.7)"></div>`]);
+jobs.push(['fb_bg.png', 180, 180, `<div style="width:180px;height:180px;border-radius:50%;background:radial-gradient(circle at 50% 35%, rgba(60,50,110,.85), rgba(10,11,16,.82));box-shadow:inset 0 0 0 2px rgba(190,175,255,.35)"></div>`]);
 jobs.push(['shadow_r.png', 64, 8, `<div style="width:64px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.75) 0%,rgba(0,0,0,.38) 30%,rgba(0,0,0,.12) 65%,rgba(0,0,0,0) 100%)"></div>`]);
 jobs.push(['grad_top.png', 1920, 260, `<div style="width:1920px;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))"></div>`]);
 jobs.push(['empty_pick.png', 120, 120, `<div style="width:120px;height:120px;border-radius:28px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>', 56, 1.8)}</div>`]);
