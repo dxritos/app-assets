@@ -10,6 +10,7 @@ sub ExecCatalog()
     m.top.observeField("request", port)
     m.top.observeField("quit", port)
     m.SEP = Chr(1)
+    m.PAGE = 120
     m.kind = m.top.kind
     m.c = m.top.creds
     m.names = []
@@ -41,6 +42,21 @@ sub ExecCatalog()
             if f = "quit" then return
             if f = "request"
                 req = msg.getData()
+                if req.type = "more"
+                    ' próxima página da última lista enviada
+                    if m.lastList <> invalid and req.listSeq = m.lastSeq
+                        m.top.content = BuildNodesRange(m.lastList, m.kind, req.offset, m.PAGE)
+                        m.top.response = { seq: req.seq, ok: true, more: true, offset: req.offset, total: m.lastList.Count() }
+                    end if
+                else
+                    HandleList(req)
+                end if
+            end if
+        end if
+    end while
+end sub
+
+sub HandleList(req as Object)
                 if req.type = "search"
                     list = Search(LCase(S(req.query).Trim()), req.index, req.exclude)
                 else if req.type = "all"
@@ -51,20 +67,11 @@ sub ExecCatalog()
                 if list = invalid
                     m.top.response = { seq: req.seq, ok: false, error: "Falha ao carregar. Tente novamente." }
                 else
-                    total = list.Count()
-                    shown = list
-                    if total > 5000
-                        shown = []
-                        for k = 0 to 4999
-                            shown.Push(list[k])
-                        end for
-                    end if
-                    m.top.content = BuildNodesFrom(shown, m.kind)
-                    m.top.response = { seq: req.seq, ok: true, total: total }
+                    m.lastList = list
+                    m.lastSeq = req.seq
+                    m.top.content = BuildNodesRange(list, m.kind, 0, m.PAGE)
+                    m.top.response = { seq: req.seq, ok: true, total: list.Count(), offset: 0 }
                 end if
-            end if
-        end if
-    end while
 end sub
 
 ' ---------- Itens ----------
@@ -82,6 +89,22 @@ function CategoryItems(idx as Integer) as Dynamic
 end function
 
 ' Itens da seção inteira, sem as categorias excluídas (controle parental)
+' Títulos em minúsculas por lista (calculado uma vez; acelera as buscas seguintes)
+function LowerIndex(pool as Object) as Object
+    if m.lowCache = invalid then m.lowCache = []
+    for each e in m.lowCache
+        if e.ref.Count() = pool.Count() and e.first = pool[0] then return e.low
+    end for
+    low = []
+    sep = m.SEP
+    for each it in pool
+        low.Push(LCase(Left(it, Instr(1, it, sep) - 1)))
+    end for
+    m.lowCache.Push({ ref: pool, first: pool[0], low: low })
+    if m.lowCache.Count() > 8 then m.lowCache.Shift()
+    return low
+end function
+
 function SectionPools(exclude as Dynamic) as Dynamic
     ex = {}
     exIds = {}
@@ -145,11 +168,12 @@ function Search(q as String, idx as Integer, exclude as Dynamic) as Dynamic
     end if
     out = []
     for each pool in pools
-        for each it in pool
-            t = LCase(Left(it, Instr(1, it, m.SEP) - 1))
-            if Instr(1, t, q) > 0
-                out.Push(it)
-                if out.Count() >= 400 then return out
+        low = LowerIndex(pool)
+        n = pool.Count() - 1
+        for k = 0 to n
+            if Instr(1, low[k], q) > 0
+                out.Push(pool[k])
+                if out.Count() >= 300 then return out
             end if
         end for
     end for

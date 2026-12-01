@@ -202,11 +202,19 @@ end function
 
 ' ---------- Itens compactos: título|pôster|url|formato|tipo|id ----------
 function BuildNodesFrom(list as Object, kind as String) as Object
+    return BuildNodesRange(list, kind, 0, list.Count())
+end function
+
+' Monta ContentNodes de list[start .. start+count-1] (numeração continua a partir de start)
+function BuildNodesRange(list as Object, kind as String, start as Integer, count as Integer) as Object
     sep = Chr(1)
     root = CreateObject("roSGNode", "ContentNode")
     favs = FavSet(kind)
-    i = 0
-    for each it in list
+    i = start
+    last = start + count - 1
+    if last > list.Count() - 1 then last = list.Count() - 1
+    for k = start to last
+        it = list[k]
         f = it.Split(sep)
         while f.Count() < 6
             f.Push("")

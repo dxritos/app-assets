@@ -38,6 +38,8 @@ sub init()
     m.cats.observeField("itemSelected", "OnCatSelected")
     m.channels.observeField("itemSelected", "OnChannelSelected")
     m.grid.observeField("itemSelected", "OnGridSelected")
+    m.grid.observeField("itemFocused", "OnItemFocusMore")
+    m.channels.observeField("itemFocused", "OnItemFocusMore")
     m.video.observeField("state", "OnVideoState")
     m.osdTimer.observeField("fire", "HideOsd")
     m.guide = m.top.findNode("guide")
@@ -356,21 +358,45 @@ end sub
 
 sub OnResponse(ev as Object)
     r = ev.getData()
+    if r.more = true
+        ' página seguinte: acrescenta no fim da lista atual
+        m.loadingMore = false
+        if r.seq <> m.moreSeq or CurrentList() = invalid then return
+        kids = m.catalog.content.getChildren(-1, 0)
+        CurrentList().appendChildren(kids)
+        m.loaded = CurrentList().getChildCount()
+        return
+    end if
     if r.seq <> m.seq then return
     if not r.ok
         ShowStatus(r.error, false)
         return
     end if
+    m.listSeq = r.seq
+    m.total = r.total
     msg = "Nenhum item nesta categoria."
     if m.searching then msg = "Nada encontrado para " + Chr(34) + m.query + Chr(34) + "."
     SetItems(m.catalog.content, msg)
+    m.loaded = CurrentList().getChildCount()
+    m.loadingMore = false
     if m.searching
-        if r.total >= 400 then m.top.findNode("count").text = "400+ resultados em " + ScopeName() else m.top.findNode("count").text = FormatCount(r.total) + " resultado(s) em " + ScopeName()
-    else if r.total > 5000
-        m.top.findNode("count").text = "Mostrando 5.000 de " + FormatCount(r.total) + "  ·  use a pesquisa para achar o resto"
+        if r.total >= 300 then m.top.findNode("count").text = "300+ resultados em " + ScopeName() else m.top.findNode("count").text = FormatCount(r.total) + " resultado(s) em " + ScopeName()
+    else
+        if r.total = 1 then m.top.findNode("count").text = "1 item" else m.top.findNode("count").text = FormatCount(r.total) + " itens"
     end if
     if m.focusAfterLoad = true and not m.kbOpen and m.area <> "items" and HasItems() then FocusItems()
     m.focusAfterLoad = false
+end sub
+
+' Carrega a próxima página quando o foco chega perto do fim do que já foi carregado
+sub OnItemFocusMore()
+    if m.loadingMore = true or m.total = invalid or m.loaded = invalid then return
+    if m.loaded >= m.total then return
+    if m.isLive then f = m.channels.itemFocused else f = m.grid.itemFocused
+    if f < m.loaded - 24 then return
+    m.loadingMore = true
+    m.moreSeq = m.listSeq
+    m.catalog.request = { type: "more", offset: m.loaded, listSeq: m.listSeq, seq: m.listSeq }
 end sub
 
 function CurrentList() as Dynamic
@@ -454,6 +480,9 @@ sub RunSearch()
     m.searching = true
     m.top.findNode("catTitle").text = "Resultados para " + Chr(34) + q + Chr(34)
     m.top.findNode("count").text = "Pesquisando em " + ScopeName() + "..."
+    ' limpa o que estava na tela para não confundir com os resultados
+    SetItems(CreateObject("roSGNode", "ContentNode"), "")
+    ShowStatus("Pesquisando...", true)
     m.seq = m.seq + 1
     m.catalog.request = { type: "search", query: q, index: ScopeIndex(), seq: m.seq, exclude: SearchExclude() }
 end sub
