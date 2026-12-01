@@ -14,6 +14,34 @@ export async function onRequestGet({ request, env }) {
 
   if (action === 'me') return json({ user: adminUser(env) });
 
+  if (action === 'expiry') {
+    // vencimento das listas: usa o que já foi consultado; refresh=1 consulta os servidores de novo
+    const refresh = q.get('refresh') === '1';
+    const { results: pls } = await d.prepare(`SELECT p.id, p.name, p.type, p.url, p.dns, p.username, p.password, p.mac, COALESCE(m.label,'') AS label
+      FROM playlists p LEFT JOIN device_meta m ON m.mac = p.mac ORDER BY p.id`).all();
+    const { results: st } = await d.prepare('SELECT * FROM list_status').all();
+    const byId = new Map(st.map((r) => [r.playlist_id, r]));
+    // a mesma conta em vários aparelhos é consultada uma vez só
+    const seen = new Map();
+    const out = [];
+    for (const p of pls) {
+      const acc = xtreamAccount(p);
+      let s = byId.get(p.id);
+      if (acc && (refresh || !s || now() - s.checked_at > 6 * 3600)) {
+        const key = `${acc.base}|${acc.user}`;
+        if (!seen.has(key)) seen.set(key, await checkXtream(acc));
+        const r = seen.get(key);
+        s = { playlist_id: p.id, checked_at: now(), ...r };
+        await d.prepare(`INSERT INTO list_status (playlist_id, checked_at, ok, exp, status, active, max, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(playlist_id) DO UPDATE SET checked_at = excluded.checked_at, ok = excluded.ok, exp = excluded.exp, status = excluded.status, active = excluded.active, max = excluded.max, error = excluded.error`)
+          .bind(p.id, s.checked_at, s.ok, s.exp, s.status, s.active, s.max, s.error).run();
+      }
+      out.push({ id: p.id, name: p.name, device: p.label || p.mac, type: p.type, host: acc ? hostOf(acc.base) : '',
+        canCheck: !!acc, ...(s ? { ok: s.ok, exp: s.exp, status: s.status, active: s.active, max: s.max, error: s.error, checked_at: s.checked_at } : {}) });
+    }
+    return json({ lists: out });
+  }
+
   if (action === 'log') {
     const { results } = await d.prepare('SELECT at, ok, ip, country, ua FROM admin_log ORDER BY id DESC LIMIT 15').all();
     return json({ log: results });
@@ -237,4 +265,31 @@ async function copyLists(d, from, to) {
     n++;
   }
   return n;
+}
+
+const hostOf = (u) => { try { return new URL(u).host; } catch { return ''; } };
+
+// Conta Xtream da lista (Xtream direto ou M3U no formato get.php?username=&password=)
+function xtreamAccount(p) {
+  if (p.type === 'xtream' && p.dns && p.username) return { base: p.dns.replace(/\/+$/, ''), user: p.username, pass: p.password };
+  try {
+    const u = new URL(p.url);
+    const user = u.searchParams.get('username'), pass = u.searchParams.get('password');
+    if (user && pass && /get\.php$/i.test(u.pathname)) return { base: `${u.protocol}//${u.host}${u.pathname.replace(/\/get\.php$/i, '')}`, user, pass };
+  } catch { /* não é URL */ }
+  return null;
+}
+
+async function checkXtream(acc) {
+  const url = `${acc.base}/player_api.php?username=${encodeURIComponent(acc.user)}&password=${encodeURIComponent(acc.pass)}`;
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': 'NexoTV/1.0' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return { ok: 0, exp: 0, status: '', active: 0, max: 0, error: `Servidor respondeu ${r.status}` };
+    const j = await r.json();
+    const ui = j && j.user_info;
+    if (!ui || String(ui.auth) !== '1') return { ok: 0, exp: 0, status: '', active: 0, max: 0, error: 'Usuário ou senha recusados' };
+    return { ok: 1, exp: Number(ui.exp_date) || 0, status: String(ui.status || ''), active: Number(ui.active_cons) || 0, max: Number(ui.max_connections) || 0, error: '' };
+  } catch (e) {
+    return { ok: 0, exp: 0, status: '', active: 0, max: 0, error: e && e.name === 'TimeoutError' ? 'Servidor não respondeu' : 'Não foi possível consultar' };
+  }
 }

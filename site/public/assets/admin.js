@@ -55,7 +55,7 @@ $('#logout').addEventListener('click', async () => { await api('POST', null, { a
 $('#refresh').addEventListener('click', load);
 
 async function load() {
-  loadFailures(); loadLog();
+  loadExpiry(false); loadFailures(); loadLog();
   try {
     devices = (await api('GET', { action: 'devices' })).devices;
     $('#dev-count').textContent = `${devices.length} aparelho(s)`;
@@ -171,6 +171,35 @@ $('#del-dev').addEventListener('click', async () => {
   try { await api('POST', null, { action: 'devicedel', mac: cur.mac }); $('#dlg').close(); load(); }
   catch (err) { msg($('#dlg-msg'), err.message, 'err'); }
 });
+
+// ---- Vencimento das listas ----
+function daysLeft(exp) {
+  if (!exp) return { t: 'Sem vencimento', c: 'good' };
+  const d = Math.floor((exp - Date.now() / 1000) / 86400);
+  if (d < 0) return { t: 'Vencida', c: 'bad' };
+  if (d === 0) return { t: 'Vence hoje', c: 'bad' };
+  if (d === 1) return { t: 'Vence amanhã', c: 'warn' };
+  return { t: `${d} dias`, c: d <= 7 ? 'warn' : 'good' };
+}
+async function loadExpiry(refresh) {
+  if (refresh) { $('#exp-refresh').disabled = true; $('#exp-refresh').textContent = 'Verificando…'; }
+  try {
+    const r = await api('GET', { action: 'expiry', ...(refresh ? { refresh: '1' } : {}) });
+    const rows = r.lists.slice().sort((a, b) => (a.ok && a.exp ? a.exp : 9e12) - (b.ok && b.exp ? b.exp : 9e12));
+    $('#exp-list').innerHTML = rows.length ? `<table class="tbl"><thead><tr><th>Lista</th><th>Aparelho</th><th>Servidor</th><th>Vence em</th><th>Data</th><th class="num">Conexões</th></tr></thead><tbody>
+      ${rows.map((x) => {
+        let vence = '<span class="muted">—</span>', data = '—', con = '—';
+        if (!x.canCheck) vence = '<span class="muted">Lista M3U sem dados da conta</span>';
+        else if (x.ok) { const dl = daysLeft(x.exp); vence = `<span class="days ${dl.c}">${dl.t}</span>`; data = x.exp ? new Date(x.exp * 1000).toLocaleDateString('pt-BR') : '—'; con = `${x.active}/${x.max || '∞'}`; }
+        else if (x.error) vence = `<span class="err-txt">${esc(x.error)}</span>`;
+        return `<tr><td>${esc(x.name)}</td><td>${esc(x.device)}</td><td class="mono">${esc(x.host || '—')}</td><td>${vence}</td><td>${data}</td><td class="num">${con}</td></tr>`;
+      }).join('')}</tbody></table>` : '<p class="empty">Nenhuma lista cadastrada.</p>';
+    const last = Math.max(0, ...r.lists.map((x) => x.checked_at || 0));
+    $('#exp-sub').textContent = last ? `Consultado direto nos servidores das listas · última verificação ${ago(last)}.` : 'Consultado direto nos servidores das listas.';
+  } catch { $('#exp-list').innerHTML = ''; }
+  $('#exp-refresh').disabled = false; $('#exp-refresh').textContent = 'Verificar agora';
+}
+$('#exp-refresh').addEventListener('click', () => loadExpiry(true));
 
 // ---- Canais com problema ----
 async function loadFailures() {
