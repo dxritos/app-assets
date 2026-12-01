@@ -99,6 +99,14 @@ jobs.push(['logo_bg.png', 96, 60, `<div style="width:96px;height:60px;border-rad
 // Pôster: cantos arredondados (máscara na cor do fundo) e anel de foco
 jobs.push(['poster_mask.png', 200, 305, `<div style="width:200px;height:305px;position:relative;overflow:hidden"><div style="position:absolute;inset:0;border-radius:14px;box-shadow:0 0 0 30px #0A0B10, inset 0 0 0 1.5px rgba(255,255,255,.10)"></div></div>`]);
 jobs.push(['poster_ring.png', 200, 305, `<div style="width:200px;height:305px;border-radius:14px;box-shadow:inset 0 0 0 5px #fff, inset 0 0 18px rgba(139,108,255,.6)"></div>`]);
+// Botões arredondados (tela de detalhes) em larguras fixas
+for (let w = 200; w <= 560; w += 20) {
+  jobs.push([`btn_on_${w}.png`, w, 76, `<div style="width:${w}px;height:76px;border-radius:16px;background:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.08)"></div>`]);
+  jobs.push([`btn_off_${w}.png`, w, 76, `<div style="width:${w}px;height:76px;border-radius:16px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16)"></div>`]);
+}
+// Botões do player (quadrados arredondados)
+jobs.push(['plbtn_off.png', 80, 80, `<div style="width:80px;height:80px;border-radius:18px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)"></div>`]);
+jobs.push(['plbtn_on.png', 80, 80, `<div style="width:80px;height:80px;border-radius:18px;background:linear-gradient(140deg,#8F73FF,#5E3FE6);box-shadow:inset 0 0 0 2px rgba(205,190,255,.7)"></div>`]);
 jobs.push(['shadow_r.png', 64, 8, `<div style="width:64px;height:8px;background:linear-gradient(90deg,rgba(0,0,0,.75) 0%,rgba(0,0,0,.38) 30%,rgba(0,0,0,.12) 65%,rgba(0,0,0,0) 100%)"></div>`]);
 jobs.push(['grad_top.png', 1920, 260, `<div style="width:1920px;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))"></div>`]);
 jobs.push(['empty_pick.png', 120, 120, `<div style="width:120px;height:120px;border-radius:28px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="3"/>', 56, 1.8)}</div>`]);

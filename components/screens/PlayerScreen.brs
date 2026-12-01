@@ -311,11 +311,11 @@ sub PaintButtons()
     x = Int((1920 - total) / 2)
     for i = 0 to m.btns.Count() - 1
         f = (i = m.btnIndex) and m.focus = "buttons"
-        r = g.createChild("Rectangle")
+        r = g.createChild("Poster")
         r.translation = [x, 0]
         r.width = size
         r.height = size
-        if f then r.color = "0x8B6CFFFF" else r.color = "0xFFFFFF1F"
+        if f then r.uri = "pkg:/images/plbtn_on.png" else r.uri = "pkg:/images/plbtn_off.png"
         p = g.createChild("Poster")
         p.uri = "pkg:/images/" + m.btns[i].icon + ".png"
         p.translation = [x + 12, 12]

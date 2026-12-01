@@ -66,12 +66,16 @@ sub Paint()
     for i = 0 to m.btns.Count() - 1
         b = m.btns[i]
         w = 120 + Len(b.t) * 15
+        ' arredonda para as larguras com imagem pronta (200..560, de 20 em 20)
+        w = Int((w + 19) / 20) * 20
+        if w < 200 then w = 200
+        if w > 560 then w = 560
         f = (i = m.btnIndex)
-        r = g.createChild("Rectangle")
+        r = g.createChild("Poster")
         r.translation = [x, 0]
         r.width = w
         r.height = 76
-        if f then r.color = "0xFFFFFFFF" else r.color = "0xFFFFFF1F"
+        if f then r.uri = "pkg:/images/btn_on_" + w.ToStr() + ".png" else r.uri = "pkg:/images/btn_off_" + w.ToStr() + ".png"
         lbl = g.createChild("Label")
         lbl.translation = [x, 0]
         lbl.width = w
