@@ -59,6 +59,7 @@ sub OnLoginResponse(ev as Object)
     c = m.pendingCreds
     if res.ok
         m.global.creds = c
+        StartBgRefresh()
         PopToRoot()
         Push("HomeScreen", { userInfo: res.data, name: c.name })
         SetPref("opening", "0")
@@ -209,4 +210,38 @@ sub OnIntroSafety()
         m.intro.visible = false
         m.intro.opacity = 0
     end if
+end sub
+
+' ---------- Atualização do catálogo em segundo plano ----------
+' Ao entrar numa lista Xtream e a cada 6 h com o app aberto: atualiza canais,
+' filmes e séries (um por vez) sem mostrar nada; quem entrar na seção já pega pronto.
+sub StartBgRefresh()
+    if m.bgTimer = invalid
+        m.bgTimer = CreateObject("roSGNode", "Timer")
+        m.bgTimer.duration = 6 * 3600
+        m.bgTimer.repeat = true
+        m.bgTimer.observeField("fire", "StartBgRefresh")
+        m.top.appendChild(m.bgTimer)
+        m.bgTimer.control = "start"
+    end if
+    if m.bgTask <> invalid then return
+    m.bgKinds = ["live", "vod", "series"]
+    NextBgRefresh()
+end sub
+
+sub NextBgRefresh()
+    m.bgTask = invalid
+    c = m.global.creds
+    if c = invalid or c.mode = "m3u" or c.dns = invalid or m.bgKinds.Count() = 0 then return
+    t = CreateObject("roSGNode", "PrefetchTask")
+    t.kind = m.bgKinds.Shift()
+    t.creds = c
+    t.silent = true
+    t.observeField("state", "OnBgState")
+    m.bgTask = t
+    t.control = "RUN"
+end sub
+
+sub OnBgState()
+    if m.bgTask <> invalid and m.bgTask.state = "stop" then NextBgRefresh()
 end sub

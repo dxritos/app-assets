@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teste de conexão: velocidade da internet e do servidor da lista -->
+<component name="SpeedTask" extends="Task">
+  <interface>
+    <field id="creds" type="assocarray"/>
+    <field id="status" type="assocarray"/>
+    <field id="done" type="boolean" alwaysNotify="true"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/tasks/SpeedTask.brs"/>
+</component>

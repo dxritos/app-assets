@@ -14,6 +14,7 @@ sub init()
         { id: "prefs", t: "Preferências" },
         { id: "parental", t: "Controle parental" },
         { id: "lists", t: "Minhas listas" },
+        { id: "speed", t: "Teste de conexão" },
         { id: "about", t: "Sobre o NexoTV" }
     ]
 end sub
@@ -49,6 +50,7 @@ sub SetArea(a as String)
         m.opts.setFocus(true)
         okT = "Alterar"
         if PageId() = "lists" then okT = "Abrir"
+        if PageId() = "speed" then okT = "Testar"
         m.top.findNode("hints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: okT }, { k: "lr", t: "Voltar ao menu" }]
     else
         m.global.focusArea = "cats"
@@ -134,6 +136,20 @@ sub ShowPanel()
             end for
             m.optList.Push({ id: "root", t: "Tela de listas e QR code", v: "" })
         end if
+    else if id = "speed"
+        desc = "Descubra se o travamento vem da sua internet ou do servidor da lista."
+        running = m.speedTask <> invalid
+        btn = "Iniciar teste"
+        if running then btn = "Testando..." else if m.speed <> invalid then btn = "Testar de novo"
+        stepTxt = ""
+        if m.speed <> invalid then stepTxt = S(m.speed.step)
+        m.optList = [{ id: "speedrun", t: btn, v: stepTxt }]
+        if m.speed <> invalid
+            rows.Push(["Internet", Dash(m.speed.net)])
+            rows.Push(["Servidor da lista", Dash(m.speed.srv)])
+            rows.Push(["Resposta do servidor", Dash(m.speed.ping)])
+            if S(m.speed.verdict) <> "" then m.speedVerdict = m.speed.verdict
+        end if
     else if id = "about"
         desc = "Player IPTV para Roku, com listas gerenciadas pelo celular."
         rows.Push(["Versão", CreateObject("roAppInfo").GetVersion()])
@@ -143,7 +159,9 @@ sub ShowPanel()
     m.top.findNode("pTitle").text = m.pages[m.menu.itemFocused].t
     m.top.findNode("pDesc").text = desc
     m.top.findNode("qrBox").visible = qr
+    if id = "speed" then m.top.findNode("rows").translation = [600, 410] else m.top.findNode("rows").translation = [600, 300]
     DrawRows(rows)
+    if id = "speed" and m.speed <> invalid and S(m.speed.verdict) <> "" then Feedback(m.speed.verdict)
     if m.optList <> invalid
         root = CreateObject("roSGNode", "ContentNode")
         root.shortDescriptionLine2 = "opts"
@@ -236,6 +254,9 @@ sub OnOptSelect()
     else if o.id = "root"
         Navigate({ action: "root" })
         return
+    else if o.id = "speedrun"
+        StartSpeed()
+        return
     end if
     page = PageId()
     ' Desligar proteções ou trocar o PIN exige o PIN atual; ligar não exige
@@ -275,8 +296,38 @@ end sub
 sub Feedback(t as String)
     lbl = m.top.findNode("feedback")
     lbl.text = t
-    bad = Instr(1, t, "incorreto") > 0 or Instr(1, t, "precisa") > 0 or Instr(1, t, "Não foi") > 0
+    bad = Instr(1, t, "incorreto") > 0 or Instr(1, t, "precisa") > 0 or Instr(1, t, "Não foi") > 0 or Instr(1, t, "Fraca") > 0
     if bad then lbl.color = "0xFF6B6BFF" else lbl.color = "0x59D499FF"
+end sub
+
+' ---------------- teste de conexão ----------------
+function Dash(t as Dynamic) as String
+    if S(t) = "" then return "—"
+    return S(t)
+end function
+
+sub StartSpeed()
+    if m.speedTask <> invalid then return
+    m.speed = { net: "", srv: "", ping: "", step: "Preparando...", verdict: "" }
+    t = CreateObject("roSGNode", "SpeedTask")
+    t.creds = m.global.creds
+    t.observeField("status", "OnSpeedStatus")
+    t.observeField("done", "OnSpeedDone")
+    m.speedTask = t
+    t.control = "RUN"
+    ShowPanel()
+end sub
+
+sub OnSpeedStatus()
+    if m.speedTask = invalid then return
+    m.speed = m.speedTask.status
+    if PageId() = "speed" then ShowPanel()
+end sub
+
+sub OnSpeedDone()
+    if m.speedTask <> invalid then m.speed = m.speedTask.status
+    m.speedTask = invalid
+    if PageId() = "speed" then ShowPanel()
 end sub
 
 ' ---------------- PIN ----------------

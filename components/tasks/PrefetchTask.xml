@@ -6,6 +6,7 @@
     <field id="creds" type="assocarray"/>
     <field id="done" type="boolean" alwaysNotify="true"/>
     <field id="status" type="string"/>
+    <field id="silent" type="boolean" value="false"/>
   </interface>
   <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
   <script type="text/brightscript" uri="pkg:/components/tasks/CatalogShared.brs"/>

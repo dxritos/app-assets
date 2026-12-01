@@ -121,6 +121,7 @@ sub OnActive()
             if not m.isLive and m.grid.content <> invalid
                 it = m.grid.content.getChild(m.grid.itemFocused)
                 if it <> invalid then SetFlag(it, "fav", FavSet(m.kind)[FavIdOf(it.description)] = true)
+                if it <> invalid and m.kind = "series" then SetFlag(it, "new", LoadEpNew()[it.id] <> invalid)
             end if
         end if
         RestoreFocus()

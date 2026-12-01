@@ -38,7 +38,7 @@ function CompactItem(st as Object, base as String, up as String, sp as String) a
         if ext = "" then ext = "mp4"
         return S(st.name) + sp + S(st.stream_icon) + sp + base + "/movie" + up + id + "." + ext + sp + FormatFor("x." + ext) + sp + "vod" + sp + id + sp + S(st.category_id)
     end if
-    return S(st.name) + sp + S(st.cover) + sp + "" + sp + "" + sp + "series" + sp + S(st.series_id) + sp + S(st.category_id)
+    return S(st.name) + sp + S(st.cover) + sp + "" + sp + "" + sp + "series" + sp + S(st.series_id) + sp + S(st.category_id) + sp + S(st.last_modified)
 end function
 
 function HttpJsonC(url as String) as Dynamic
@@ -66,7 +66,18 @@ function CachePath() as String
     return "cachefs:/cat_" + Left(d.Process(ba), 16) + ".txt"
 end function
 
-' Válido por 6 horas
+' Idade do cache em segundos (-1 = não existe)
+function CacheAge() as Integer
+    path = CachePath()
+    fs = CreateObject("roFileSystem")
+    if not fs.Exists(path) then return -1
+    txt = ReadAsciiFile(path)
+    nl = Instr(1, txt, Chr(10))
+    if nl = 0 then return -1
+    return CreateObject("roDateTime").AsSeconds() - Left(txt, nl - 1).ToInt()
+end function
+
+' Usa o cache por até 7 dias; a atualização acontece em segundo plano (a cada 6 h)
 function LoadAllCache() as Dynamic
     path = CachePath()
     if not CreateObject("roFileSystem").Exists(path) then return invalid
@@ -75,7 +86,7 @@ function LoadAllCache() as Dynamic
     nl = Instr(1, txt, Chr(10))
     if nl = 0 then return invalid
     ts = Left(txt, nl - 1).ToInt()
-    if CreateObject("roDateTime").AsSeconds() - ts > 6 * 3600 then return invalid
+    if CreateObject("roDateTime").AsSeconds() - ts > 7 * 24 * 3600 then return invalid
     return txt.Mid(nl).Split(Chr(2))
 end function
 

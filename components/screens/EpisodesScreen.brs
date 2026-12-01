@@ -25,6 +25,7 @@ sub OnParams()
     m.top.findNode("poster").uri = p.poster
     m.top.findNode("backdrop").uri = p.poster
     m.compact = p.compact
+    if p.seriesId <> invalid then MarkSeriesSeen(S(p.seriesId))
     UpdateHints()
     m.task = RunTask({ cmd: "seriesinfo", seriesId: p.seriesId }, "OnInfo")
 end sub

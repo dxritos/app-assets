@@ -210,6 +210,8 @@ function BuildNodesRange(list as Object, kind as String, start as Integer, count
     sep = Chr(1)
     root = CreateObject("roSGNode", "ContentNode")
     favs = FavSet(kind)
+    news = {}
+    if kind = "series" then news = LoadEpNew()
     i = start
     last = start + count - 1
     if last > list.Count() - 1 then last = list.Count() - 1
@@ -222,6 +224,7 @@ function BuildNodesRange(list as Object, kind as String, start as Integer, count
         i = i + 1
         flags = ""
         if favs[FavIdOf(it)] = true then flags = "fav"
+        if news.Count() > 0 and news[f[5]] <> invalid then flags = flags + ",new"
         n = root.CreateChild("ContentNode")
         n.setFields({ title: f[0], HDPosterUrl: f[1], url: f[2], streamFormat: f[3], shortDescriptionLine2: f[4], id: f[5], description: it, TitleSeason: i.ToStr(), shortDescriptionLine1: flags })
     end for
@@ -235,6 +238,50 @@ sub SetFlag(node as Object, flag as String, on as Boolean)
     end for
     if on then parts.Push(flag)
     node.shortDescriptionLine1 = parts.Join(",")
+end sub
+
+' ---------- Episódios novos (séries favoritas) ----------
+function EpMapLoad(name as String) as Object
+    sec = CreateObject("roRegistrySection", "playtv")
+    k = FavKey(name)
+    if sec.Exists(k)
+        j = ParseJson(sec.Read(k))
+        if type(j) = "roAssociativeArray" then return j
+    end if
+    return {}
+end function
+
+sub EpMapSave(name as String, mp as Object)
+    sec = CreateObject("roRegistrySection", "playtv")
+    sec.Write(FavKey(name), FormatJson(mp))
+    sec.Flush()
+end sub
+
+function LoadEpSeen() as Object
+    return EpMapLoad("epseen")
+end function
+
+sub SaveEpSeen(mp as Object)
+    EpMapSave("epseen", mp)
+end sub
+
+function LoadEpNew() as Object
+    return EpMapLoad("epnew")
+end function
+
+sub SaveEpNew(mp as Object)
+    EpMapSave("epnew", mp)
+end sub
+
+' Abriu a série: o que tinha de novo passa a ser "visto"
+sub MarkSeriesSeen(id as String)
+    news = LoadEpNew()
+    if news[id] = invalid then return
+    seen = LoadEpSeen()
+    seen[id] = news[id]
+    news.Delete(id)
+    SaveEpSeen(seen)
+    SaveEpNew(news)
 end sub
 
 ' ---------- Favoritos (por lista e por seção) ----------

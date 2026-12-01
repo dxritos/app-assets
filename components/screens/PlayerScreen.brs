@@ -28,6 +28,8 @@ sub init()
     m.holdTicks = 0
     m.scrubResume = false
     m.upNext = m.top.findNode("upNext")
+    m.skipIntro = m.top.findNode("skipIntro")
+    m.introState = ""
     m.unSel = 0
     m.unState = ""
     m.retries = 0
@@ -81,6 +83,9 @@ sub PlayIndex(i as Integer, startAt as Integer)
     m.unState = ""
     m.unInfo = invalid
     m.upNext.visible = false
+    m.introState = ""
+    m.introWin = invalid
+    m.skipIntro.visible = false
     item = m.list.getChild(i)
     if item = invalid then return
     m.index = i
@@ -182,6 +187,7 @@ sub OnPosition()
         if m.focus = "timeline" then kh = 30 else kh = 24
         m.top.findNode("knob").translation = [100 + w - kh / 2, 864 - kh / 2]
         CheckUpNext(cur, dur)
+        CheckIntro(cur)
     else
         m.top.findNode("durLbl").text = ""
     end if
@@ -270,6 +276,7 @@ end sub
 
 sub CommitScrub()
     m.scrubTimer.control = "stop"
+    LearnIntro(m.scrubOrigin, m.scrubPos)
     m.video.seek = m.scrubPos
     m.scrubOrigin = m.scrubPos
     if m.scrubResume
@@ -662,6 +669,16 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             return true
         end if
     end if
+    if m.skipIntro.visible and m.focus <> "timeline"
+        if key = "OK"
+            DoSkipIntro()
+            return true
+        else if key = "back"
+            m.introState = "dismissed"
+            m.skipIntro.visible = false
+            return true
+        end if
+    end if
     if key = "back"
         LearnCredits()
         SavePos()
@@ -840,4 +857,73 @@ sub GoNextFromCard()
     m.upNext.visible = false
     SavePos()
     PlayIndex(m.index + 1, 0)
+end sub
+
+' ---------- Pular abertura ----------
+' Aprende onde fica a abertura de cada série quando o usuário pula pela timeline
+' no começo do episódio (de onde saiu até onde parou).
+function IntroKey() as String
+    k = CreditsKey()
+    if k = "" then return ""
+    return "in" + Mid(k, 3)
+end function
+
+function IntroSamples() as Object
+    out = []
+    k = IntroKey()
+    if k = "" then return out
+    for each p in GetPref(k, "").Split(",")
+        ab = p.Split("-")
+        if ab.Count() = 2 then out.Push({ a: Val(ab[0]), b: Val(ab[1]) })
+    end for
+    return out
+end function
+
+sub LearnIntro(fromS as Integer, toS as Integer)
+    if m.item = invalid or m.item.shortDescriptionLine2 <> "episode" then return
+    jump = toS - fromS
+    if fromS > 480 or toS > 660 or jump < 20 or jump > 240 then return
+    k = IntroKey()
+    if k = "" then return
+    smp = IntroSamples()
+    smp.Push({ a: fromS, b: toS })
+    while smp.Count() > 6
+        smp.Shift()
+    end while
+    parts = []
+    for each v in smp
+        parts.Push(Int(v.a).ToStr() + "-" + Int(v.b).ToStr())
+    end for
+    SetPref(k, parts.Join(","))
+    m.introWin = invalid
+end sub
+
+function MedianOf(arr as Object) as Integer
+    arr.Sort()
+    return Int(arr[Int(arr.Count() / 2)])
+end function
+
+sub CheckIntro(cur as Integer)
+    if m.item = invalid or m.item.shortDescriptionLine2 <> "episode" or m.introState = "dismissed" then return
+    if m.introWin = invalid
+        smp = IntroSamples()
+        if smp.Count() = 0
+            m.introWin = { a: -1, b: -1 }
+        else
+            aa = [] : bb = []
+            for each v in smp
+                aa.Push(v.a) : bb.Push(v.b)
+            end for
+            m.introWin = { a: MedianOf(aa), b: MedianOf(bb) }
+        end if
+    end if
+    w = m.introWin
+    show = w.a >= 0 and cur >= w.a - 3 and cur < w.b - 8 and not m.upNext.visible
+    if show <> m.skipIntro.visible then m.skipIntro.visible = show
+end sub
+
+sub DoSkipIntro()
+    m.skipIntro.visible = false
+    m.introState = "dismissed"
+    if m.introWin <> invalid and m.introWin.b > 0 then m.video.seek = m.introWin.b
 end sub

@@ -35,7 +35,9 @@ end sub
 
 sub OnFlags()
     c = m.top.itemContent
-    if c <> invalid then m.top.findNode("fav").visible = Instr(1, c.shortDescriptionLine1, "fav") > 0
+    if c = invalid then return
+    m.top.findNode("fav").visible = Instr(1, c.shortDescriptionLine1, "fav") > 0
+    m.top.findNode("newEp").visible = Instr(1, c.shortDescriptionLine1, "new") > 0
 end sub
 
 sub OnFocus()
