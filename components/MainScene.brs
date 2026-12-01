@@ -361,7 +361,8 @@ end function
 ' Ao abrir: aplica uma restauração pedida pelo painel. Depois, a cada 10 s confere se algo mudou;
 ' quando a mudança "assenta" (10 s sem mexer) e já passou 1 min do último envio, manda o backup.
 sub StartBackupSync()
-    m.bkSent = ReadAsciiFile("cachefs:/nexo_bk.txt")
+    m.bkSent = ""
+    if CreateObject("roFileSystem").Exists("cachefs:/nexo_bk.txt") then m.bkSent = ReadAsciiFile("cachefs:/nexo_bk.txt")
     m.bkPend = ""
     m.bkClock = CreateObject("roTimespan")
     m.bkLastSend = -999999

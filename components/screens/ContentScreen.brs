@@ -83,7 +83,7 @@ sub OnParams()
             { k: "blue", t: "Guia de programação" },
             { k: "back", t: "Voltar" }
         ]
-        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Trocar canal" }, { k: "ok", t: "Programação" }, { k: "blue", t: "Guia" }, { k: "yellow", t: "Favoritar" }, { k: "back", t: "Sair" }]
+        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Canais" }, { k: "ok", t: "Programação" }, { k: "blue", t: "Guia" }, { k: "yellow", t: "Favoritar" }, { k: "green", t: "Info" }, { k: "back", t: "Sair" }]
         m.statusPos = [790, 560]
     else
         m.grid.visible = true
@@ -847,6 +847,8 @@ end sub
 
 sub ExitFullscreen()
     m.top.findNode("fsMsgBox").visible = false
+    if m.zapOpen = true then CloseZap()
+    m.top.findNode("tech").open = false
     if m.guideOpen
         m.guideOpen = false
         m.guide.visible = false
@@ -867,6 +869,7 @@ sub ExitFullscreen()
 end sub
 
 sub ShowOsd()
+    if m.zapOpen = true or m.egridOpen = true then return
     item = m.playList.getChild(m.playIdx)
     if item = invalid then return
     m.top.findNode("osdNum").text = item.TitleSeason
@@ -1080,7 +1083,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if m.egridOpen = true then return true
     ck = LCase(key)
     if m.isLive and (ck = "blue" or ck = "yellow")
+        if m.zapOpen = true then CloseZap()
         ColorKey(ck)
+        return true
+    end if
+    if m.isLive and m.fs and ck = "green"
+        ToggleTech()
         return true
     end if
     if ck = "green" and (m.kind = "vod" or m.kind = "series")
@@ -1096,6 +1104,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
+    if m.fs and m.zapOpen = true
+        ' a lista trata ▲▼ e OK; o resto fecha
+        if key = "back" or key = "left" or key = "right" then CloseZap()
+        return true
+    end if
+
     if m.fs
         if key = "OK"
             ' o mesmo OK que abriu a tela cheia chega aqui também: ignora logo após entrar
@@ -1106,10 +1120,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if key = "back" or key = "left" or key = "right"
             if key = "back" then ExitFullscreen()
             return true
-        else if key = "up" or key = "channelUp"
+        else if key = "channelUp"
             Zap(1)
-        else if key = "down" or key = "channelDown"
+        else if key = "channelDown"
             Zap(-1)
+        else if key = "up" or key = "down"
+            if key = "up" then OpenZap(-1) else OpenZap(1)
         else if key = "options"
             ToggleFavorite(m.playList.getChild(m.playIdx))
         else
@@ -1346,3 +1362,61 @@ function ChKey(it as Object) as String
     if it.id <> "" then return it.id
     return it.url
 end function
+
+' ================= Lista de canais por cima do vídeo =================
+sub OpenZap(delta as Integer)
+    if m.playList = invalid then return
+    n = m.playList.getChildCount()
+    if n = 0 then return
+    zl = m.top.findNode("zList")
+    if m.zapObs <> true
+        zl.observeField("itemSelected", "OnZapSelect")
+        zl.observeField("itemFocused", "OnZapMove")
+        m.top.findNode("zTimer").observeField("fire", "CloseZap")
+        m.top.findNode("zHints").hints = [{ k: "ud", t: "Escolher" }, { k: "ok", t: "Assistir" }, { k: "back", t: "Fechar" }]
+        m.zapObs = true
+    end if
+    HideOsd()
+    t = "CANAIS"
+    if m.selCat >= 0 and not m.searching and m.cats.content <> invalid then t = UCase(m.cats.content.getChild(m.selCat).title)
+    m.top.findNode("zTitle").text = t + "  ·  " + n.ToStr()
+    if zl.content = invalid or not zl.content.isSameNode(m.playList) then zl.content = m.playList
+    zl.jumpToItem = (m.playIdx + delta + n) mod n
+    m.zapOpen = true
+    m.global.focusArea = "items"
+    m.top.findNode("zap").visible = true
+    zl.setFocus(true)
+    RestartZapTimer()
+end sub
+
+sub RestartZapTimer()
+    t = m.top.findNode("zTimer")
+    t.control = "stop"
+    t.control = "start"
+end sub
+
+sub OnZapMove()
+    if m.zapOpen = true then RestartZapTimer()
+end sub
+
+sub OnZapSelect()
+    idx = m.top.findNode("zList").itemSelected
+    CloseZap()
+    if idx <> m.playIdx then PlayChannel(m.playList, idx)
+end sub
+
+sub CloseZap()
+    if m.zapOpen <> true then return
+    m.zapOpen = false
+    m.top.findNode("zTimer").control = "stop"
+    m.top.findNode("zap").visible = false
+    m.keyTrap.setFocus(true)
+    if m.fs then ShowOsd()
+end sub
+
+' ================= Informações técnicas (verde) =================
+sub ToggleTech()
+    t = m.top.findNode("tech")
+    t.video = m.video
+    t.open = not t.open
+end sub

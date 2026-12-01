@@ -35,8 +35,8 @@ sub ExecRequest()
         ut = CreateObject("roUrlTransfer")
         txt = HttpGet(ApiBase() + "/api/backup?mac=" + ut.Escape(req.mac) + "&key=" + req.key, 20000)
         j = invalid
-        if txt <> invalid then j = ParseJson(txt)
-        if m.lastCode = 200 and type(j) = "roAssociativeArray"
+        if txt <> invalid and m.lastCode = 200 then j = ParseJson(txt)
+        if type(j) = "roAssociativeArray"
             res.ok = true
             res.data = j.restore
         end if

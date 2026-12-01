@@ -105,6 +105,8 @@
       </Label>
     </Group>
 
+    <TechInfo id="tech" translation="[60,190]" visible="false"/>
+
     <!-- Painel lateral de legendas / áudio -->
     <Group id="picker" visible="false">
       <Rectangle translation="[1336,0]" width="584" height="1080" color="0x0F1118FF"/>

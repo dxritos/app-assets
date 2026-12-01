@@ -383,6 +383,8 @@ sub Activate(id as String)
         SeekBy(10)
     else if id = "play"
         TogglePause()
+    else if id = "tech"
+        ToggleTech()
     else if id = "restart"
         m.video.seek = 0
     else if id = "sub"
@@ -428,6 +430,7 @@ sub OpenMenu()
     items.Push(["sub", "Legendas" + TrackCount(m.video.availableSubtitleTracks)])
     items.Push(["audio", "Áudio / dublagem" + TrackCount(m.video.availableAudioTracks)])
     items.Push(["restart", "Assistir do início"])
+    items.Push(["tech", "Informações técnicas"])
     for each it in items
         n = root.CreateChild("ContentNode") : n.title = it[1]
         m.pickerValues.Push(it[0])
@@ -698,6 +701,10 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         OpenMenu()
         return true
     end if
+    if LCase(key) = "green"
+        ToggleTech()
+        return true
+    end if
     clean = (not m.ui.visible) or m.uiMode = "head"
     if key = "play" or key = "rewind" or key = "fastforward" or key = "replay"
         if clean
@@ -936,4 +943,10 @@ sub DoSkipIntro()
     m.skipIntro.visible = false
     m.introState = "dismissed"
     if m.introWin <> invalid and m.introWin.b > 0 then m.video.seek = m.introWin.b
+end sub
+
+sub ToggleTech()
+    t = m.top.findNode("tech")
+    t.video = m.video
+    t.open = not t.open
 end sub

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Informações técnicas do que está tocando (resolução, taxa, conexão, formato, travadas) -->
+<component name="TechInfo" extends="Group">
+  <interface>
+    <field id="video" type="node"/>
+    <field id="open" type="boolean" onChange="OnOpen"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/widgets/TechInfo.brs"/>
+  <children>
+    <Poster uri="pkg:/images/upnext_bg.png" width="600" height="330"/>
+    <Label translation="[32,24]" text="INFORMAÇÕES TÉCNICAS" color="0x9B85FFFF">
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="20"/>
+    </Label>
+    <Group id="rows" translation="[32,64]"/>
+    <Label id="verdict" translation="[32,278]" width="536" color="0x59D499FF">
+      <Font role="font" uri="pkg:/fonts/Poppins-SemiBold.ttf" size="22"/>
+    </Label>
+    <Timer id="tick" duration="1" repeat="true"/>
+  </children>
+</component>
