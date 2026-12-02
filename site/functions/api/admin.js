@@ -3,6 +3,7 @@ import {
   db, json, fail, readJson, now, normalizeMac, checkAdmin, adminUser, createAdminSession, destroyAdminSession, isAdmin,
   saveBackup, BACKUP_MAX, adminLocked, logAdmin, sameOrigin, adminPasswordOk, destroyAllAdminSessions, normalizeUrl, isUrl, MAX_PLAYLISTS,
 } from '../../src/lib.js';
+import { assinaturaLista, categoriasDosCanais, testarCanal } from '../../src/provedor.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -60,8 +61,9 @@ export async function onRequestGet({ request, env }) {
     const since = now() - days * 86400;
     const { results: devs } = await d.prepare(`SELECT b.mac, b.data, COALESCE(m.label,'') AS label FROM backups b
       JOIN (SELECT mac, MAX(id) AS id FROM backups GROUP BY mac) x ON x.id = b.id LEFT JOIN device_meta m ON m.mac = b.mac`).all();
-    const { results: pls } = await d.prepare('SELECT id, name FROM playlists').all();
+    const { results: pls } = await d.prepare('SELECT id, name, type, url, dns, username FROM playlists').all();
     const plName = new Map(pls.map((p) => [String(p.id), p.name]));
+    const plSig = new Map(pls.map((p) => [String(p.id), assinaturaLista(p)]));
     const rows = [];
     for (const dv of devs) {
       let data; try { data = JSON.parse(dv.data); } catch { continue; }
@@ -72,12 +74,19 @@ export async function onRequestGet({ request, env }) {
           const o = typeof e === 'object' && e ? e : { n: Number(e) || 0 };
           if (o.at && o.at < since) continue;
           const n = o.tot ?? o.n ?? 0; if (!n) continue;
-          rows.push({ device: dv.label || dv.mac, list: plName.get(mm[1]) || 'Lista ' + mm[1], channel: o.t || 'Canal ' + cid, n, at: o.at || 0 });
+          rows.push({ device: dv.label || dv.mac, list: plName.get(mm[1]) || 'Lista ' + mm[1], channel: o.t || 'Canal ' + cid, n, at: o.at || 0, pid: Number(mm[1]), chave: cid, sig: plSig.get(mm[1]) || '' });
         }
       }
     }
     rows.sort((a, b) => b.n - a.n || b.at - a.at);
-    return json({ days, rows: rows.slice(0, 100) });
+    const top = rows.slice(0, 100);
+    // categoria já descoberta antes (guardada 7 dias) e categorias bloqueadas
+    for (const r of top) {
+      const c = await d.prepare('SELECT cat_id, cat FROM chan_cat WHERE pid = ? AND chave = ? AND at > ?').bind(r.pid, String(r.chave), now() - 7 * 86400).first();
+      if (c) { r.cat_id = c.cat_id; r.cat = c.cat; }
+    }
+    const { results: blocks } = await d.prepare("SELECT sig, cat_id, cat FROM cat_block WHERE tipo = 'live'").all();
+    return json({ days, rows: top, blocks });
   }
 
   if (action === 'devices') {
@@ -231,6 +240,32 @@ export async function onRequestPost({ request, env }) {
   if (body.action === 'listdel') {
     const mac = normalizeMac(body.mac);
     await d.prepare('DELETE FROM playlists WHERE id = ? AND mac = ?').bind(Number(body.id) || 0, mac).run();
+    return json({ ok: true });
+  }
+  // categoria dos canais com problema (consulta o servidor da lista; guarda 7 dias)
+  if (body.action === 'chaninfo') {
+    const p = await d.prepare('SELECT * FROM playlists WHERE id = ?').bind(Number(body.pid) || 0).first();
+    if (!p) return fail('Lista não encontrada (foi apagada?).', 404);
+    const chaves = (Array.isArray(body.chaves) ? body.chaves : []).map(String).slice(0, 60);
+    let cats;
+    try { cats = await categoriasDosCanais(p, chaves); } catch (e) { return fail('O servidor da lista não respondeu agora.', 502); }
+    for (const [k, v] of Object.entries(cats)) {
+      await d.prepare('INSERT INTO chan_cat (pid, chave, cat_id, cat, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(pid, chave) DO UPDATE SET cat_id = excluded.cat_id, cat = excluded.cat, at = excluded.at')
+        .bind(p.id, k, v.id, v.nome, now()).run();
+    }
+    return json({ cats });
+  }
+  if (body.action === 'chantest') {
+    const p = await d.prepare('SELECT * FROM playlists WHERE id = ?').bind(Number(body.pid) || 0).first();
+    if (!p) return fail('Lista não encontrada (foi apagada?).', 404);
+    return json(await testarCanal(p, String(body.chave || '')));
+  }
+  // bloqueia/desbloqueia uma categoria de canais da lista (vale para os celulares com essa lista)
+  if (body.action === 'catblock') {
+    const sig = String(body.sig || ''), cid = String(body.cat_id || '');
+    if (!sig || !cid) return fail('Categoria inválida.');
+    if (body.on) await d.prepare("INSERT INTO cat_block (sig, tipo, cat_id, cat, at) VALUES (?, 'live', ?, ?, ?) ON CONFLICT(sig, tipo, cat_id) DO UPDATE SET cat = excluded.cat, at = excluded.at").bind(sig, cid, String(body.cat || '').slice(0, 120), now()).run();
+    else await d.prepare("DELETE FROM cat_block WHERE sig = ? AND tipo = 'live' AND cat_id = ?").bind(sig, cid).run();
     return json({ ok: true });
   }
   if (body.action === 'adultblock') {

@@ -161,3 +161,21 @@
   .dlg-tabs button { padding: 0 10px; font-size: 13px; }
   .dlg-pane { padding: 14px 14px 4px; }
 }
+
+/* canais com problema: categoria, testar e bloquear */
+.tbl-falhas td.acoes-falha { width: 1%; white-space: nowrap; text-align: right; }
+.acoes-in { display: flex; gap: 6px; justify-content: flex-end; }
+.mini-btn { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--hairline); background: var(--surface-3); color: var(--ink); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background-color .15s, border-color .15s, transform .1s; }
+.mini-btn:hover { background: rgba(255, 255, 255, .08); border-color: var(--hairline-strong); }
+.mini-btn:active { transform: scale(.96); }
+.mini-btn:disabled { opacity: .6; cursor: progress; }
+.mini-btn.perigo { color: #ff8a8a; border-color: rgba(255, 97, 97, .35); background: transparent; }
+.mini-btn.perigo:hover { background: var(--red-soft); }
+.onde { display: block; color: var(--body); }
+.onde-lista { display: block; font-size: 12.5px; }
+.teste-res { display: block; font-size: 12.5px; font-weight: 400; color: var(--mute); margin-top: 2px; }
+.teste-res:empty { display: none; }
+.teste-res.ok { color: var(--green); } .teste-res.bad { color: var(--red); }
+.cat-nome { color: var(--ink); }
+.carregando-cat { font-size: 13px; }
+@media (max-width: 640px) { .tbl-falhas td.acoes-falha { grid-column: 1 / -1; width: auto; } .acoes-in { justify-content: flex-start; } }

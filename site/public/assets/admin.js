@@ -263,14 +263,58 @@ async function loadExpiry(refresh) {
 $('#exp-refresh').addEventListener('click', () => loadExpiry(true));
 
 // ---- Canais com problema ----
+let falhas = [], bloqueios = [];
+const bloqueada = (x) => x.cat_id && bloqueios.some((b) => b.sig === x.sig && b.cat_id === x.cat_id);
+function linhaFalha(x, i) {
+  const cat = x.cat ? `<span class="cat-nome">${esc(x.cat)}</span>${bloqueada(x) ? ' <span class="tag tag-none">bloqueada</span>' : ''}` : '<span class="muted carregando-cat">descobrindo…</span>';
+  return `<tr data-i="${i}"><td class="main">${esc(x.channel)}<span class="teste-res ${x.teste ? x.teste.cls : ''}" id="tr-${i}">${x.teste ? esc(x.teste.txt) : ''}</span></td><td data-l="Categoria">${cat}</td>
+    <td data-l="Onde"><span class="onde">${esc(x.device)}</span><span class="muted onde-lista">${esc(x.list)}</span></td>
+    <td data-l="Quedas" class="num">${x.n}</td><td data-l="Última">${x.at ? fmt(x.at) : '—'}</td>
+    <td class="acoes-falha"><div class="acoes-in"><button class="mini-btn" data-testar="${i}" type="button" title="Testar agora">▶ Testar</button>${x.cat_id ? `<button class="mini-btn ${bloqueada(x) ? '' : 'perigo'}" data-bloq="${i}" type="button">${bloqueada(x) ? 'Desbloquear' : '⊘ Bloquear'}</button>` : ''}</div></td></tr>`;
+}
+function desenharFalhas() {
+  $('#fail-list').innerHTML = falhas.length ? `<table class="tbl tbl-falhas"><thead><tr><th>Canal</th><th>Categoria</th><th>Onde</th><th class="num">Quedas</th><th>Última</th><th></th></tr></thead><tbody>
+    ${falhas.map(linhaFalha).join('')}</tbody></table>` : '<p class="empty">Nenhum canal caiu nesse período.</p>';
+}
 async function loadFailures() {
   try {
     const r = await api('GET', { action: 'failures', days: $('#fail-days').value });
-    $('#fail-list').innerHTML = r.rows.length ? `<table class="tbl"><thead><tr><th>Canal</th><th>Lista</th><th>Aparelho</th><th class="num">Quedas</th><th>Última</th></tr></thead><tbody>
-      ${r.rows.map((x) => `<tr><td class="main">${esc(x.channel)}</td><td data-l="Lista">${esc(x.list)}</td><td data-l="Aparelho">${esc(x.device)}</td><td data-l="Quedas" class="num">${x.n}</td><td data-l="Última">${x.at ? fmt(x.at) : '—'}</td></tr>`).join('')}</tbody></table>`
-      : '<p class="empty">Nenhum canal caiu nesse período.</p>';
+    falhas = r.rows; bloqueios = r.blocks || [];
+    desenharFalhas();
+    // descobre a categoria dos que ainda não têm (uma consulta por lista)
+    const porLista = new Map();
+    falhas.forEach((x) => { if (!x.cat && x.pid) { if (!porLista.has(x.pid)) porLista.set(x.pid, []); porLista.get(x.pid).push(String(x.chave)); } });
+    for (const [pid, chaves] of porLista) {
+      try {
+        const c = await api('POST', null, { action: 'chaninfo', pid, chaves });
+        falhas.forEach((x) => { if (x.pid === pid && c.cats[String(x.chave)]) { x.cat = c.cats[String(x.chave)].nome; x.cat_id = c.cats[String(x.chave)].id; } });
+      } catch { falhas.forEach((x) => { if (x.pid === pid && !x.cat) x.cat = 'não deu para descobrir'; }); }
+      desenharFalhas();
+    }
   } catch { $('#fail-list').innerHTML = ''; }
 }
+$('#fail-list').addEventListener('click', async (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.testar != null) {
+    const x = falhas[+t.dataset.testar], out = $('#tr-' + t.dataset.testar);
+    t.disabled = true; out.className = 'teste-res'; out.textContent = 'testando…';
+    try {
+      const r = await api('POST', null, { action: 'chantest', pid: x.pid, chave: x.chave });
+      x.teste = { cls: r.estado === 'ok' ? 'ok' : r.estado === 'fora' ? 'bad' : '', txt: (r.estado === 'ok' ? '✓ no ar · ' : r.estado === 'fora' ? '✕ fora do ar · ' : '? ') + (r.detalhe || '') };
+    } catch (err) { x.teste = { cls: 'bad', txt: err.message }; }
+    out.className = 'teste-res ' + x.teste.cls; out.textContent = x.teste.txt;
+    t.disabled = false;
+  }
+  if (t.dataset.bloq != null) {
+    const x = falhas[+t.dataset.bloq], on = !bloqueada(x);
+    if (on && !confirm(`Bloquear a categoria "${x.cat}" da lista "${x.list}"?\nEla some do app nos celulares com essa lista (na próxima vez que abrirem).`)) return;
+    try {
+      await api('POST', null, { action: 'catblock', sig: x.sig, cat_id: x.cat_id, cat: x.cat, on });
+      bloqueios = on ? [...bloqueios, { sig: x.sig, cat_id: x.cat_id, cat: x.cat }] : bloqueios.filter((b) => !(b.sig === x.sig && b.cat_id === x.cat_id));
+      desenharFalhas();
+    } catch (err) { alert(err.message); }
+  }
+});
 $('#fail-days').addEventListener('change', loadFailures);
 
 // ---- Acessos ----

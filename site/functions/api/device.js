@@ -1,4 +1,5 @@
 // GET /api/device?mac=&key=  — usado pela TV: registra no 1º acesso e devolve as listas.
+import { assinaturaLista } from '../../src/provedor.js';
 import { db, json, fail, normalizeMac, validKey, hashKey, now, tooManyAttempts, recordAttempt, listPlaylists, deviceAuth } from '../../src/lib.js';
 
 // DELETE /api/device?mac=&key= — o próprio aparelho apaga o cadastro (listas, backups, diagnóstico)
@@ -37,5 +38,13 @@ export async function onRequestGet({ request, env }) {
   }
   // bloqueio de conteúdo adulto definido no painel (o celular esconde tudo e tira as opções)
   const f = await d.prepare('SELECT adult_block FROM device_flags WHERE mac = ?').bind(mac).first();
-  return json({ mac, playlists: await listPlaylists(env, mac), bloqueioAdulto: !!f?.adult_block });
+  // categorias de canais bloqueadas no painel para as listas deste aparelho
+  const pls = await listPlaylists(env, mac);
+  const sigs = pls.map((p) => assinaturaLista(p));
+  let categoriasBloqueadas = [];
+  if (sigs.length) {
+    const { results } = await d.prepare(`SELECT sig, tipo, cat_id, cat FROM cat_block WHERE sig IN (${sigs.map(() => '?').join(',')})`).bind(...sigs).all();
+    categoriasBloqueadas = results;
+  }
+  return json({ mac, playlists: pls, bloqueioAdulto: !!f?.adult_block, categoriasBloqueadas });
 }

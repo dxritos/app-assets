@@ -1,5 +1,6 @@
 // Catálogo da lista: API Xtream direto do celular (sem passar pelo site). M3U simples vira "ao vivo".
 import { cache, type Item, type Lista, type Tipo } from './armazem';
+import { bloqueadasDa } from './bloqueios';
 
 export type Conta = { base: string; user: string; pass: string } | null;
 export type Categoria = { id: string; nome: string };
@@ -45,6 +46,12 @@ export async function conta(l: Lista) {
 }
 
 export async function categorias(l: Lista, tipo: Tipo): Promise<Categoria[]> {
+  // categorias bloqueadas no painel somem (por id; na M3U o "id" é o nome do grupo)
+  const bloq = await bloqueadasDa(l, tipo);
+  const todas = await categoriasTodas(l, tipo);
+  return bloq.size ? todas.filter((x) => !bloq.has(String(x.id)) && !bloq.has(x.nome)) : todas;
+}
+async function categoriasTodas(l: Lista, tipo: Tipo): Promise<Categoria[]> {
   const c = contaDa(l);
   if (!c) return tipo === 'live' ? (await m3u(l)).cats : [];
   return cache(`${l.id}_cat_${tipo}`, 6, async () => {

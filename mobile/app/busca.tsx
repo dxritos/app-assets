@@ -34,7 +34,8 @@ export default function Busca() {
           const ruins = ocultar ? new Set(cs.filter((c) => adulto(c.nome)).map((c) => c.id)) : new Set<string>();
           // filmes/séries montados por categoria (não trava); canais vêm numa lista só (menor)
           const todosK = k === 'live' ? await itens(lista, k) : await catalogoCompleto(lista, k, cs.filter((c) => !ruins.has(c.id)));
-          const x = todosK.filter((i) => !ocultar || (!adulto(i.nome) && !(i.cat && ruins.has(i.cat))));
+          const permitidas = new Set(cs.map((c) => c.id)); // categorias bloqueadas no painel já saíram de cs
+          const x = todosK.filter((i) => (!i.cat || permitidas.has(i.cat)) && (!ocultar || (!adulto(i.nome) && !(i.cat && ruins.has(i.cat)))));
           setBase((b) => ({ ...b, [k]: x.map((i) => ({ ...i, n: norm(i.nome) }) as any) }));
         } catch { /* sem catálogo */ }
       }
