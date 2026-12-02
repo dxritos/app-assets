@@ -36,6 +36,15 @@ export async function prepararNotificacoes() {
   }
 }
 
+/** pede permissão de notificação (uma vez); true se pode avisar */
+export async function garantirPermissao() {
+  if (Platform.OS === 'web') return false;
+  await prepararNotificacoes();
+  const p = await Notifications.getPermissionsAsync();
+  if (p.granted) return true;
+  return (await Notifications.requestPermissionsAsync()).granted;
+}
+
 export async function temLembrete(canal: string, inicio: number) { return (await ler()).some((l) => l.id === chaveDe(canal, inicio)); }
 
 /** liga/desliga o lembrete; devolve true se ficou ligado, ou uma mensagem de erro */

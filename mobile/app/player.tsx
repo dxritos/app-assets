@@ -4,6 +4,7 @@
 // Ao minimizar o app vira janelinha (PiP) e o som continua com a tela apagada.
 import { Ionicons } from '@expo/vector-icons';
 import * as Brightness from 'expo-brightness';
+import { getVolume, setVolume } from 'react-native-volume-manager';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as NavigationBar from 'expo-navigation-bar';
 import { router } from 'expo-router';
@@ -64,6 +65,7 @@ export default function Player() {
   const [fonte0] = useState(() => fonte(atual()));
   const iniciado = useRef(false);
   const brilho = useRef(0.5);
+  const volSistema = useRef(0.5); // volume do celular (o mesmo dos botões laterais)
   const player = useVideoPlayer(fonte0, (p) => {
     p.staysActiveInBackground = true;      // som continua com a tela apagada / app minimizado
     p.showNowPlayingNotification = true;   // controles na notificação e na tela de bloqueio
@@ -78,6 +80,7 @@ export default function Player() {
     fecharMini(); // abriu o player grande: o mini some
     lerPrefs().then((p) => { prefs.current = p; setAutoProx(p.autoProximo); setVel(p.velocidade || 1); if (atual()?.tipo !== 'live') player.playbackRate = p.velocidade || 1; escolherTrilhas(); });
     Brightness.getBrightnessAsync().then((b) => { brilho.current = b; }).catch(() => {});
+    if (Platform.OS !== 'web') getVolume().then((r) => { volSistema.current = r.volume; }).catch(() => {});
     // ao sair do player o brilho volta ao do sistema
     return () => { Brightness.restoreSystemBrightnessAsync().catch(() => {}); };
   }, []);
@@ -228,12 +231,13 @@ export default function Player() {
       if (!G.modo) {
         if (Math.abs(st.dy) < 14 || Math.abs(st.dy) < Math.abs(st.dx) * 1.5) return;
         G.modo = G.x0 < c.larg / 2 ? 'brilho' : 'volume';
-        G.v0 = G.modo === 'brilho' ? brilho.current : (player.muted ? 0 : player.volume);
+        G.v0 = G.modo === 'brilho' ? brilho.current : Platform.OS === 'web' ? (player.muted ? 0 : player.volume) : volSistema.current;
         clearTimeout(G.t3);
       }
       const v = Math.max(0, Math.min(1, G.v0 - st.dy / (c.alt * 0.7)));
       if (G.modo === 'brilho') { brilho.current = v; Brightness.setBrightnessAsync(Math.max(0.02, v)).catch(() => {}); }
-      else { player.volume = v; player.muted = v === 0; }
+      else if (Platform.OS === 'web') { player.volume = v; player.muted = v === 0; }
+      else { volSistema.current = v; player.volume = 1; player.muted = false; setVolume(v, { type: 'music', showUI: false }).catch(() => {}); }
       setGesto({ tipo: G.modo, v });
     },
     onPanResponderRelease: (_, st) => {

@@ -14,6 +14,7 @@ import MiniPlayer from '@/components/MiniPlayer';
 import { AppProvider } from '@/lib/contexto';
 import { iniciarDownloads } from '@/lib/downloads';
 import { prepararNotificacoes } from '@/lib/lembretes';
+import { registrarNovidades } from '@/lib/novidades';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { COR } from '@/lib/tema';
@@ -31,10 +32,13 @@ export default function Raiz() {
     iniciarDownloads();
     if (Platform.OS === 'web') return;
     prepararNotificacoes();
+    registrarNovidades();
     // tocou no lembrete: abre o canal no Ao vivo
     const abrir = (r: Notifications.NotificationResponse | null) => {
       const d = r?.notification.request.content.data as { tipo?: string; canal?: string; cat?: string } | undefined;
-      if (d?.tipo === 'lembrete' && d.canal) setTimeout(() => router.push({ pathname: '/(tabs)/aovivo', params: { canal: d.canal, cat: d.cat || '' } }), 600);
+      if (d?.tipo === 'lembrete' && d.canal) setTimeout(() => router.push({ pathname: '/(tabs)/aovivo', params: { canal: d.canal!, cat: d.cat || '' } }), 600);
+      const ds = r?.notification.request.content.data as { tipo?: string; id?: string; nome?: string; img?: string } | undefined;
+      if (ds?.tipo === 'serie' && ds.id) setTimeout(() => router.push({ pathname: '/serie/[id]', params: { id: ds.id!, nome: ds.nome || '', img: ds.img || '' } }), 600);
     };
     Notifications.getLastNotificationResponseAsync().then(abrir).catch(() => {});
     const sub = Notifications.addNotificationResponseReceivedListener(abrir);

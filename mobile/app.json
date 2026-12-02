@@ -64,7 +64,8 @@
         {
           "color": "#7C5CFF"
         }
-      ]
+      ],
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": false

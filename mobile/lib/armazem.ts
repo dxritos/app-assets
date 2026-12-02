@@ -178,8 +178,8 @@ export async function gravarPreferencia(nome: string, v: unknown) { return grava
 // ---------- Preferências do app ----------
 export type Audio = 'pt' | 'original' | 'auto';
 export type Legenda = 'off' | 'pt' | 'auto';
-export type Prefs = { autoProximo: boolean; ocultarAdulto: boolean; audio: Audio; legenda: Legenda; velocidade: number };
-const PREFS_PADRAO: Prefs = { autoProximo: true, ocultarAdulto: true, audio: 'pt', legenda: 'off', velocidade: 1 };
+export type Prefs = { autoProximo: boolean; ocultarAdulto: boolean; audio: Audio; legenda: Legenda; velocidade: number; avisarEpisodios: boolean };
+const PREFS_PADRAO: Prefs = { autoProximo: true, ocultarAdulto: true, audio: 'pt', legenda: 'off', velocidade: 1, avisarEpisodios: true };
 export const lerPrefs = async () => ({ ...PREFS_PADRAO, ...(await ler<Partial<Prefs>>('prefs', {})) });
 // telas já abertas recarregam quando uma preferência muda (ex.: mostrar conteúdo adulto)
 const ouvPrefs = new Set<() => void>();

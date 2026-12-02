@@ -8,17 +8,18 @@ import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { gravarPrefs, lerPrefs, limparCatalogo, type Prefs } from '@/lib/armazem';
 import { esquecerCompletos } from '@/lib/xtream';
+import { garantirPermissao } from '@/lib/lembretes';
 import { useApp } from '@/lib/contexto';
 import { SITE } from '@/lib/site';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
 export default function Ajustes() {
   const { listas, lista, escolher, atualizar, disp } = useApp();
-  const [prefs, setPrefs] = useState<Prefs>({ autoProximo: true, ocultarAdulto: true, audio: 'pt', legenda: 'off', velocidade: 1 });
+  const [prefs, setPrefs] = useState<Prefs>({ autoProximo: true, ocultarAdulto: true, audio: 'pt', legenda: 'off', velocidade: 1, avisarEpisodios: true });
   const [msg, setMsg] = useState('');
   useEffect(() => { lerPrefs().then(setPrefs); }, []);
   const aviso = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
-  const mudar = (k: 'autoProximo' | 'ocultarAdulto') => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
+  const mudar = (k: 'autoProximo' | 'ocultarAdulto' | 'avisarEpisodios') => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
   const definir = <K extends keyof Prefs>(k: K, v: Prefs[K]) => { const n = { ...prefs, [k]: v }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
   const limparCache = async () => { esquecerCompletos(); await limparCatalogo(); aviso('O catálogo será baixado de novo.'); };
   const [buscando, setBuscando] = useState(false);
@@ -60,6 +61,7 @@ export default function Ajustes() {
             <View style={s.grupo}>
               <Chave txt="Tocar o próximo episódio sozinho" on={prefs.autoProximo} onPress={() => mudar('autoProximo')} />
               <Chave txt="Ocultar categorias adultas" on={prefs.ocultarAdulto} onPress={() => mudar('ocultarAdulto')} div />
+              <Chave txt="Avisar episódio novo das séries favoritas" on={prefs.avisarEpisodios} onPress={() => { if (!prefs.avisarEpisodios) garantirPermissao(); mudar('avisarEpisodios'); }} div />
             </View>
             <Text style={s.secao}>ÁUDIO E LEGENDA PADRÃO</Text>
             <View style={s.grupo}>

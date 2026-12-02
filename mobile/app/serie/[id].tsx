@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconeBaixar } from '@/components/BotaoBaixar';
 import Trailer from '@/components/Trailer';
+import { garantirPermissao } from '@/lib/lembretes';
 import { baixar } from '@/lib/downloads';
 import type { Faixa } from '@/lib/fila';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -114,7 +115,7 @@ export default function Serie() {
                 <Ionicons name="play" size={13} color="#0B0B0C" /><Text style={[s.btnTxt, { color: '#0B0B0C' }]}>T{alvo.temp} · E{alvoEp.num}</Text>
               </Pressable>
             ) : null}
-            <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={[s.btn, s.btnIcone]} accessibilityLabel={fav ? 'Tirar dos favoritos' : 'Favoritar'}>
+            <Pressable onPress={async () => { if (!lista) return; const on = await alternarFavorito(lista.id, item); setFav(on); if (on) garantirPermissao(); }} style={[s.btn, s.btnIcone]} accessibilityLabel={fav ? 'Tirar dos favoritos' : 'Favoritar'}>
               <Ionicons name={fav ? 'star' : 'star-outline'} size={15} color={fav ? COR.amarelo : '#FFF'} />
             </Pressable>
             <Pressable onPress={async () => lista && setNaLista(await alternarDepois(lista.id, item))} style={[s.btn, s.btnIcone]} accessibilityLabel={naLista ? 'Tirar de Assistir depois' : 'Assistir depois'}>
