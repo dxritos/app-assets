@@ -60,6 +60,12 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "owner": "dxritosk",
+    "extra": {
+      "eas": {
+        "projectId": "c8fc83e4-81d7-47f5-a166-2c0a9a3257f3"
+      }
     }
   }
 }
