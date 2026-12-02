@@ -5,7 +5,10 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { IconeBaixar } from '@/components/BotaoBaixar';
+import { baixar } from '@/lib/downloads';
+import type { Faixa } from '@/lib/fila';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Carregando, Vazio, Vinheta } from '@/components/ui';
 import { alternarFavorito, favoritos, posicoes, vistos, type Item, type Posicao } from '@/lib/armazem';
@@ -67,11 +70,18 @@ export default function Serie() {
   const t = useMemo(() => info?.temporadas.find((x) => x.num === temp), [info, temp]);
   const vistosNaTemp = t ? t.eps.filter((e) => vis[e.url]).length : 0;
 
+  const faixaEp = (num: string, e: Episodio): Faixa => ({ url: e.url, titulo: p.nome, sub: `T${num} · E${e.num} · ${e.nome}`, tipo: 'episode', item, serieId: p.id, temporada: num, episodio: e.num, img: e.img || p.img });
   function abrirEp(x: InfoSerie, num: string, idx: number) {
     const tp = x.temporadas.find((y) => y.num === num);
     if (!tp) return;
-    tocar(tp.eps.map((e) => ({ url: e.url, titulo: p.nome, sub: `T${num} · E${e.num} · ${e.nome}`, tipo: 'episode' as const, item, serieId: p.id, temporada: num, episodio: e.num, img: e.img || p.img })), idx);
+    tocar(tp.eps.map((e) => faixaEp(num, e)), idx);
     router.push('/player');
+  }
+  function baixarTemporada() {
+    if (!lista || !t) return;
+    const ir = () => baixar(t.eps.map((e) => faixaEp(temp, e)), lista.id);
+    if (Platform.OS === 'web') return ir();
+    Alert.alert(`Baixar a temporada ${temp}?`, `${t.eps.length} episódios entram na fila e baixam um por vez.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Baixar', onPress: ir }]);
   }
 
   const meta1 = [tm.ano || info?.ano, info?.genero || tm.genero, info ? `${info.temporadas.length} ${info.temporadas.length === 1 ? 'temporada' : 'temporadas'}` : ''].filter(Boolean).join('  ·  ');
@@ -105,10 +115,15 @@ export default function Serie() {
             </Pressable>
           </View>
           {info ? (
-            <Pressable onPress={() => setGaveta(true)} style={s.seletor}>
-              <Text style={s.seletorTxt}>Temporada {temp} <Text style={s.seletorSub}>· {t?.eps.length || 0} episódios</Text></Text>
-              <Ionicons name="chevron-down" size={16} color="#FFF" />
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+              <Pressable onPress={() => setGaveta(true)} style={[s.seletor, { flex: 1, marginTop: 0 }]}>
+                <Text style={s.seletorTxt}>Temporada {temp} <Text style={s.seletorSub}>· {t?.eps.length || 0} episódios</Text></Text>
+                <Ionicons name="chevron-down" size={16} color="#FFF" />
+              </Pressable>
+              <Pressable onPress={baixarTemporada} style={[s.seletor, { marginTop: 0, width: 38, paddingHorizontal: 0, justifyContent: 'center' }]} accessibilityLabel="Baixar temporada">
+                <Ionicons name="arrow-down-circle-outline" size={19} color="#FFF" />
+              </Pressable>
+            </View>
           ) : null}
         </View>
 
@@ -121,7 +136,7 @@ export default function Serie() {
                 keyExtractor={(e) => e.id}
                 ListHeaderComponent={<Text style={s.epRot}>EPISÓDIOS{vistosNaTemp ? `  ·  ${vistosNaTemp} de ${t?.eps.length} assistidos` : ''}</Text>}
                 contentContainerStyle={{ paddingTop: 14, paddingBottom: 50, paddingRight: 12 }}
-                renderItem={({ item: e, index }) => <CardEp ep={e} visto={!!vis[e.url]} pos={pos[e.url]} onPress={() => abrirEp(info, temp, index)} />}
+                renderItem={({ item: e, index }) => <CardEp ep={e} visto={!!vis[e.url]} pos={pos[e.url]} onPress={() => abrirEp(info, temp, index)} baixar={lista ? <IconeBaixar lista={lista.id} faixa={faixaEp(temp, e)} /> : null} />}
               />
             )}
           <Vinheta altura={60} />
@@ -160,7 +175,7 @@ export default function Serie() {
   );
 }
 
-function CardEp({ ep, visto, pos, onPress }: { ep: Episodio; visto: boolean; pos?: Posicao; onPress: () => void }) {
+function CardEp({ ep, visto, pos, onPress, baixar: btn }: { ep: Episodio; visto: boolean; pos?: Posicao; onPress: () => void; baixar?: React.ReactNode }) {
   const começado = !visto && pos && pos.pos > 0 && pos.dur > 0;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.ep, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}>
@@ -177,6 +192,7 @@ function CardEp({ ep, visto, pos, onPress }: { ep: Episodio; visto: boolean; pos
         {ep.sinopse ? <Text style={s.epSin} numberOfLines={2}>{ep.sinopse}</Text> : null}
         {começado ? <Text style={s.epRestam}>{restam(pos!.pos, pos!.dur)}</Text> : null}
       </View>
+      {btn}
     </Pressable>
   );
 }

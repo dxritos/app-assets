@@ -10,6 +10,7 @@ export default function Abas() {
       <Tabs.Screen name="filmes" />
       <Tabs.Screen name="series" />
       <Tabs.Screen name="guia" />
+      <Tabs.Screen name="downloads" />
       <Tabs.Screen name="ajustes" />
     </Tabs>
   );

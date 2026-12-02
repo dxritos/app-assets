@@ -11,6 +11,7 @@ const ITENS: Record<string, { nome: string; icone: keyof typeof Ionicons.glyphMa
   filmes: { nome: 'Filmes', icone: 'film' },
   series: { nome: 'Séries', icone: 'albums' },
   guia: { nome: 'Guia', icone: 'calendar' },
+  downloads: { nome: 'Downloads', icone: 'arrow-down-circle' },
   ajustes: { nome: 'Ajustes', icone: 'settings' },
 };
 
@@ -38,9 +39,9 @@ export default function Lateral({ state, navigation }: Props) {
 }
 
 const s = StyleSheet.create({
-  barra: { height: '100%', backgroundColor: '#0C0D13', borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.06)', alignItems: 'center', paddingTop: 12, gap: 4 },
+  barra: { height: '100%', backgroundColor: '#0C0D13', borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.06)', alignItems: 'center', paddingTop: 10, gap: 2 },
   logo: { width: 50, height: 18, marginBottom: 8 },
-  item: { width: 52, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  item: { width: 56, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 2 },
   itemOn: { backgroundColor: 'rgba(124,92,255,0.16)' },
-  txt: { fontFamily: FONTE.textoForte, fontSize: 9, color: COR.apagado },
+  txt: { fontFamily: FONTE.textoForte, fontSize: 8.5, color: COR.apagado },
 });

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { alternarFavorito, favoritos, guardarPosicao, posicoes, type Item } from '@/lib/armazem';
+import BotaoBaixar from '@/components/BotaoBaixar';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
 import { duracao, nota, restam } from '@/lib/formato';
@@ -73,6 +74,7 @@ export default function Filme() {
               <Text style={[s.btnTxt, { color: '#0B0B0C' }]}>{pos.pos > 0 ? `Continuar · ${restam(pos.pos, pos.dur)}` : 'Assistir'}</Text>
             </Pressable>
             {pos.pos > 0 ? <Pressable onPress={() => assistir(true)} style={s.btn}><Text style={s.btnTxt}>Do início</Text></Pressable> : null}
+            {lista && url ? <BotaoBaixar lista={lista.id} faixa={{ url, titulo: p.nome, tipo: 'vod', item, img: p.img || info.capa }} /> : null}
             <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={[s.btn, { width: 42, paddingHorizontal: 0 }]}>
               <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? COR.amarelo : '#FFF'} />
             </Pressable>

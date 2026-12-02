@@ -3,8 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { gravarPrefs, lerPrefs, type Prefs } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
@@ -19,6 +20,18 @@ export default function Ajustes() {
   const aviso = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
   const mudar = (k: keyof Prefs) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
   const limparCache = async () => { await AsyncStorage.multiRemove((await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('c_'))); aviso('O catálogo será baixado de novo.'); };
+  const [buscando, setBuscando] = useState(false);
+  const procurarAtualizacao = async () => {
+    if (Platform.OS === 'web' || !Updates.isEnabled) return aviso('Atualizações só funcionam no app instalado.');
+    setBuscando(true);
+    try {
+      const r = await Updates.checkForUpdateAsync();
+      if (!r.isAvailable) aviso('O app já está na versão mais nova.');
+      else { aviso('Baixando atualização…'); await Updates.fetchUpdateAsync(); await Updates.reloadAsync(); }
+    } catch { aviso('Sem conexão para procurar atualização.'); }
+    setBuscando(false);
+  };
+  const quando = Updates.createdAt && !Updates.isEmbeddedLaunch ? ` · atualizado ${Updates.createdAt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : '';
   const copiar = async (t: string, o: string) => { await Clipboard.setStringAsync(t); aviso(`${o} copiado.`); };
 
   return (
@@ -64,7 +77,8 @@ export default function Ajustes() {
             <Text style={s.secao}>SOBRE</Text>
             <View style={s.grupo}>
               <Pressable onPress={limparCache} style={s.linha}><Ionicons name="cloud-download-outline" size={16} color={COR.texto2} /><Text style={[s.nome, { flex: 1 }]}>Baixar o catálogo de novo</Text></Pressable>
-              <View style={[s.linha, s.div]}><Text style={[s.nome, { flex: 1 }]}>Versão</Text><Text style={s.sub}>{Constants.expoConfig?.version}</Text></View>
+              <Pressable onPress={procurarAtualizacao} disabled={buscando} style={[s.linha, s.div]}><Ionicons name="sparkles-outline" size={16} color={COR.texto2} /><Text style={[s.nome, { flex: 1 }]}>{buscando ? 'Procurando…' : 'Procurar atualização'}</Text></Pressable>
+              <View style={[s.linha, s.div]}><Text style={[s.nome, { flex: 1 }]}>Versão</Text><Text style={s.sub}>{Constants.expoConfig?.version}{quando}</Text></View>
             </View>
           </View>
         </View>

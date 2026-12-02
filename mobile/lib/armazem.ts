@@ -1,5 +1,7 @@
 // Tudo que o app lembra no celular (AsyncStorage). Chaves por lista quando faz sentido.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Haptics from 'expo-haptics';
+import { Platform } from 'react-native';
 
 async function ler<T>(k: string, padrao: T): Promise<T> {
   try {
@@ -48,6 +50,7 @@ export async function alternarFavorito(lista: number, it: Item) {
   const tem = atual.some((x) => x.id === it.id);
   const novo = tem ? atual.filter((x) => x.id !== it.id) : [it, ...atual].slice(0, 200);
   await gravar(k(lista, `fav_${it.tipo}`), novo);
+  vibrar(tem ? 'leve' : 'media');
   return !tem;
 }
 
@@ -97,3 +100,11 @@ export async function gravarPreferencia(nome: string, v: unknown) { return grava
 export type Prefs = { autoProximo: boolean; ocultarAdulto: boolean };
 export const lerPrefs = () => ler<Prefs>('prefs', { autoProximo: true, ocultarAdulto: true });
 export const gravarPrefs = (p: Prefs) => gravar('prefs', p);
+
+// Vibração curta de confirmação (favoritar, gestos, downloads)
+export function vibrar(forca: 'leve' | 'media' | 'ok' = 'leve') {
+  if (Platform.OS === 'web') return;
+  const f = forca === 'ok' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    : Haptics.impactAsync(forca === 'media' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light);
+  f.catch(() => {});
+}

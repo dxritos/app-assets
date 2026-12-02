@@ -1,17 +1,21 @@
 // Player com controles próprios (visual do NexoTV): tela cheia de verdade, controles que somem sozinhos,
 // áudio/legendas num painel lateral, lista de canais/episódios por cima do vídeo, próximo episódio nos créditos.
+// Gestos: arrastar na esquerda = brilho, na direita = volume, toque duplo = volta/avança 10 s.
+// Ao minimizar o app vira janelinha (PiP) e o som continua com a tela apagada.
 import { Ionicons } from '@expo/vector-icons';
+import * as Brightness from 'expo-brightness';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as NavigationBar from 'expo-navigation-bar';
 import { router } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
-import { useVideoPlayer, VideoView } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoSource } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Barra from '@/components/Barra';
 import { alternarFavorito, favoritos, guardarPosicao, guardarRecente, lerPrefs, marcarVisto, posicoes } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
+import { arquivoDe } from '@/lib/downloads';
 import { agoraEProximo, epgDe, hm } from '@/lib/epg';
 import { atual, avancar, indice, irPara, proxima, todas, type Faixa } from '@/lib/fila';
 import { status } from '@/lib/site';
@@ -20,6 +24,8 @@ import { COR, FONTE, RAIO } from '@/lib/tema';
 const TENTATIVAS = 5;
 const AJUSTES = [{ fit: 'contain', nome: 'Original' }, { fit: 'cover', nome: 'Preencher' }, { fit: 'fill', nome: 'Esticar' }] as const;
 const tempo = (s: number) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+// toca do arquivo baixado quando existe (funciona sem internet); nome/capa vão para a notificação
+const fonte = (f?: Faixa): VideoSource => (f ? { uri: arquivoDe(f.url) || f.url, metadata: { title: f.titulo, artist: f.sub, artwork: f.img || f.item.img || undefined } } : null);
 const restamTxt = (s: number) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `Restam ${m} min` : `Restam ${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}min`; };
 
 export default function Player() {
@@ -42,8 +48,21 @@ export default function Player() {
   const tentativas = useRef(0);
   const retomar = useRef(0);
   const esconder = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const video = useRef<VideoView>(null);
+  const [pip, setPip] = useState(false);
+  const [gesto, setGesto] = useState<{ tipo: 'brilho' | 'volume'; v: number } | null>(null);
+  const [toque2, setToque2] = useState<'' | 'esq' | 'dir'>('');
+  const { width: larg, height: alt } = useWindowDimensions();
 
-  const player = useVideoPlayer(faixa?.url ?? null, (p) => { p.play(); });
+  // fonte inicial fixa: o mesmo player troca de vídeo com replace (não recria a cada canal/episódio)
+  const [fonte0] = useState(() => fonte(atual()));
+  const iniciado = useRef(false);
+  const brilho = useRef(0.5);
+  const player = useVideoPlayer(fonte0, (p) => {
+    p.staysActiveInBackground = true;      // som continua com a tela apagada / app minimizado
+    p.showNowPlayingNotification = true;   // controles na notificação e na tela de bloqueio
+    p.play();
+  });
   const live = faixa?.tipo === 'live';
 
   // tela cheia de verdade: sem barra de status e sem barra de navegação do Android
@@ -51,6 +70,9 @@ export default function Player() {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
     if (Platform.OS === 'android') NavigationBar.setVisibilityAsync('hidden').catch(() => {});
     lerPrefs().then((p) => setAutoProx(p.autoProximo));
+    Brightness.getBrightnessAsync().then((b) => { brilho.current = b; }).catch(() => {});
+    // ao sair do player o brilho volta ao do sistema
+    return () => { Brightness.restoreSystemBrightnessAsync().catch(() => {}); };
   }, []);
 
   const mostrarUi = useCallback((manter = false) => {
@@ -72,8 +94,8 @@ export default function Player() {
       guardarRecente(lista.id, { item: faixa.item, titulo: faixa.titulo, sub: faixa.sub, url: faixa.url, serieId: faixa.serieId, temporada: faixa.temporada, episodio: faixa.episodio, em: Date.now() });
       if (faixa.tipo === 'live') setFav((await favoritos(lista.id, 'live')).some((x) => x.id === faixa.item.id));
     })();
-    player.replace(faixa.url);
-    player.play();
+    if (iniciado.current) { player.replace(fonte(faixa)); player.play(); }
+    iniciado.current = true;
     mostrarUi();
   }, [faixa?.url, lista]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -87,7 +109,7 @@ export default function Player() {
         if (tentativas.current < TENTATIVAS) {
           tentativas.current += 1;
           setMsg(`Sinal perdido. Reconectando (tentativa ${tentativas.current} de ${TENTATIVAS})…`);
-          setTimeout(() => { if (faixa) { player.replace(faixa.url); player.play(); } }, 3000);
+          setTimeout(() => { if (faixa) { player.replace(fonte(faixa)); player.play(); } }, 3000);
         } else {
           setCarregando(false);
           setMsg(live ? 'Este canal está fora do ar agora. Escolha outro em Canais.' : `Não foi possível reproduzir. ${error?.message || ''}`);
@@ -131,10 +153,51 @@ export default function Player() {
     router.back();
   }
   const pausar = () => { if (player.playing) player.pause(); else player.play(); mostrarUi(!player.playing ? false : true); };
-  const pular = (s: number) => { player.currentTime = Math.max(0, Math.min((player.duration || 0) - 3, (player.currentTime || 0) + s)); setPos(player.currentTime); mostrarUi(); };
+  const pular = (s: number, semUi = false) => { player.currentTime = Math.max(0, Math.min((player.duration || 0) - 3, (player.currentTime || 0) + s)); setPos(player.currentTime); if (!semUi) mostrarUi(); };
   const trocarCanal = (d: number) => { const f = avancar(d); if (f) setFaixa(f); };
   const ir = (i: number) => { setPainel(''); const f = irPara(i); if (f) setFaixa(f); };
   const trocarAjuste = () => { const n = (ajuste + 1) % AJUSTES.length; setAjuste(n); avisar(AJUSTES[n].nome); mostrarUi(); };
+
+  // ---------- gestos sobre o vídeo ----------
+  const ult = useRef<any>({});
+  ult.current = { live, larg, alt, alternarUi: () => (ui ? setUi(false) : mostrarUi()), pular };
+  const g = useRef({ x0: 0, modo: '' as '' | 'brilho' | 'volume', v0: 0, ultimoToque: 0, lado: '', timer: null as any, t2: null as any, t3: null as any });
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => true,
+    onPanResponderGrant: (e) => { g.current.x0 = e.nativeEvent.pageX; g.current.modo = ''; },
+    onPanResponderMove: (_, st) => {
+      const c = ult.current, G = g.current;
+      if (!G.modo) {
+        if (Math.abs(st.dy) < 14 || Math.abs(st.dy) < Math.abs(st.dx) * 1.5) return;
+        G.modo = G.x0 < c.larg / 2 ? 'brilho' : 'volume';
+        G.v0 = G.modo === 'brilho' ? brilho.current : (player.muted ? 0 : player.volume);
+        clearTimeout(G.t3);
+      }
+      const v = Math.max(0, Math.min(1, G.v0 - st.dy / (c.alt * 0.7)));
+      if (G.modo === 'brilho') { brilho.current = v; Brightness.setBrightnessAsync(Math.max(0.02, v)).catch(() => {}); }
+      else { player.volume = v; player.muted = v === 0; }
+      setGesto({ tipo: G.modo, v });
+    },
+    onPanResponderRelease: (_, st) => {
+      const c = ult.current, G = g.current;
+      if (G.modo) { G.modo = ''; G.t3 = setTimeout(() => setGesto(null), 700); return; }
+      if (Math.abs(st.dx) > 14 || Math.abs(st.dy) > 14) return;
+      const lado = G.x0 < c.larg / 2 ? 'esq' : 'dir';
+      const agora = Date.now();
+      if (!c.live && agora - G.ultimoToque < 300 && lado === G.lado) {
+        clearTimeout(G.timer); G.ultimoToque = 0;
+        c.pular(lado === 'esq' ? -10 : 10, true);
+        setToque2(lado as 'esq' | 'dir'); clearTimeout(G.t2); G.t2 = setTimeout(() => setToque2(''), 600);
+        return;
+      }
+      G.ultimoToque = agora; G.lado = lado;
+      if (c.live) { c.alternarUi(); return; }
+      clearTimeout(G.timer);
+      G.timer = setTimeout(() => ult.current.alternarUi(), 300);
+    },
+  })).current;
 
   const epg = live && lista && faixa ? epgDe(lista, faixa.item.id, 4, () => setTick((t) => t + 1)) : null;
   const { agora, proximo } = agoraEProximo(epg);
@@ -146,14 +209,33 @@ export default function Player() {
   return (
     <View style={s.tela}>
       <StatusBar hidden />
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={AJUSTES[ajuste].fit} nativeControls={false} allowsPictureInPicture />
-      <Pressable style={StyleSheet.absoluteFill} onPress={() => (ui ? setUi(false) : mostrarUi())} />
+      <VideoView
+        ref={video} player={player} style={StyleSheet.absoluteFill} contentFit={AJUSTES[ajuste].fit} nativeControls={false}
+        allowsPictureInPicture startsPictureInPictureAutomatically
+        onPictureInPictureStart={() => { setPip(true); setPainel(''); setUi(false); }}
+        onPictureInPictureStop={() => setPip(false)}
+      />
+      {pip ? null : <View style={StyleSheet.absoluteFill} {...pan.panHandlers} />}
+
+      {gesto && !pip ? (
+        <View style={s.gesto} pointerEvents="none">
+          <Ionicons name={gesto.tipo === 'brilho' ? 'sunny' : gesto.v === 0 ? 'volume-mute' : gesto.v < 0.5 ? 'volume-low' : 'volume-high'} size={20} color="#FFF" />
+          <View style={s.gestoTrilho}><View style={[s.gestoBarra, { height: `${Math.round(gesto.v * 100)}%` }]} /></View>
+          <Text style={s.gestoTxt}>{Math.round(gesto.v * 100)}</Text>
+        </View>
+      ) : null}
+      {toque2 && !pip ? (
+        <View pointerEvents="none" style={[s.toque2, toque2 === 'esq' ? { left: 0, borderTopRightRadius: 400, borderBottomRightRadius: 400 } : { right: 0, borderTopLeftRadius: 400, borderBottomLeftRadius: 400 }]}>
+          <Ionicons name={toque2 === 'esq' ? 'play-back' : 'play-forward'} size={26} color="#FFF" />
+          <Text style={s.toque2Txt}>{toque2 === 'esq' ? '− 10 s' : '+ 10 s'}</Text>
+        </View>
+      ) : null}
 
       {carregando && !msg ? <View style={s.centro} pointerEvents="none"><ActivityIndicator size="large" color="#FFF" /></View> : null}
       {msg ? <View style={s.centro} pointerEvents="none"><Text style={s.msg}>{msg}</Text></View> : null}
       {aviso ? <View style={s.centro} pointerEvents="none"><Text style={s.aviso}>{aviso}</Text></View> : null}
 
-      {ui ? (
+      {ui && !pip ? (
         <>
           <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.7)', 'transparent']} style={[s.grad, { top: 0 }]} />
           <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.85)']} style={[s.grad, { bottom: 0, height: 150 }]} />
@@ -165,6 +247,11 @@ export default function Player() {
               {faixa?.sub ? <Text style={s.sub} numberOfLines={1}>{faixa.sub}</Text> : null}
             </View>
             {live ? <View style={s.aoVivo}><Text style={s.aoVivoTxt}>AO VIVO</Text></View> : null}
+            {Platform.OS !== 'web' ? (
+              <Pressable accessibilityLabel="Janelinha" hitSlop={10} onPress={() => video.current?.startPictureInPicture().catch(() => avisar('Janelinha indisponível neste celular'))}>
+                <Ionicons name="albums-outline" size={21} color="#FFF" style={{ transform: [{ rotate: '180deg' }] }} />
+              </Pressable>
+            ) : null}
             {live ? (
               <Pressable hitSlop={10} onPress={async () => { if (lista && faixa) { const on = await alternarFavorito(lista.id, faixa.item); setFav(on); avisar(on ? 'Favoritado' : 'Removido dos favoritos'); } }}>
                 <Ionicons name={fav ? 'star' : 'star-outline'} size={22} color={fav ? COR.amarelo : '#FFF'} />
@@ -216,7 +303,7 @@ export default function Player() {
         </>
       ) : null}
 
-      {cardProx === 'mostrar' && prox && !painel ? (
+      {cardProx === 'mostrar' && prox && !painel && !pip ? (
         <View style={s.card}>
           <Text style={s.cardRot}>PRÓXIMO EPISÓDIO</Text>
           <Text style={s.cardTit} numberOfLines={1}>{prox.sub}</Text>
@@ -291,6 +378,12 @@ function Opcao({ txt, on, onPress }: { txt: string; on: boolean; onPress: () => 
 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: '#000' },
+  gesto: { position: 'absolute', top: '22%', left: '50%', marginLeft: -30, width: 60, paddingVertical: 12, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', gap: 8 },
+  gestoTrilho: { width: 6, height: 90, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)', justifyContent: 'flex-end', overflow: 'hidden' },
+  gestoBarra: { width: 6, borderRadius: 3, backgroundColor: '#FFF' },
+  gestoTxt: { fontFamily: FONTE.titulo, fontSize: 11, color: '#FFF' },
+  toque2: { position: 'absolute', top: 0, bottom: 0, width: '32%', backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  toque2Txt: { fontFamily: FONTE.titulo, fontSize: 12, color: '#FFF' },
   centro: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 30 },
   msg: { fontFamily: FONTE.titulo, fontSize: 15, color: '#FFF', textAlign: 'center', backgroundColor: 'rgba(0,0,0,0.6)', padding: 14, borderRadius: RAIO.md, overflow: 'hidden' },
   aviso: { fontFamily: FONTE.titulo, fontSize: 13, color: '#FFF', backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: RAIO.pilula, overflow: 'hidden', marginTop: 120 },
