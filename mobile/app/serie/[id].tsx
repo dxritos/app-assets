@@ -4,11 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconeBaixar } from '@/components/BotaoBaixar';
 import Trailer from '@/components/Trailer';
 import { garantirPermissao } from '@/lib/lembretes';
+import { chaveEp, posicoesG, vistosG } from '@/lib/historico';
 import { baixar } from '@/lib/downloads';
 import type { Faixa } from '@/lib/fila';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +21,17 @@ import { duracao, imgLeve, nota, restam } from '@/lib/formato';
 import { meta, metaTemporada } from '@/lib/site';
 import { serie, type Episodio, type InfoSerie } from '@/lib/xtream';
 import { COR, ESPACO, FONTE, RAIO } from '@/lib/tema';
+
+// junta o progresso/assistidos desta lista com o do mesmo episódio visto em outra lista
+async function progressoMesclado(listaId: number, nome: string, x: InfoSerie | null) {
+  const [po, vi, gp, gv] = await Promise.all([posicoes(listaId), vistos(listaId), posicoesG(), vistosG()]);
+  if (x) for (const t of x.temporadas) for (const e of t.eps) {
+    const k = chaveEp(nome, t.num, e.num);
+    if (!po[e.url] && gp[k]) po[e.url] = gp[k];
+    if (!vi[e.url] && gv[k]) vi[e.url] = 1;
+  }
+  return { po, vi };
+}
 
 export default function Serie() {
   const p = useLocalSearchParams<{ id: string; nome: string; img: string; tocar?: string }>();
@@ -36,12 +48,15 @@ export default function Serie() {
   const [verTrailer, setVerTrailer] = useState(false);
   const [completados, setCompletados] = useState<Record<string, true>>({});
   const [gaveta, setGaveta] = useState(false);
+  const infoRef = useRef<InfoSerie | null>(null);
+  useEffect(() => { infoRef.current = info; }, [info]);
 
   useEffect(() => {
     if (!lista) return;
     serie(lista, p.id).then(async (x) => {
       setInfo(x);
-      const [po, vi] = await Promise.all([posicoes(lista.id), vistos(lista.id)]);
+      const { po, vi } = await progressoMesclado(lista.id, p.nome, x);
+      setPos(po); setVis(vi);
       const alvo = proximoAssistir(x, po, vi);
       setTemp(alvo.temp);
       if (p.tocar === '1') abrirEp(x, alvo.temp, alvo.idx);
@@ -51,8 +66,7 @@ export default function Serie() {
 
   useFocusEffect(useCallback(() => {
     if (!lista) return;
-    posicoes(lista.id).then(setPos);
-    vistos(lista.id).then(setVis);
+    progressoMesclado(lista.id, p.nome, infoRef.current).then(({ po, vi }) => { setPos(po); setVis(vi); });
     favoritos(lista.id, 'series').then((f) => setFav(f.some((x) => x.id === p.id)));
     depois(lista.id).then((d) => setNaLista(d.some((x) => x.id === p.id && x.tipo === 'series')));
   }, [lista, p.id]));

@@ -9,6 +9,7 @@ import Categorias from '@/components/Categorias';
 import { Carregando, Cartaz, Vazio, Vinheta } from '@/components/ui';
 import { depois, favoritos, gravarPreferencia, posicoes, preferencia, recentes, vistos, type Item, type Posicao } from '@/lib/armazem';
 import { useCatalogoLeve } from '@/lib/useCatalogo';
+import { chaveFilme, posicoesG, vistosG } from '@/lib/historico';
 import { urlDe } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
@@ -36,6 +37,8 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   const [carregandoCat, setCarregandoCat] = useState(false);
   const [pos, setPos] = useState<Record<string, Posicao>>({});
   const [vis, setVis] = useState<Record<string, 1>>({});
+  const [posG, setPosG] = useState<Record<string, Posicao>>({});
+  const [visG, setVisG] = useState<Record<string, 1>>({});
   const grade = useRef<FlashListRef<Item>>(null);
   const unidade = tipo === 'vod' ? 'filmes' : 'séries';
 
@@ -45,7 +48,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     favoritos(lista.id, tipo).then(setFavItens);
     depois(lista.id).then((d) => setDepoisItens(d.filter((x) => x.tipo === tipo)));
     recentes(lista.id).then((r) => setContItens(r.filter((x) => x.item.tipo === tipo).map((x) => x.item)));
-    if (tipo === 'vod') { posicoes(lista.id).then(setPos); vistos(lista.id).then(setVis); }
+    if (tipo === 'vod') { posicoes(lista.id).then(setPos); vistos(lista.id).then(setVis); posicoesG().then(setPosG); vistosG().then(setVisG); }
   }, [lista, tipo]));
 
   // abre na última categoria usada (ou em Todos, se o catálogo inteiro já está guardado; senão na 1ª categoria)
@@ -108,9 +111,10 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   const trocando = cat !== catSel || q !== qBusca;
   const renderItem = useCallback(({ item }: { item: Item }) => {
     const u = tipo === 'vod' && lista ? urlDe(lista, item) : '';
-    const p = u ? pos[u] : undefined;
-    return <View style={{ flex: 1, paddingRight: 10, paddingBottom: 12 }}><Cartaz img={item.img} nome={item.nome} largura={largura} onPress={() => abrir(item)} favorito={favs.has(item.id)} visto={!!(u && vis[u])} progresso={p && p.dur ? p.pos / p.dur : 0} /></View>;
-  }, [tipo, lista, pos, vis, favs, largura]); // eslint-disable-line react-hooks/exhaustive-deps
+    const kg = tipo === 'vod' ? chaveFilme(item.nome) : '';
+    const p = u ? pos[u] || posG[kg] : undefined;
+    return <View style={{ flex: 1, paddingRight: 10, paddingBottom: 12 }}><Cartaz img={item.img} nome={item.nome} largura={largura} onPress={() => abrir(item)} favorito={favs.has(item.id)} visto={!!(u && (vis[u] || visG[kg]))} progresso={p && p.dur ? p.pos / p.dur : 0} /></View>;
+  }, [tipo, lista, pos, vis, posG, visG, favs, largura]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <SafeAreaView edges={['top', 'right']} style={{ flex: 1, backgroundColor: COR.fundo, flexDirection: 'row' }}>

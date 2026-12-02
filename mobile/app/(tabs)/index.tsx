@@ -12,6 +12,9 @@ import { Cartaz } from '@/components/ui';
 import { depois, posicoes, recentes, removerRecente, type Item, type Posicao, type Recente } from '@/lib/armazem';
 import { useDownloads } from '@/lib/downloads';
 import { useVitrine } from '@/lib/vitrine';
+import { chaveEp, chaveFilme, migrarHistorico, posicoesG, recentesG, removerRecenteG, type RecenteG } from '@/lib/historico';
+import { useDisponiveis } from '@/lib/disponivel';
+import { urlDe } from '@/lib/xtream';
 import { useTotais } from '@/lib/contagem';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
@@ -25,10 +28,11 @@ type Conta = { exp: number; ativas: number; max: number; ok: boolean } | null;
 const n = (x?: number) => (x == null ? '…' : x.toLocaleString('pt-BR'));
 
 export default function Inicio() {
-  const { lista } = useApp();
+  const { lista, listas, escolher } = useApp();
   const { width } = useWindowDimensions();
   const ins = useSafeAreaInsets(); // câmera/bordas do celular deitado
-  const [rec, setRec] = useState<Recente[]>([]);
+  const [rec, setRec] = useState<RecenteG[]>([]);
+  const [posG, setPosG] = useState<Record<string, Posicao>>({});
   const [pos, setPos] = useState<Record<string, Posicao>>({});
   const [ct, setCt] = useState<Conta>(null);
   const [agora, setAgora] = useState(new Date());
@@ -41,21 +45,27 @@ export default function Inicio() {
   const { itens: downs } = useDownloads();
   const prontos = downs.filter((d) => d.estado === 'pronto').length;
   const fileiras = useVitrine(lista, rec);
+  // títulos vistos em outra lista: acha o mesmo na lista atual (ou mostra como indisponível)
+  const achados = useDisponiveis(lista, rec);
+  const daqui = (r: RecenteG) => r.origem === lista?.id;
+  const continuar = rec.filter((r) => daqui(r) || achados[r.base]);
+  const indisponiveis = rec.filter((r) => !daqui(r) && achados[r.base] === null);
+  const progresso = (r: RecenteG) => (daqui(r) ? pos[r.url] : undefined) || posG[r.item.tipo === 'series' ? chaveEp(r.titulo, r.temporada, r.episodio) : chaveFilme(r.titulo)];
 
   useEffect(() => { const t = setInterval(() => { setAgora(new Date()); setTxt(frase()); }, 30000); return () => clearInterval(t); }, []);
   useFocusEffect(useCallback(() => {
     status('home', null);
     setTxt(frase());
     if (!lista) return;
-    recentes(lista.id).then(setRec);
+    migrarHistorico(listas).then(() => { recentesG().then(setRec); posicoesG().then(setPosG); });
     posicoes(lista.id).then(setPos);
     depois(lista.id).then(setDep);
     conta(lista).then((c) => { setCt(c); setCtErro(false); }).catch(() => { setCt(null); setCtErro(true); });
     if (Platform.OS !== 'web') Network.getNetworkStateAsync().then((n) => setOffline(n.isConnected === false || n.isInternetReachable === false)).catch(() => {});
-  }, [lista]));
+  }, [lista, listas]));
 
-  const remover = (r: Recente) => {
-    const ir = async () => lista && setRec(await removerRecente(lista.id, r));
+  const remover = (r: RecenteG) => {
+    const ir = async () => { if (lista) await removerRecente(lista.id, r); setRec(await removerRecenteG(r.base)); };
     if (Platform.OS === 'web') return ir();
     Alert.alert('Tirar do "Continuar assistindo"?', r.titulo, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Tirar', style: 'destructive', onPress: ir }]);
   };
@@ -79,7 +89,18 @@ export default function Inicio() {
   const wOutro = Math.floor((area - gap * 2 - wLive) / 2);
   const wRec = Math.floor((area - gap * 4) / 5);
 
-  const abrir = (r: Recente) => {
+  const abrir = (r: RecenteG) => {
+    const a = !daqui(r) ? achados[r.base] : undefined;
+    if (a && lista) {
+      const it = a.item;
+      if (it.tipo === 'series') return router.push({ pathname: '/serie/[id]', params: { id: it.id, nome: it.nome, img: it.img, tocar: '1' } });
+      if (it.tipo === 'live') return router.push({ pathname: '/(tabs)/aovivo', params: { canal: it.id, cat: it.cat || '' } });
+      tocar([{ url: urlDe(lista, it), titulo: it.nome, tipo: 'vod', item: it, img: it.img }], 0);
+      return router.push('/player');
+    }
+    abrirAqui(r);
+  };
+  const abrirAqui = (r: Recente) => {
     if (r.item.tipo === 'series' && r.serieId) return router.push({ pathname: '/serie/[id]', params: { id: r.serieId, nome: r.titulo, img: r.item.img, tocar: '1' } });
     if (r.item.tipo === 'live') return router.push({ pathname: '/(tabs)/aovivo', params: { canal: r.item.id, cat: r.item.cat || '' } });
     tocar([{ url: r.url, titulo: r.titulo, sub: r.sub, tipo: 'vod', item: r.item, img: r.item.img }], 0);
@@ -123,13 +144,13 @@ export default function Inicio() {
         <CardSecao img={require('../../assets/hcard_series.png')} titulo="Séries" sub={tot.series == null ? 'Ver categorias' : `${n(tot.series)} séries`} w={wOutro} onPress={() => router.push('/(tabs)/series')} />
       </View>
 
-      {rec.length ? (
+      {continuar.length ? (
         <>
           <Text style={s.secao}>Continuar assistindo</Text>
-          <FlatList horizontal showsHorizontalScrollIndicator={false} data={rec} keyExtractor={(r) => `${r.item.tipo}${r.serieId || r.item.id}`}
+          <FlatList horizontal showsHorizontalScrollIndicator={false} data={continuar} keyExtractor={(r) => r.base}
             contentContainerStyle={{ gap, paddingHorizontal: 20 }}
             renderItem={({ item: r }) => {
-              const p = pos[r.url];
+              const p = progresso(r);
               const tag = r.item.tipo === 'live' ? 'AO VIVO' : r.item.tipo === 'vod' ? 'Filme' : `T${r.temporada} · E${r.episodio}`;
               return (
                 <Pressable onPress={() => abrir(r)} onLongPress={() => remover(r)} delayLongPress={450} style={{ width: wRec }}>
@@ -140,6 +161,36 @@ export default function Inicio() {
                   </View>
                   <Text style={s.recTit} numberOfLines={1}>{r.titulo}</Text>
                   <Text style={s.recSub} numberOfLines={1}>{r.item.tipo === 'live' ? 'Canal ao vivo' : p && p.dur ? restam(p.pos, p.dur) : r.item.tipo === 'series' ? 'Próximo episódio' : 'Assistir de novo'}</Text>
+                </Pressable>
+              );
+            }} />
+        </>
+      ) : null}
+
+      {indisponiveis.length ? (
+        <>
+          <Text style={s.secao}>Indisponíveis nesta lista <Text style={s.secaoSub}>· seu progresso continua salvo</Text></Text>
+          <FlatList horizontal showsHorizontalScrollIndicator={false} data={indisponiveis} keyExtractor={(r) => 'x' + r.base}
+            contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}
+            renderItem={({ item: r }) => {
+              const existe = listas.some((l) => l.id === r.origem);
+              const tocarIndisp = () => {
+                const ir = () => { escolher(r.origem); setTimeout(() => abrirAqui(r), 400); };
+                if (Platform.OS === 'web') return existe ? ir() : remover(r);
+                Alert.alert(r.titulo, existe ? `Não existe na lista atual. Você assistiu na lista "${r.nomeLista}".` : 'Não existe na lista atual, e a lista onde você assistiu foi removida.', [
+                  { text: 'Cancelar', style: 'cancel' },
+                  { text: 'Tirar do histórico', style: 'destructive', onPress: async () => { if (lista) await removerRecente(lista.id, r); setRec(await removerRecenteG(r.base)); } },
+                  ...(existe ? [{ text: `Abrir na lista "${r.nomeLista}"`, onPress: ir }] : []),
+                ]);
+              };
+              return (
+                <Pressable onPress={tocarIndisp} style={{ width: 92 }}>
+                  <View style={s.indispCapa}>
+                    {r.item.img ? <Image source={r.item.img} style={[StyleSheet.absoluteFill, { opacity: 0.45 }]} contentFit="cover" /> : <Ionicons name={r.item.tipo === 'live' ? 'tv-outline' : r.item.tipo === 'series' ? 'albums-outline' : 'film-outline'} size={22} color={COR.apagado} />}
+                    <View style={s.indispSelo}><Ionicons name="cloud-offline-outline" size={12} color="#FFF" /></View>
+                  </View>
+                  <Text style={s.recTit} numberOfLines={1}>{r.titulo}</Text>
+                  <Text style={s.recSub} numberOfLines={1}>Na lista {r.nomeLista}</Text>
                 </Pressable>
               );
             }} />
@@ -218,6 +269,9 @@ function Fileira({ titulo, itens, onPress }: { titulo: string; itens: Item[]; on
 
 const s = StyleSheet.create({
   esmaece: { position: 'absolute', top: 0, left: 0, right: 0, height: 16 },
+  secaoSub: { fontFamily: FONTE.texto, fontSize: 11, color: COR.mudo },
+  indispCapa: { width: 92, height: 138, borderRadius: 10, overflow: 'hidden', backgroundColor: COR.superficie2, alignItems: 'center', justifyContent: 'center' },
+  indispSelo: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginTop: 10, paddingLeft: 12, paddingRight: 6, height: 36, borderRadius: 12, borderWidth: 1, backgroundColor: 'rgba(255,255,255,0.04)' },
   avisoTxt: { flex: 1, fontFamily: FONTE.textoForte, fontSize: 11.5, color: COR.texto },
   avisoBtn: { height: 26, borderRadius: 9, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },

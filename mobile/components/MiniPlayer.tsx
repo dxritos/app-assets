@@ -10,6 +10,7 @@ import { useApp } from '@/lib/contexto';
 import { arquivoDe } from '@/lib/downloads';
 import { tocar } from '@/lib/fila';
 import { fecharMini, useMini, type Mini } from '@/lib/mini';
+import { chaveFaixa, salvarPosicaoG } from '@/lib/historico';
 import { COR, FONTE } from '@/lib/tema';
 
 export default function MiniPlayer() {
@@ -48,7 +49,7 @@ function Janela({ mini }: { mini: NonNullable<Mini> }) {
   }, [player]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!f) return null;
-  const salvar = () => { if (lista && !live) guardarPosicao(lista.id, f.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0)); };
+  const salvar = () => { if (lista && !live) { const p = Math.floor(player.currentTime || 0), d = Math.floor(player.duration || 0); guardarPosicao(lista.id, f.url, p, d); salvarPosicaoG(chaveFaixa(f), p, d); } };
   const soltar = () => { player.pause(); try { player.replace(null); } catch { /* ok */ } };
   const expandir = () => { salvar(); soltar(); tocar(mini.faixas, mini.indice); fecharMini(); router.push('/player'); };
   const fechar = () => { salvar(); soltar(); fecharMini(); };

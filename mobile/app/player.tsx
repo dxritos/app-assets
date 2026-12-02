@@ -16,6 +16,7 @@ import { ActivityIndicator, FlatList, PanResponder, Platform, Pressable, StyleSh
 import Barra from '@/components/Barra';
 import { alternarFavorito, favoritos, fimAbertura, gravarFimAbertura, gravarPrefs, guardarPosicao, guardarRecente, lerPrefs, marcarVisto, posicoes, type Prefs } from '@/lib/armazem';
 import { abrirMini, fecharMini } from '@/lib/mini';
+import { chaveFaixa, guardarRecenteG, marcarVistoG, posicoesG, salvarPosicaoG } from '@/lib/historico';
 import { useApp } from '@/lib/contexto';
 import { arquivoDe } from '@/lib/downloads';
 import { agoraEProximo, epgDe, hm } from '@/lib/epg';
@@ -100,8 +101,11 @@ export default function Player() {
     tentativas.current = 0;
     setCardProx(''); setMsg(''); setCarregando(true); setPos(0); setDur(0);
     (async () => {
-      retomar.current = faixa.tipo === 'live' ? 0 : ((await posicoes(lista.id))[faixa.url]?.pos || 0);
-      guardarRecente(lista.id, { item: faixa.item, titulo: faixa.titulo, sub: faixa.sub, url: faixa.url, serieId: faixa.serieId, temporada: faixa.temporada, episodio: faixa.episodio, em: Date.now() });
+      // progresso desta lista; se não tiver, o do mesmo título visto em outra lista
+      retomar.current = faixa.tipo === 'live' ? 0 : ((await posicoes(lista.id))[faixa.url]?.pos || (await posicoesG())[chaveFaixa(faixa)]?.pos || 0);
+      const rec = { item: faixa.item, titulo: faixa.titulo, sub: faixa.sub, url: faixa.url, serieId: faixa.serieId, temporada: faixa.temporada, episodio: faixa.episodio, em: Date.now() };
+      guardarRecente(lista.id, rec);
+      guardarRecenteG(lista, rec);
       if (faixa.tipo === 'live') setFav((await favoritos(lista.id, 'live')).some((x) => x.id === faixa.item.id));
       setAbertura(faixa.tipo === 'episode' && faixa.serieId ? await fimAbertura(faixa.serieId) : 0);
     })();
@@ -135,8 +139,8 @@ export default function Player() {
     const tl = player.addListener('availableSubtitleTracksChange', () => escolherTrilhas());
     const fim = player.addListener('playToEnd', () => {
       if (!lista || !faixa) return;
-      marcarVisto(lista.id, faixa.url);
-      guardarPosicao(lista.id, faixa.url, 0, 0);
+      { marcarVisto(lista.id, faixa.url); marcarVistoG(chaveFaixa(faixa)); }
+      guardarPosicao(lista.id, faixa.url, 0, 0); salvarPosicaoG(chaveFaixa(faixa), 0, 0);
       if (faixa.tipo === 'episode' && proxima() && autoProx) setFaixa(avancar(1)); else sair();
     });
     return () => { st.remove(); pl.remove(); fim.remove(); ta.remove(); tl.remove(); };
@@ -152,9 +156,9 @@ export default function Player() {
       setPos(p); setDur(d);
       ciclo += 1;
       if (!live && d > 0) {
-        if (ciclo % 10 === 0) guardarPosicao(lista.id, faixa.url, Math.floor(p), Math.floor(d));
+        if (ciclo % 10 === 0) { guardarPosicao(lista.id, faixa.url, Math.floor(p), Math.floor(d)); salvarPosicaoG(chaveFaixa(faixa), Math.floor(p), Math.floor(d)); }
         const cred = faixa.tipo === 'episode' ? Math.max(90, Math.min(150, d * 0.06)) : Math.max(180, d * 0.05);
-        if (d - p <= cred) marcarVisto(lista.id, faixa.url);
+        if (d - p <= cred) { marcarVisto(lista.id, faixa.url); marcarVistoG(chaveFaixa(faixa)); }
         if (faixa.tipo === 'episode' && proxima() && d - p <= cred && d > 600) setCardProx((c) => (c === '' ? 'mostrar' : c));
       }
       if (live && ciclo % 30 === 0) setTick((t) => t + 1);
@@ -164,7 +168,7 @@ export default function Player() {
   }, [player, faixa, lista, live]);
 
   function sair() {
-    if (lista && faixa && !live) guardarPosicao(lista.id, faixa.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0));
+    if (lista && faixa && !live) { guardarPosicao(lista.id, faixa.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0)); salvarPosicaoG(chaveFaixa(faixa), Math.floor(player.currentTime || 0), Math.floor(player.duration || 0)); }
     status('home', null);
     router.back();
   }
@@ -206,7 +210,7 @@ export default function Player() {
   };
   const minimizar = () => {
     if (!faixa) return;
-    if (lista && !live) guardarPosicao(lista.id, faixa.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0));
+    if (lista && !live) { guardarPosicao(lista.id, faixa.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0)); salvarPosicaoG(chaveFaixa(faixa), Math.floor(player.currentTime || 0), Math.floor(player.duration || 0)); }
     const pos = live ? 0 : player.currentTime || 0;
     // solta a conexão com o servidor antes do mini abrir a dele (listas com 1 conexão só)
     saindo.current = true;
@@ -384,7 +388,7 @@ export default function Player() {
           <Text style={s.cardTit} numberOfLines={1}>{prox.sub}</Text>
           <Text style={s.cardSub}>{dur - pos > 60 ? 'Créditos a seguir' : `Começa em ${Math.ceil(dur - pos)} s`}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-            <Pressable style={[s.cardBtn, { backgroundColor: '#FFF' }]} onPress={() => { if (lista && faixa) marcarVisto(lista.id, faixa.url); setFaixa(avancar(1)); }}><Text style={[s.cardBtnTxt, { color: '#0B0B0C' }]}>Assistir agora</Text></Pressable>
+            <Pressable style={[s.cardBtn, { backgroundColor: '#FFF' }]} onPress={() => { if (lista && faixa) { marcarVisto(lista.id, faixa.url); marcarVistoG(chaveFaixa(faixa)); } setFaixa(avancar(1)); }}><Text style={[s.cardBtnTxt, { color: '#0B0B0C' }]}>Assistir agora</Text></Pressable>
             <Pressable style={s.cardBtn} onPress={() => setCardProx('fechado')}><Text style={s.cardBtnTxt}>Ver créditos</Text></Pressable>
           </View>
         </View>

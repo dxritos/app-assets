@@ -1,0 +1,72 @@
+// Histórico que segue o TÍTULO, não a lista: progresso, assistidos e "Continuar assistindo" continuam
+// valendo ao trocar de lista (o mesmo filme/série/episódio é achado pelo nome na lista nova).
+// O que não existir na lista atual aparece em "Indisponíveis nesta lista" (capa + nome) e continua salvo.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { Item, Lista, Posicao, Recente } from './armazem';
+
+/** nome "limpo" para comparar entre listas: sem acento, ano, [4K], (DUB), pontuação… */
+export function normTitulo(raw: string) {
+  return String(raw || '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/\[[^\]]*\]|\([^)]*\)|\{[^}]*\}/g, ' ')
+    .replace(/\s[-|–]\s.*$/, ' ')
+    .replace(/\b(4k|uhd|fhd|full ?hd|hd|sd|1080p|720p|2160p|hevc|h\.?26[45]|dublado|dub|legendado|leg|dual|nacional|cinema|cam|hdr|multi)\b/g, ' ')
+    .replace(/\b(19[2-9]\d|20[0-4]\d)\b/g, ' ')
+    .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+export const chaveFilme = (nome: string) => `f:${normTitulo(nome)}`;
+export const chaveSerie = (nome: string) => `s:${normTitulo(nome)}`;
+export const chaveCanal = (nome: string) => `c:${normTitulo(nome)}`;
+export const chaveEp = (serie: string, t?: string, e?: string) => `${chaveSerie(serie)}:${Number(t) || 0}:${Number(e) || 0}`;
+type FaixaLike = { tipo: 'live' | 'vod' | 'episode'; titulo: string; temporada?: string; episodio?: string };
+export const chaveFaixa = (f: FaixaLike) => (f.tipo === 'live' ? chaveCanal(f.titulo) : f.tipo === 'vod' ? chaveFilme(f.titulo) : chaveEp(f.titulo, f.temporada, f.episodio));
+/** chave do título inteiro (a série, não o episódio) — usada no "Continuar assistindo" */
+export const chaveBase = (r: { item: Item; titulo: string }) => (r.item.tipo === 'live' ? chaveCanal(r.titulo) : r.item.tipo === 'vod' ? chaveFilme(r.titulo) : chaveSerie(r.titulo));
+
+async function ler<T>(k: string, padrao: T): Promise<T> { try { const v = await AsyncStorage.getItem(k); return v == null ? padrao : JSON.parse(v); } catch { return padrao; } }
+const gravar = (k: string, v: unknown) => AsyncStorage.setItem(k, JSON.stringify(v)).catch(() => {});
+
+// ---------- progresso e assistidos por título ----------
+export const posicoesG = () => ler<Record<string, Posicao>>('g_pos', {});
+export const vistosG = () => ler<Record<string, 1>>('g_vistos', {});
+export async function salvarPosicaoG(chave: string, pos: number, dur: number) {
+  const m = await posicoesG();
+  if (pos < 30 || (dur > 0 && dur - pos < 90)) delete m[chave]; else m[chave] = { pos, dur };
+  await gravar('g_pos', m);
+}
+export async function marcarVistoG(chave: string) { const v = await vistosG(); if (!v[chave]) { v[chave] = 1; await gravar('g_vistos', v); } }
+
+// ---------- "Continuar assistindo" de todas as listas ----------
+export type RecenteG = Recente & { base: string; origem: number; nomeLista: string };
+export const recentesG = () => ler<RecenteG[]>('g_recentes', []);
+export async function guardarRecenteG(lista: Lista, r: Recente) {
+  const base = chaveBase(r);
+  const outros = (await recentesG()).filter((x) => x.base !== base);
+  await gravar('g_recentes', [{ ...r, base, origem: lista.id, nomeLista: lista.name }, ...outros].slice(0, 40));
+}
+export async function removerRecenteG(base: string) {
+  const novo = (await recentesG()).filter((x) => x.base !== base);
+  await gravar('g_recentes', novo);
+  return novo;
+}
+
+/** 1ª vez: junta o "Continuar assistindo" que cada lista já tinha (e o progresso desses títulos) */
+export async function migrarHistorico(listas: Lista[]) {
+  if (await AsyncStorage.getItem('g_migrado')) return;
+  const todos: RecenteG[] = [];
+  const pos = await posicoesG();
+  for (const l of listas) {
+    const rec = await ler<Recente[]>(`l${l.id}_recentes`, []);
+    const p = await ler<Record<string, Posicao>>(`l${l.id}_pos`, {});
+    for (const r of rec) {
+      todos.push({ ...r, base: chaveBase(r), origem: l.id, nomeLista: l.name });
+      const k = r.item.tipo === 'series' ? chaveEp(r.titulo, r.temporada, r.episodio) : chaveBase(r);
+      if (p[r.url] && !pos[k]) pos[k] = p[r.url];
+    }
+  }
+  const vistos = new Set<string>();
+  const unicos = todos.sort((a, b) => b.em - a.em).filter((r) => (vistos.has(r.base) ? false : (vistos.add(r.base), true))).slice(0, 40);
+  await gravar('g_recentes', unicos);
+  await gravar('g_pos', pos);
+  await AsyncStorage.setItem('g_migrado', '1');
+}
