@@ -134,8 +134,16 @@ export async function deviceAuth(env, request, mac, key) {
   return { mac };
 }
 
-export async function saveBackup(env, mac, data) {
+// Guarda no máximo um backup a cada 30 min por aparelho: dentro da janela, atualiza o mais recente
+// (a TV manda a cada mudança — sem isso a lista enchia de versões de 1 em 1 minuto).
+const BACKUP_JANELA = 30 * 60;
+export async function saveBackup(env, mac, data, novaVersao = false) {
   const d = await db(env);
+  const ult = await d.prepare('SELECT id, created_at FROM backups WHERE mac = ? ORDER BY id DESC LIMIT 1').bind(mac).first();
+  if (!novaVersao && ult && now() - ult.created_at < BACKUP_JANELA) {
+    await d.prepare('UPDATE backups SET data = ?, size = ? WHERE id = ?').bind(data, data.length, ult.id).run();
+    return;
+  }
   await d.prepare('INSERT INTO backups (mac, created_at, size, data) VALUES (?, ?, ?, ?)').bind(mac, now(), data.length, data).run();
   await d.prepare('DELETE FROM backups WHERE mac = ? AND id NOT IN (SELECT id FROM backups WHERE mac = ? ORDER BY id DESC LIMIT ?)')
     .bind(mac, mac, BACKUP_KEEP).run();

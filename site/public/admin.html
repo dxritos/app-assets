@@ -82,73 +82,102 @@
 
   <!-- Detalhe / ações de um aparelho -->
   <dialog id="dlg" class="adm-dlg">
-    <form method="dialog" class="dlg-x"><button class="btn btn-ghost btn-sm" aria-label="Fechar">✕</button></form>
-    <h2 id="dlg-title"></h2>
-    <p class="muted mono copiavel" id="dlg-mac"></p>
-
-    <div class="dlg-sec">
-      <h3>Nome e tipo</h3>
-      <div class="row">
-        <input id="lbl" placeholder="Ex.: TV da sala" maxlength="60">
-        <select id="kind"><option value="tv">TV</option><option value="celular">Celular</option></select>
-        <button class="btn btn-sm btn-ghost" id="save-lbl" type="button">Salvar</button>
+    <header class="dlg-top">
+      <div class="dlg-ic" id="dlg-ic" aria-hidden="true"></div>
+      <div class="dlg-id">
+        <h2 id="dlg-title"></h2>
+        <p class="muted mono copiavel" id="dlg-mac"></p>
+        <p class="dlg-status" id="dlg-status"></p>
       </div>
-      <label class="chk" id="adult-wrap" style="margin-top:10px"><input type="checkbox" id="adult-block"> Bloquear conteúdo adulto neste celular <span class="muted small">(some de tudo e tira as opções de senha/ocultar)</span></label>
-    </div>
+      <form method="dialog"><button class="dlg-fechar" aria-label="Fechar">✕</button></form>
+    </header>
 
-    <div class="dlg-sec">
-      <h3>Backups</h3>
-      <div id="bk-list" class="bk-list"></div>
-    </div>
+    <nav class="dlg-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="geral" class="on">Geral</button>
+      <button type="button" role="tab" data-tab="listas">Listas <span class="tab-n" id="n-listas"></span></button>
+      <button type="button" role="tab" data-tab="backups">Backups <span class="tab-n" id="n-backups"></span></button>
+      <button type="button" role="tab" data-tab="diag">Erros <span class="tab-n tab-n-err" id="n-diag"></span></button>
+    </nav>
 
-    <div class="dlg-sec">
-      <h3>Restaurar neste aparelho</h3>
-      <p class="muted small">Aplicado na próxima vez que o app abrir neste aparelho.</p>
-      <div class="row">
-        <select id="from"></select>
-        <label class="chk"><input type="checkbox" id="copy-lists" checked> copiar as listas também</label>
-        <button class="btn btn-sm btn-primary" id="do-restore" type="button">Restaurar</button>
-      </div>
-      <div class="row">
-        <label class="btn btn-sm btn-ghost file-btn">Enviar arquivo de backup…<input type="file" id="file" accept=".json,application/json" hidden></label>
-      </div>
-      <p class="pending" id="pending" hidden>Restauração pendente: será aplicada quando o app abrir. <button class="linkish" id="cancel-restore" type="button">Cancelar</button></p>
-    </div>
-
-    <div class="dlg-sec">
-      <h3>Listas</h3>
-      <div id="lists" class="bk-list"></div>
-      <div class="row">
-        <button class="btn btn-sm btn-ghost" id="add-list" type="button">+ Adicionar lista</button>
-      </div>
-      <form id="list-form" class="list-form" hidden>
-        <input type="hidden" id="lf-id">
+    <!-- GERAL -->
+    <section class="dlg-pane on" data-pane="geral">
+      <div class="dlg-card">
+        <h3>Nome e tipo</h3>
         <div class="row">
-          <input id="lf-name" placeholder="Nome da lista" maxlength="60">
-          <select id="lf-type"><option value="xtream">Xtream Codes</option><option value="m3u">M3U</option></select>
+          <input id="lbl" placeholder="Ex.: TV da sala" maxlength="60">
+          <select id="kind"><option value="tv">TV</option><option value="celular">Celular</option></select>
+          <button class="btn btn-sm btn-primary" id="save-lbl" type="button">Salvar</button>
         </div>
-        <div class="row lf-x"><input id="lf-dns" placeholder="Servidor (ex.: http://servidor.com:8080)"></div>
-        <div class="row lf-x"><input id="lf-user" placeholder="Usuário" autocomplete="off"><input id="lf-pass" type="password" placeholder="Senha" autocomplete="new-password"></div>
-        <div class="row lf-m" hidden><input id="lf-url" placeholder="Endereço da lista M3U"></div>
-        <div class="row"><button class="btn btn-sm btn-primary" type="submit">Salvar lista</button><button class="btn btn-sm btn-ghost" type="button" id="lf-cancel">Cancelar</button></div>
-      </form>
-      <div class="row">
-        <select id="copy-from"></select>
-        <button class="btn btn-sm btn-ghost" id="do-copy" type="button">Copiar listas para cá</button>
       </div>
-    </div>
+      <div class="dlg-card" id="adult-wrap">
+        <label class="switch-row">
+          <span><b>Bloquear conteúdo adulto</b><small>Some de tudo no celular e tira as opções de ocultar e PIN. Vale na próxima abertura do app.</small></span>
+          <input type="checkbox" id="adult-block" class="switch">
+        </label>
+      </div>
+      <div class="dlg-card perigo">
+        <h3>Remover aparelho</h3>
+        <p class="muted small">Apaga o aparelho, as listas e os backups dele. Se abrir o app de novo, volta aqui sem nada.</p>
+        <div class="row"><button class="btn btn-sm btn-danger" id="del-dev" type="button">Remover este aparelho</button></div>
+      </div>
+    </section>
 
-    <div class="dlg-sec">
-      <h3>Diagnóstico</h3>
-      <p class="muted small">Erros recentes enviados pelo aparelho (canais fora do ar, falhas de vídeo, travamentos).</p>
-      <div id="diag" class="bk-list"></div>
-    </div>
+    <!-- LISTAS -->
+    <section class="dlg-pane" data-pane="listas">
+      <div class="dlg-card">
+        <div class="card-top"><h3>Listas deste aparelho</h3><button class="btn btn-sm btn-ghost" id="add-list" type="button">+ Adicionar</button></div>
+        <div id="lists" class="bk-list"></div>
+        <form id="list-form" class="list-form" hidden>
+          <input type="hidden" id="lf-id">
+          <div class="row">
+            <input id="lf-name" placeholder="Nome da lista" maxlength="60">
+            <select id="lf-type"><option value="xtream">Xtream Codes</option><option value="m3u">M3U</option></select>
+          </div>
+          <div class="row lf-x"><input id="lf-dns" placeholder="Servidor (ex.: http://servidor.com:8080)"></div>
+          <div class="row lf-x"><input id="lf-user" placeholder="Usuário" autocomplete="off"><input id="lf-pass" type="password" placeholder="Senha" autocomplete="new-password"></div>
+          <div class="row lf-m" hidden><input id="lf-url" placeholder="Endereço da lista M3U"></div>
+          <div class="row"><button class="btn btn-sm btn-primary" type="submit">Salvar lista</button><button class="btn btn-sm btn-ghost" type="button" id="lf-cancel">Cancelar</button></div>
+        </form>
+      </div>
+      <div class="dlg-card">
+        <h3>Copiar de outro aparelho</h3>
+        <div class="row">
+          <select id="copy-from"></select>
+          <button class="btn btn-sm btn-ghost" id="do-copy" type="button">Copiar listas para cá</button>
+        </div>
+      </div>
+    </section>
 
-    <div class="dlg-sec">
-      <h3>Remover aparelho</h3>
-      <p class="muted small">Apaga o aparelho, as listas e os backups dele. Se ele abrir o app de novo, aparece aqui sem nada.</p>
-      <div class="row"><button class="btn btn-sm btn-danger" id="del-dev" type="button">Remover este aparelho</button></div>
-    </div>
+    <!-- BACKUPS -->
+    <section class="dlg-pane" data-pane="backups">
+      <div class="dlg-card">
+        <h3>Backup</h3>
+        <div id="bk-list" class="bk-list"></div>
+      </div>
+      <div class="dlg-card">
+        <h3>Restaurar neste aparelho</h3>
+        <p class="muted small">Aplicado na próxima vez que o app abrir aqui.</p>
+        <div class="row">
+          <select id="from"></select>
+          <button class="btn btn-sm btn-primary" id="do-restore" type="button">Restaurar</button>
+        </div>
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="copy-lists" checked> copiar as listas também</label>
+          <label class="linkish file-btn">ou enviar um arquivo de backup…<input type="file" id="file" accept=".json,application/json" hidden></label>
+        </div>
+        <p class="pending" id="pending" hidden>Restauração pendente: será aplicada quando o app abrir. <button class="linkish" id="cancel-restore" type="button">Cancelar</button></p>
+      </div>
+    </section>
+
+    <!-- DIAGNÓSTICO -->
+    <section class="dlg-pane" data-pane="diag">
+      <div class="dlg-card">
+        <h3>Erros recentes</h3>
+        <p class="muted small">Enviados pelo aparelho: canais fora do ar, falhas de vídeo, travamentos.</p>
+        <div id="diag" class="bk-list"></div>
+      </div>
+    </section>
+
     <p class="form-msg" id="dlg-msg" role="status"></p>
   </dialog>
 

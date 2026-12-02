@@ -29,7 +29,7 @@ export async function onRequestPost({ request, env }) {
 
   // último backup do antigo vira o primeiro do novo
   const b = await d.prepare('SELECT data FROM backups WHERE mac = ? ORDER BY id DESC LIMIT 1').bind(velho.mac).first();
-  if (b && b.data.length <= BACKUP_MAX) await saveBackup(env, novo.mac, b.data);
+  if (b && b.data.length <= BACKUP_MAX) await saveBackup(env, novo.mac, b.data, true);
 
   // o novo herda o nome que o antigo tinha no painel
   const meta = await d.prepare('SELECT label, kind FROM device_meta WHERE mac = ?').bind(velho.mac).first();

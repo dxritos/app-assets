@@ -80,6 +80,13 @@ async function openDev(d) {
   cur = d;
   $('#dlg-title').textContent = nameOf(d);
   $('#dlg-mac').textContent = d.mac + (d.model ? ' · ' + d.model : '');
+  const cel = d.kind === 'celular';
+  $('#dlg-ic').innerHTML = cel
+    ? '<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>'
+    : '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="13" rx="2.5"/><path d="M8 21h8"/></svg>';
+  $('#dlg-status').innerHTML = `${onlineTag(d)} <span class="sep">·</span> ${d.lists} lista(s) <span class="sep">·</span> backup ${d.last_backup ? ago(d.last_backup) : 'nenhum'}`;
+  $('#n-listas').textContent = d.lists || ''; $('#n-backups').textContent = d.backups || ''; $('#n-diag').textContent = d.errors24 || '';
+  abaDlg('geral');
   $('#lbl').value = d.label || ''; $('#kind').value = d.kind || 'tv';
   $('#adult-wrap').hidden = d.kind !== 'celular'; $('#adult-block').checked = !!d.adult_block;
   $('#pending').hidden = !d.pending;
@@ -92,10 +99,15 @@ async function openDev(d) {
   $('#dlg').showModal();
   try {
     const r = await api('GET', { action: 'backups', mac: d.mac });
-    $('#bk-list').innerHTML = r.backups.map((b, i) => `
-      <div class="bk"><span>${fmt(b.created_at)}${i === 0 ? ' · <b>mais recente</b>' : ''} <span class="muted">(${Math.max(1, Math.round(b.size / 1024))} KB)</span></span>
-        <span><a href="/api/admin?action=download&mac=${encodeURIComponent(d.mac)}&id=${b.id}">Baixar</a></span></div>`).join('')
-      || '<p class="muted small">Ainda sem backup. O aparelho envia sozinho quando algo muda.</p>';
+    // o mais recente em destaque; os anteriores ficam recolhidos
+    const linhaBk = (b) => `<div class="bk"><span>${fmt(b.created_at)} <span class="muted">· ${Math.max(1, Math.round(b.size / 1024))} KB</span></span>
+        <a href="/api/admin?action=download&mac=${encodeURIComponent(d.mac)}&id=${b.id}">Baixar</a></div>`;
+    const [ult, ...ant] = r.backups;
+    $('#bk-list').innerHTML = ult
+      ? `<div class="bk bk-top"><span><b>Mais recente</b><small>${fmt(ult.created_at)} · ${ago(ult.created_at)} · ${Math.max(1, Math.round(ult.size / 1024))} KB</small></span>
+           <a class="btn btn-sm btn-ghost" href="/api/admin?action=download&mac=${encodeURIComponent(d.mac)}&id=${ult.id}">Baixar</a></div>`
+        + (ant.length ? `<details class="bk-mais"><summary>Versões anteriores (${ant.length})</summary><div class="bk-list">${ant.map(linhaBk).join('')}</div></details>` : '')
+      : '<p class="muted small">Ainda sem backup. O aparelho envia sozinho quando algo muda.</p>';
     curLists = r.lists;
     $('#list-form').hidden = true;
     $('#lists').innerHTML = r.lists.length ? r.lists.map((l, i) => `
@@ -293,3 +305,10 @@ $('#adult-block').addEventListener('change', async (e) => {
     cur.adult_block = on ? 1 : 0; load();
   } catch (err) { e.target.checked = !on; msg($('#dlg-msg'), err.message, 'err'); }
 });
+
+// abas da janela do aparelho
+function abaDlg(nome) {
+  document.querySelectorAll('.dlg-tabs [data-tab]').forEach((b) => { const on = b.dataset.tab === nome; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  document.querySelectorAll('.dlg-pane').forEach((p) => p.classList.toggle('on', p.dataset.pane === nome));
+}
+document.querySelectorAll('.dlg-tabs [data-tab]').forEach((b) => b.addEventListener('click', () => abaDlg(b.dataset.tab)));

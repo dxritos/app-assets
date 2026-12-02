@@ -180,7 +180,7 @@ export async function onRequestPost({ request, env }) {
     await d.prepare(`INSERT INTO restores (mac, data, created_at) VALUES (?, ?, ?) ON CONFLICT(mac) DO UPDATE SET data = excluded.data, created_at = excluded.created_at`)
       .bind(to, txt, now()).run();
     // guarda também como versão do destino (aparece no histórico)
-    await saveBackup(env, to, txt);
+    await saveBackup(env, to, txt, true);
     return json({ ok: true });
   }
 
