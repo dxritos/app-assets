@@ -1,5 +1,6 @@
 // Conversa com o site do NexoTV (mesmo servidor da TV e do painel).
-import { aparelho, type Lista } from './armazem';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { aparelho, avisarPrefs, type Lista } from './armazem';
 
 export const SITE = 'https://nexotv.farias.app.br';
 
@@ -20,6 +21,9 @@ async function postJson(caminho: string, corpo: unknown) {
 export async function buscarListas(): Promise<Lista[]> {
   const a = await aparelho();
   const j = await getJson(`/api/device?mac=${encodeURIComponent(a.mac)}&key=${a.key}&kind=celular`);
+  // bloqueio de conteúdo adulto definido no painel (fica guardado: vale mesmo sem internet)
+  const novo = j.bloqueioAdulto ? '1' : '0';
+  if ((await AsyncStorage.getItem('bloqueio_adulto')) !== novo) { await AsyncStorage.setItem('bloqueio_adulto', novo); avisarPrefs(); }
   return j.playlists || [];
 }
 

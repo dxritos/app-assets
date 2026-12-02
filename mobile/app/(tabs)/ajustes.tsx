@@ -10,7 +10,7 @@ import { gravarPrefs, lerPrefs, limparCatalogo, type Prefs } from '@/lib/armazem
 import { esquecerCompletos } from '@/lib/xtream';
 import { garantirPermissao } from '@/lib/lembretes';
 import { estadoBackup, fazerBackup } from '@/lib/nuvem';
-import { bloquear, criarPin, pedirPin, removerPin, temPin } from '@/lib/pin';
+import { bloqueadoPeloPainel, bloquear, criarPin, pedirPin, removerPin, temPin } from '@/lib/pin';
 import { router } from 'expo-router';
 import { useApp } from '@/lib/contexto';
 import { SITE } from '@/lib/site';
@@ -29,7 +29,8 @@ export default function Ajustes() {
   const limparCache = async () => { esquecerCompletos(); await limparCatalogo(); aviso('O catálogo será baixado de novo.'); };
   const [buscando, setBuscando] = useState(false);
   const [comPin, setComPin] = useState(false);
-  useEffect(() => { temPin().then(setComPin); }, []);
+  const [travado, setTravado] = useState(false); // bloqueio de conteúdo adulto pelo painel
+  useEffect(() => { temPin().then(setComPin); bloqueadoPeloPainel().then(setTravado); }, []);
   const [estado, setEstado] = useState<'ok' | 'pendente' | 'nunca' | ''>('');
   const [salvando, setSalvando] = useState(false);
   useEffect(() => { estadoBackup().then(setEstado).catch(() => setEstado('')); }, []);
@@ -76,8 +77,8 @@ export default function Ajustes() {
             <Text style={s.secao}>PREFERÊNCIAS</Text>
             <View style={s.grupo}>
               <Chave txt="Tocar o próximo episódio sozinho" on={prefs.autoProximo} onPress={() => mudar('autoProximo')} />
-              <Chave txt="Ocultar categorias adultas" on={prefs.ocultarAdulto} onPress={() => mudar('ocultarAdulto')} div />
-              <View style={[s.linha, s.div]}>
+              {travado ? null : <Chave txt="Ocultar categorias adultas" on={prefs.ocultarAdulto} onPress={() => mudar('ocultarAdulto')} div />}
+              {travado ? null : <View style={[s.linha, s.div]}>
                 <Ionicons name={comPin ? 'lock-closed' : 'lock-open-outline'} size={16} color={comPin ? COR.roxoClaro : COR.texto2} />
                 <View style={{ flex: 1 }}><Text style={s.nome}>PIN do conteúdo adulto</Text><Text style={s.sub}>{comPin ? 'Categorias adultas abrem só com o PIN' : 'Sem PIN: quem pegar o celular vê tudo'}</Text></View>
                 {comPin ? (
@@ -88,7 +89,7 @@ export default function Ajustes() {
                 ) : (
                   <Pressable onPress={async () => { if (await criarPin()) { setComPin(true); bloquear(); aviso('PIN criado.'); } }} style={[s.opc, s.opcOn]}><Text style={[s.opcTxt, { color: '#FFF' }]}>Criar PIN</Text></Pressable>
                 )}
-              </View>
+              </View>}
               <Chave txt="Avisar episódio novo das séries favoritas" on={prefs.avisarEpisodios} onPress={() => { if (!prefs.avisarEpisodios) garantirPermissao(); mudar('avisarEpisodios'); }} div />
             </View>
             <Text style={s.secao}>ÁUDIO E LEGENDA PADRÃO</Text>

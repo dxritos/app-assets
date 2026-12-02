@@ -19,8 +19,10 @@ export function bloquear() { liberado = false; avisarPrefs(); }
 export const estaLiberado = () => liberado;
 
 /** oculto = some de tudo · bloqueado = aparece com cadeado (fora das listas gerais) · livre */
+/** o painel bloqueou o conteúdo adulto neste celular (some tudo, sem opção de liberar) */
+export async function bloqueadoPeloPainel() { return (await AsyncStorage.getItem('bloqueio_adulto')) === '1'; }
 export async function estadoAdulto(): Promise<'oculto' | 'bloqueado' | 'livre'> {
-  if ((await lerPrefs()).ocultarAdulto) return 'oculto';
+  if ((await bloqueadoPeloPainel()) || (await lerPrefs()).ocultarAdulto) return 'oculto';
   return (await temPin()) && !liberado ? 'bloqueado' : 'livre';
 }
 /** esconde conteúdo adulto das listas gerais (Todos, busca, Início)? */
@@ -33,6 +35,7 @@ const ouvintes = new Set<() => void>();
 const mudar = (p: Pedido) => { pedido = p; ouvintes.forEach((f) => f()); };
 /** pede o PIN; resolve true se acertou (ou se não há PIN) */
 export async function pedirPin(titulo?: string): Promise<boolean> {
+  if (await bloqueadoPeloPainel()) return false;
   if (!(await temPin()) || liberado) return true;
   return new Promise((resolver) => mudar({ modo: 'conferir', titulo, resolver }));
 }

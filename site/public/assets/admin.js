@@ -81,6 +81,7 @@ async function openDev(d) {
   $('#dlg-title').textContent = nameOf(d);
   $('#dlg-mac').textContent = d.mac + (d.model ? ' · ' + d.model : '');
   $('#lbl').value = d.label || ''; $('#kind').value = d.kind || 'tv';
+  $('#adult-wrap').hidden = d.kind !== 'celular'; $('#adult-block').checked = !!d.adult_block;
   $('#pending').hidden = !d.pending;
   const others = devices.filter((x) => x.mac !== d.mac);
   const opts = others.map((x) => `<option value="${esc(x.mac)}">${esc(nameOf(x))} — ${x.last_backup ? 'backup ' + ago(x.last_backup) : 'sem backup'}</option>`).join('');
@@ -281,3 +282,14 @@ $('#logout-all').addEventListener('click', async () => {
 });
 
 boot();
+
+// bloqueio de conteúdo adulto (só celular): vale na próxima vez que o app abrir
+$('#adult-block').addEventListener('change', async (e) => {
+  if (!cur) return;
+  const on = e.target.checked;
+  try {
+    await api('POST', null, { action: 'adultblock', mac: cur.mac, on });
+    msg($('#dlg-msg'), on ? 'Bloqueado. Vale na próxima vez que o app abrir.' : 'Desbloqueado. Vale na próxima vez que o app abrir.', 'ok');
+    cur.adult_block = on ? 1 : 0; load();
+  } catch (err) { e.target.checked = !on; msg($('#dlg-msg'), err.message, 'err'); }
+});

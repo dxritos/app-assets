@@ -89,7 +89,8 @@ export async function onRequestGet({ request, env }) {
         (SELECT COUNT(*) FROM restores r WHERE r.mac = dv.mac) AS pending,
         (SELECT COUNT(*) FROM diag g WHERE g.mac = dv.mac AND g.at > strftime('%s','now') - 86400) AS errors24,
         (SELECT at FROM device_status st WHERE st.mac = dv.mac) AS status_at,
-        (SELECT data FROM device_status st WHERE st.mac = dv.mac) AS status
+        (SELECT data FROM device_status st WHERE st.mac = dv.mac) AS status,
+        (SELECT adult_block FROM device_flags f WHERE f.mac = dv.mac) AS adult_block
       FROM devices dv LEFT JOIN device_meta m ON m.mac = dv.mac ORDER BY dv.last_seen DESC`).all();
     for (const r of results) { try { r.status = r.status ? JSON.parse(r.status) : null; } catch { r.status = null; } }
     return json({ devices: results, now: now() });
@@ -232,10 +233,16 @@ export async function onRequestPost({ request, env }) {
     await d.prepare('DELETE FROM playlists WHERE id = ? AND mac = ?').bind(Number(body.id) || 0, mac).run();
     return json({ ok: true });
   }
+  if (body.action === 'adultblock') {
+    const mac = normalizeMac(body.mac);
+    if (!mac) return fail('Aparelho inválido.');
+    await d.prepare('INSERT INTO device_flags (mac, adult_block) VALUES (?, ?) ON CONFLICT(mac) DO UPDATE SET adult_block = excluded.adult_block').bind(mac, body.on ? 1 : 0).run();
+    return json({ ok: true });
+  }
   if (body.action === 'devicedel') {
     const mac = normalizeMac(body.mac);
     if (!mac) return fail('Aparelho inválido.');
-    await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'diag', 'device_status', 'devices']
+    await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'device_flags', 'sessions', 'diag', 'device_status', 'devices']
       .map((t) => d.prepare(`DELETE FROM ${t} WHERE mac = ?`).bind(mac)));
     return json({ ok: true });
   }

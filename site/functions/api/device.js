@@ -35,5 +35,7 @@ export async function onRequestGet({ request, env }) {
   if (q.get('kind') === 'celular') {
     await d.prepare(`INSERT INTO device_meta (mac, kind) VALUES (?, 'celular') ON CONFLICT(mac) DO UPDATE SET kind = 'celular'`).bind(mac).run();
   }
-  return json({ mac, playlists: await listPlaylists(env, mac) });
+  // bloqueio de conteúdo adulto definido no painel (o celular esconde tudo e tira as opções)
+  const f = await d.prepare('SELECT adult_block FROM device_flags WHERE mac = ?').bind(mac).first();
+  return json({ mac, playlists: await listPlaylists(env, mac), bloqueioAdulto: !!f?.adult_block });
 }

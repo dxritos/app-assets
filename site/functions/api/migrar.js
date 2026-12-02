@@ -37,8 +37,11 @@ export async function onRequestPost({ request, env }) {
   if (meta?.label && eraCelular) {
     await d.prepare(`INSERT INTO device_meta (mac, label, kind) VALUES (?, ?, 'celular') ON CONFLICT(mac) DO UPDATE SET label = excluded.label`).bind(novo.mac, meta.label).run();
   }
+  // o bloqueio de conteúdo adulto vai junto para o celular novo
+  const flag = await d.prepare('SELECT adult_block FROM device_flags WHERE mac = ?').bind(velho.mac).first();
+  if (flag?.adult_block) await d.prepare('INSERT INTO device_flags (mac, adult_block) VALUES (?, 1) ON CONFLICT(mac) DO UPDATE SET adult_block = 1').bind(novo.mac).run();
   if (eraCelular) {
-    await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'sessions', 'diag', 'device_status', 'devices']
+    await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'device_flags', 'sessions', 'diag', 'device_status', 'devices']
       .map((t) => d.prepare(`DELETE FROM ${t} WHERE mac = ?`).bind(velho.mac)));
   }
   return json({ ok: true, copiadas, removido: eraCelular, backup: b ? JSON.parse(b.data) : null });
