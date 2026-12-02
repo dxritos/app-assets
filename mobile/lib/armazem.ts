@@ -1,6 +1,7 @@
 // Tudo que o app lembra no celular (AsyncStorage). Chaves por lista quando faz sentido.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 async function ler<T>(k: string, padrao: T): Promise<T> {
@@ -99,7 +100,14 @@ export async function gravarPreferencia(nome: string, v: unknown) { return grava
 // ---------- Preferências do app ----------
 export type Prefs = { autoProximo: boolean; ocultarAdulto: boolean };
 export const lerPrefs = () => ler<Prefs>('prefs', { autoProximo: true, ocultarAdulto: true });
-export const gravarPrefs = (p: Prefs) => gravar('prefs', p);
+// telas já abertas recarregam quando uma preferência muda (ex.: mostrar conteúdo adulto)
+const ouvPrefs = new Set<() => void>();
+export const gravarPrefs = async (p: Prefs) => { await gravar('prefs', p); ouvPrefs.forEach((f) => f()); };
+export function useVersaoPrefs() {
+  const [v, setV] = useState(0);
+  useEffect(() => { const f = () => setV((x) => x + 1); ouvPrefs.add(f); return () => { ouvPrefs.delete(f); }; }, []);
+  return v;
+}
 
 // Vibração curta de confirmação (favoritar, gestos, downloads)
 export function vibrar(forca: 'leve' | 'media' | 'ok' = 'leve') {

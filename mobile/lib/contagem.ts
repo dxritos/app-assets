@@ -1,10 +1,11 @@
 // Totais da lista (canais, filmes, séries) a partir do catálogo em cache, sem o que fica oculto (adulto).
 import { useEffect, useState } from 'react';
-import { lerPrefs, type Lista } from './armazem';
+import { lerPrefs, useVersaoPrefs, type Lista } from './armazem';
 import { adulto, categorias, itens } from './xtream';
 
 export function useTotais(l: Lista | null) {
   const [t, setT] = useState<{ live?: number; vod?: number; series?: number }>({});
+  const versao = useVersaoPrefs();
   useEffect(() => {
     if (!l) return;
     let vivo = true;
@@ -18,6 +19,6 @@ export function useTotais(l: Lista | null) {
       } catch { /* sem catálogo ainda */ }
     });
     return () => { vivo = false; };
-  }, [l]);
+  }, [l, versao]);
   return t;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { lerPrefs, type Item, type Tipo } from './armazem';
+import { lerPrefs, useVersaoPrefs, type Item, type Tipo } from './armazem';
 import { useApp } from './contexto';
 import { adulto, categorias, itens, type Categoria } from './xtream';
 
@@ -10,6 +10,7 @@ export function useCatalogo(tipo: Tipo) {
   const [todos, setTodos] = useState<Item[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
+  const versao = useVersaoPrefs();
 
   useEffect(() => {
     if (!lista) return;
@@ -32,7 +33,7 @@ export function useCatalogo(tipo: Tipo) {
       }
     })();
     return () => { vivo = false; };
-  }, [lista, tipo]);
+  }, [lista, tipo, versao]);
 
   return { lista, cats, todos, carregando, erro };
 }

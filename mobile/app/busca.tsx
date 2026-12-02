@@ -6,10 +6,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Cartaz } from '@/components/ui';
-import type { Item } from '@/lib/armazem';
+import { lerPrefs, type Item } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
-import { adulto, itens, urlDe } from '@/lib/xtream';
+import { adulto, categorias, itens, urlDe } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
 type Aba = 'tudo' | 'vod' | 'series' | 'live';
@@ -24,7 +24,16 @@ export default function Busca() {
 
   useEffect(() => {
     if (!lista) return;
-    (['live', 'vod', 'series'] as const).forEach((k) => itens(lista, k).then((x) => setBase((b) => ({ ...b, [k]: x.filter((i) => !adulto(i.nome)).map((i) => ({ ...i, n: norm(i.nome) }) as any) }))).catch(() => {}));
+    (async () => {
+      const ocultar = (await lerPrefs()).ocultarAdulto;
+      for (const k of ['live', 'vod', 'series'] as const) {
+        try {
+          const ruins = ocultar ? new Set((await categorias(lista, k)).filter((c) => adulto(c.nome)).map((c) => c.id)) : new Set<string>();
+          const x = (await itens(lista, k)).filter((i) => !ocultar || (!adulto(i.nome) && !(i.cat && ruins.has(i.cat))));
+          setBase((b) => ({ ...b, [k]: x.map((i) => ({ ...i, n: norm(i.nome) }) as any) }));
+        } catch { /* sem catálogo */ }
+      }
+    })();
   }, [lista]);
 
   const res = useMemo(() => {
