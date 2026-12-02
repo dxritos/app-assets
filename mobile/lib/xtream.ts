@@ -1,5 +1,5 @@
 // Catálogo da lista: API Xtream direto do celular (sem passar pelo site). M3U simples vira "ao vivo".
-import { cache, type Item, type Lista, type Tipo } from './armazem';
+import { cache, guardado, type Item, type Lista, type Tipo } from './armazem';
 
 export type Conta = { base: string; user: string; pass: string } | null;
 export type Categoria = { id: string; nome: string };
@@ -53,22 +53,37 @@ export async function categorias(l: Lista, tipo: Tipo): Promise<Categoria[]> {
   });
 }
 
+const paraItem = (tipo: Tipo) => (x: any): Item => ({
+  id: String(tipo === 'series' ? x.series_id : x.stream_id),
+  tipo,
+  nome: String(x.name || '').trim(),
+  img: String((tipo === 'series' ? x.cover : x.stream_icon) || ''),
+  cat: String(x.category_id ?? ''),
+  ext: x.container_extension ? String(x.container_extension) : undefined,
+  nota: Number(x.rating) || undefined,
+  adicionado: Number(tipo === 'series' ? x.last_modified : x.added) || undefined,
+  num: Number(x.num) || undefined,
+});
+export const chaveItens = (l: Lista, tipo: Tipo) => `${l.id}_itens_${tipo}`;
+
+/** catálogo inteiro da seção (pesado em listas grandes: milhares de títulos) */
 export async function itens(l: Lista, tipo: Tipo): Promise<Item[]> {
   const c = contaDa(l);
   if (!c) return tipo === 'live' ? (await m3u(l)).itens : [];
-  return cache(`${l.id}_itens_${tipo}`, 6, async () => {
+  return cache(chaveItens(l, tipo), 6, async () => {
     const j = await json(api(c, ACAO_ITENS[tipo]), 90000);
-    return (Array.isArray(j) ? j : []).map((x: any): Item => ({
-      id: String(tipo === 'series' ? x.series_id : x.stream_id),
-      tipo,
-      nome: String(x.name || '').trim(),
-      img: String((tipo === 'series' ? x.cover : x.stream_icon) || ''),
-      cat: String(x.category_id ?? ''),
-      ext: x.container_extension ? String(x.container_extension) : undefined,
-      nota: Number(x.rating) || undefined,
-      adicionado: Number(tipo === 'series' ? x.last_modified : x.added) || undefined,
-      num: Number(x.num) || undefined,
-    }));
+    return (Array.isArray(j) ? j : []).map(paraItem(tipo));
+  });
+}
+
+/** só uma categoria (como o Smarters): resposta pequena e rápida; usa o catálogo inteiro se já estiver guardado */
+export async function itensDaCategoria(l: Lista, tipo: Tipo, cat: string): Promise<Item[]> {
+  const c = contaDa(l);
+  const todos = await guardado<Item[]>(chaveItens(l, tipo));
+  if (todos || !c) return (todos || (await itens(l, tipo))).filter((x) => x.cat === cat);
+  return cache(`${chaveItens(l, tipo)}_c${cat}`, 6, async () => {
+    const j = await json(api(c, ACAO_ITENS[tipo]) + `&category_id=${encodeURIComponent(cat)}`, 45000);
+    return (Array.isArray(j) ? j : []).map(paraItem(tipo)).map((x) => ({ ...x, cat: x.cat || cat }));
   });
 }
 

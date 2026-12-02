@@ -139,6 +139,12 @@ export async function cache<T>(chave: string, horas: number, buscar: () => Promi
   return c.v;
 }
 
+/** catálogo já guardado (memória ou arquivo), sem baixar nada; null se nunca baixou */
+export async function guardado<T>(chave: string): Promise<T | null> {
+  const c = await lerCache<T>(chave);
+  return c ? c.v : null;
+}
+
 export async function limparCatalogo() {
   memoria.clear();
   if (usaArquivo) await FS.deleteAsync(PASTA_CACHE, { idempotent: true }).catch(() => {});

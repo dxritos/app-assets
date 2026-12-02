@@ -82,9 +82,9 @@ export default function Inicio() {
       </View>
 
       <View style={[s.cards, { gap }]}>
-        <CardSecao img={require('../../assets/hcard_live.png')} titulo="TV ao vivo" sub={`${n(tot.live)} canais`} w={wLive} grande onPress={() => router.push('/(tabs)/aovivo')} />
-        <CardSecao img={require('../../assets/hcard_vod.png')} titulo="Filmes" sub={`${n(tot.vod)} títulos`} w={wOutro} onPress={() => router.push('/(tabs)/filmes')} />
-        <CardSecao img={require('../../assets/hcard_series.png')} titulo="Séries" sub={`${n(tot.series)} séries`} w={wOutro} onPress={() => router.push('/(tabs)/series')} />
+        <CardSecao img={require('../../assets/hcard_live.png')} titulo="TV ao vivo" sub={tot.live == null ? 'Ver canais' : `${n(tot.live)} canais`} w={wLive} grande onPress={() => router.push('/(tabs)/aovivo')} />
+        <CardSecao img={require('../../assets/hcard_vod.png')} titulo="Filmes" sub={tot.vod == null ? 'Ver categorias' : `${n(tot.vod)} títulos`} w={wOutro} onPress={() => router.push('/(tabs)/filmes')} />
+        <CardSecao img={require('../../assets/hcard_series.png')} titulo="Séries" sub={tot.series == null ? 'Ver categorias' : `${n(tot.series)} séries`} w={wOutro} onPress={() => router.push('/(tabs)/series')} />
       </View>
 
       {rec.length ? (

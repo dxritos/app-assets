@@ -1,14 +1,14 @@
 // Filmes / Séries (deitado): categorias na lateral | busca, ordem e grade de pôsteres.
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Categorias from '@/components/Categorias';
 import { Carregando, Cartaz, Vazio, Vinheta } from '@/components/ui';
 import { favoritos, gravarPreferencia, posicoes, preferencia, recentes, vistos, type Item, type Posicao } from '@/lib/armazem';
-import { useCatalogo } from '@/lib/useCatalogo';
+import { useCatalogoLeve } from '@/lib/useCatalogo';
 import { urlDe } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
@@ -20,16 +20,19 @@ const normCache = new Map<string, string>();
 const norm = (t: string) => { let n = normCache.get(t); if (n == null) { n = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); normCache.set(t, n); } return n; };
 
 export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
-  const { lista, cats, todos, carregando, erro } = useCatalogo(tipo);
+  const { lista, cats, todos, carregando, carregandoTodos, erro, pedirTodos, daCategoria } = useCatalogoLeve(tipo);
   const [area, setArea] = useState(0); // largura real da grade (medida na tela: desconta câmera/bordas)
   // categoria marcada na hora; a grade troca logo em seguida sem travar o toque
-  const [catSel, setCatSel] = useState('todos');
+  const [catSel, setCatSel] = useState('');
   const cat = useDeferredValue(catSel);
   const [q, setQ] = useState('');
   const qBusca = useDeferredValue(q); // digitar fica fluido mesmo com milhares de títulos
   const [ordem, setOrdem] = useState<Ordem>('padrao');
-  const [favs, setFavs] = useState<Set<string>>(new Set());
-  const [cont, setCont] = useState<string[]>([]);
+  const [favItens, setFavItens] = useState<Item[]>([]);
+  const favs = useMemo(() => new Set(favItens.map((x) => x.id)), [favItens]);
+  const [contItens, setContItens] = useState<Item[]>([]);
+  const [catItens, setCatItens] = useState<{ cat: string; itens: Item[] } | null>(null);
+  const [carregandoCat, setCarregandoCat] = useState(false);
   const [pos, setPos] = useState<Record<string, Posicao>>({});
   const [vis, setVis] = useState<Record<string, 1>>({});
   const grade = useRef<FlashListRef<Item>>(null);
@@ -38,33 +41,54 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   useFocusEffect(useCallback(() => {
     if (!lista) return;
     preferencia<Ordem>(`ordem_${tipo}`, 'padrao').then(setOrdem);
-    favoritos(lista.id, tipo).then((f) => setFavs(new Set(f.map((x) => x.id))));
-    recentes(lista.id).then((r) => setCont(r.filter((x) => x.item.tipo === tipo).map((x) => x.serieId || x.item.id)));
+    favoritos(lista.id, tipo).then(setFavItens);
+    recentes(lista.id).then((r) => setContItens(r.filter((x) => x.item.tipo === tipo).map((x) => x.item)));
     if (tipo === 'vod') { posicoes(lista.id).then(setPos); vistos(lista.id).then(setVis); }
   }, [lista, tipo]));
 
-  const contagem = useMemo(() => { const m = new Map<string, number>(); todos.forEach((x) => m.set(x.cat || '', (m.get(x.cat || '') || 0) + 1)); return m; }, [todos]);
+  // abre na última categoria usada (ou em Todos, se o catálogo inteiro já está guardado; senão na 1ª categoria)
+  useEffect(() => {
+    if (catSel || carregando || !cats.length) return;
+    preferencia<string>(`cat_${tipo}`, '').then((c) => setCatSel(c && (c === 'todos' || c === 'fav' || c === 'cont' || cats.some((x) => x.id === c)) ? c : todos ? 'todos' : cats[0].id));
+  }, [catSel, carregando, cats, todos, tipo]);
+  const escolher = (id: string) => { setCatSel(id); gravarPreferencia(`cat_${tipo}`, id); grade.current?.scrollToOffset({ offset: 0, animated: false }); };
+
+  // "Todos" (ou buscar em Todos) precisa do catálogo inteiro: baixa uma vez e guarda
+  useEffect(() => { if (cat === 'todos' && !todos) pedirTodos(); }, [cat, todos, pedirTodos]);
+  // uma categoria sem o catálogo inteiro: pede só ela ao servidor (rápido)
+  useEffect(() => {
+    if (!cat || cat === 'todos' || cat === 'fav' || cat === 'cont' || todos) return;
+    if (catItens?.cat === cat) return;
+    let vivo = true;
+    setCarregandoCat(true);
+    daCategoria(cat).then((it) => { if (vivo) setCatItens({ cat, itens: it }); }).catch(() => { if (vivo) setCatItens({ cat, itens: [] }); }).finally(() => { if (vivo) setCarregandoCat(false); });
+    return () => { vivo = false; };
+  }, [cat, todos, daCategoria]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const contagem = useMemo(() => { const m = new Map<string, number>(); (todos || []).forEach((x) => m.set(x.cat || '', (m.get(x.cat || '') || 0) + 1)); return m; }, [todos]);
   const listaCats = useMemo(() => [
-    { id: 'todos', nome: tipo === 'vod' ? 'Todos os filmes' : 'Todas as séries', total: todos.length },
-    { id: 'fav', nome: 'Favoritos', total: favs.size },
-    { id: 'cont', nome: 'Continuar assistindo', total: cont.length },
-    ...cats.map((c) => ({ id: c.id, nome: c.nome, total: contagem.get(c.id) || 0 })),
-  ], [cats, todos.length, favs.size, cont.length, contagem, tipo]);
+    { id: 'todos', nome: tipo === 'vod' ? 'Todos os filmes' : 'Todas as séries', total: todos ? todos.length : undefined },
+    { id: 'fav', nome: 'Favoritos', total: favItens.length },
+    { id: 'cont', nome: 'Continuar assistindo', total: contItens.length },
+    ...cats.map((c) => ({ id: c.id, nome: c.nome, total: todos ? contagem.get(c.id) || 0 : undefined })),
+  ], [cats, todos, favItens.length, contItens.length, contagem, tipo]);
 
   // índice por categoria (montado uma vez): trocar de categoria não percorre o catálogo inteiro
-  const porCat = useMemo(() => { const m = new Map<string, Item[]>(); for (const x of todos) { const k = x.cat || ''; const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); } return m; }, [todos]);
+  const porCat = useMemo(() => { const m = new Map<string, Item[]>(); for (const x of todos || []) { const k = x.cat || ''; const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); } return m; }, [todos]);
   const itensVis = useMemo(() => {
-    let r = todos;
-    if (cat === 'fav') r = r.filter((x) => favs.has(x.id));
-    else if (cat === 'cont') { const m = new Map(todos.map((x) => [x.id, x])); r = cont.map((id) => m.get(id)).filter(Boolean) as Item[]; }
-    else if (cat !== 'todos') r = porCat.get(cat) || [];
+    let r: Item[];
+    if (cat === 'fav') r = favItens;
+    else if (cat === 'cont') r = contItens;
+    else if (cat === 'todos') r = todos || [];
+    else r = todos ? porCat.get(cat) || [] : catItens?.cat === cat ? catItens.itens : [];
     const t = norm(qBusca.trim());
     if (t) r = r.filter((x) => norm(x.nome).includes(t));
     if (ordem === 'az') r = [...r].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     if (ordem === 'novos') r = [...r].sort((a, b) => (b.adicionado || 0) - (a.adicionado || 0));
     if (ordem === 'nota') r = [...r].sort((a, b) => (b.nota || 0) - (a.nota || 0));
     return r;
-  }, [todos, porCat, cat, qBusca, ordem, favs, cont]);
+  }, [todos, porCat, cat, catItens, qBusca, ordem, favItens, contItens]);
+  const esperando = carregando || !cat || (cat === 'todos' && !todos) || (!todos && cat !== 'fav' && cat !== 'cont' && cat !== 'todos' && catItens?.cat !== cat);
 
   const colunas = Math.max(3, Math.floor((area + 10) / 96));
   const largura = area ? Math.floor((area + 10) / colunas) - 10 : 0; // cada célula = pôster + 10 de espaço
@@ -86,11 +110,11 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
 
   return (
     <SafeAreaView edges={['top', 'right']} style={{ flex: 1, backgroundColor: COR.fundo, flexDirection: 'row' }}>
-      <Categorias cats={listaCats} ativa={catSel} onEscolher={(id) => { setCatSel(id); grade.current?.scrollToOffset({ offset: 0, animated: false }); }} largura={CAT_W} />
+      <Categorias cats={listaCats} ativa={catSel} onEscolher={escolher} largura={CAT_W} />
       <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 12 }} onLayout={(e) => setArea(Math.floor(e.nativeEvent.layout.width - 24))}>
         <View style={s.cab}>
-          <Text style={s.tit} numberOfLines={1}>{titulo} <Text style={s.sub}>{trocando ? '' : `${itensVis.length.toLocaleString('pt-BR')} ${unidade}`}</Text></Text>
-          {trocando ? <ActivityIndicator size="small" color={COR.roxoClaro} /> : null}
+          <Text style={s.tit} numberOfLines={1}>{titulo} <Text style={s.sub}>{trocando || esperando ? '' : `${itensVis.length.toLocaleString('pt-BR')} ${unidade}`}</Text></Text>
+          {trocando || carregandoCat ? <ActivityIndicator size="small" color={COR.roxoClaro} /> : null}
           <View style={s.busca}>
             <Ionicons name="search" size={14} color={COR.mudo} />
             <TextInput value={q} onChangeText={setQ} placeholder={`Buscar em ${titulo}`} placeholderTextColor={COR.mudo} style={s.buscaTxt} />
@@ -101,8 +125,8 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
             <Text style={s.ordemTxt}>{ORDENS.find((o) => o.id === ordem)?.nome}</Text>
           </Pressable>
         </View>
-        {carregando ? <Carregando texto={`Carregando ${unidade}… na primeira vez pode levar alguns segundos.`} />
-          : erro ? <Vazio icone="cloud-offline-outline" texto={erro} />
+        {erro && !itensVis.length ? <Vazio icone="cloud-offline-outline" texto={erro} />
+          : esperando ? <Carregando texto={cat === 'todos' && (carregandoTodos || !todos) ? `Baixando o catálogo completo (${unidade})… só na primeira vez; depois abre na hora.` : `Carregando ${unidade}…`} />
           : !area ? null
           : !itensVis.length ? <Vazio texto={q ? `Nada encontrado para "${q}".` : cat === 'fav' ? 'Nenhum favorito ainda. Toque na estrela de um título.' : cat === 'cont' ? 'O que você começar a assistir aparece aqui.' : 'Nada nesta categoria.'} />
           : (
