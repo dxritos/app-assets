@@ -16,7 +16,8 @@ export async function onRequestGet({ request, env }) {
   const season = type === 'tv' ? Number(q.get('season')) || 0 : 0;
   const d = await db(env);
   await d.prepare('CREATE TABLE IF NOT EXISTS meta_cache (k TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)').run();
-  const k = `${type}|${title.toLowerCase()}|${year}${season ? '|s' + season : ''}`;
+  // v2: também traz trailer e recomendações
+  const k = `v2|${type}|${title.toLowerCase()}|${year}${season ? '|s' + season : ''}`;
   const c = await d.prepare('SELECT at, data FROM meta_cache WHERE k = ?').bind(k).first();
   if (c && now() - c.at < TTL) return json(JSON.parse(c.data));
 
@@ -84,7 +85,7 @@ async function lookup(env, type, title, year) {
   if ((!s.results || !s.results.length) && year) s = await tmdb(env, `/search/${type}`, { query: title, language: 'pt-BR', include_adult: 'false' });
   const hit = pick(s.results, title, year, type);
   if (!hit) return { found: false };
-  const det = await tmdb(env, `/${type}/${hit.id}`, { language: 'pt-BR' });
+  const det = await tmdb(env, `/${type}/${hit.id}`, { language: 'pt-BR', append_to_response: 'videos,recommendations', include_video_language: 'pt,en,null' });
   let overview = det.overview || hit.overview || '';
   if (!overview) {
     const en = await tmdb(env, `/${type}/${hit.id}`, { language: 'en-US' }).catch(() => ({}));
@@ -102,7 +103,17 @@ async function lookup(env, type, title, year) {
     genres: (det.genres || []).map((g) => g.name).slice(0, 3).join(', '),
     poster: det.poster_path ? `https://image.tmdb.org/t/p/w500${det.poster_path}` : '',
     backdrop: det.backdrop_path ? `https://image.tmdb.org/t/p/w1280${det.backdrop_path}` : '',
+    trailer: trailerDe(det.videos?.results),
+    // títulos parecidos (o app procura quais existem na lista)
+    recs: (det.recommendations?.results || []).slice(0, 20).map((r) => [r.title || r.name, r.original_title || r.original_name].filter(Boolean)),
   };
+}
+
+// Trailer no YouTube: dublado/legendado em português primeiro, senão o oficial em inglês
+function trailerDe(v) {
+  const yt = (v || []).filter((x) => x.site === 'YouTube' && x.key && /trailer|teaser/i.test(x.type || ''));
+  const melhor = yt.find((x) => x.iso_639_1 === 'pt' && x.type === 'Trailer') || yt.find((x) => x.iso_639_1 === 'pt') || yt.find((x) => x.type === 'Trailer' && x.official) || yt.find((x) => x.type === 'Trailer') || yt[0];
+  return melhor ? `https://www.youtube.com/watch?v=${melhor.key}` : '';
 }
 
 // Episódios de uma temporada: imagem (cena), sinopse e duração de cada um

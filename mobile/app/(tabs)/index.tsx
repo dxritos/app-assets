@@ -5,9 +5,13 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import * as Network from 'expo-network';
+import { Alert, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { posicoes, recentes, type Posicao, type Recente } from '@/lib/armazem';
+import { Cartaz } from '@/components/ui';
+import { depois, posicoes, recentes, removerRecente, type Item, type Posicao, type Recente } from '@/lib/armazem';
+import { useDownloads } from '@/lib/downloads';
+import { useVitrine } from '@/lib/vitrine';
 import { useTotais } from '@/lib/contagem';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
@@ -31,6 +35,12 @@ export default function Inicio() {
   const [info, setInfo] = useState(false);
   const [txt, setTxt] = useState(frase());
   const tot = useTotais(lista);
+  const [dep, setDep] = useState<Item[]>([]);
+  const [ctErro, setCtErro] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const { itens: downs } = useDownloads();
+  const prontos = downs.filter((d) => d.estado === 'pronto').length;
+  const fileiras = useVitrine(lista, rec);
 
   useEffect(() => { const t = setInterval(() => { setAgora(new Date()); setTxt(frase()); }, 30000); return () => clearInterval(t); }, []);
   useFocusEffect(useCallback(() => {
@@ -39,8 +49,24 @@ export default function Inicio() {
     if (!lista) return;
     recentes(lista.id).then(setRec);
     posicoes(lista.id).then(setPos);
-    conta(lista).then(setCt).catch(() => setCt(null));
+    depois(lista.id).then(setDep);
+    conta(lista).then((c) => { setCt(c); setCtErro(false); }).catch(() => { setCt(null); setCtErro(true); });
+    if (Platform.OS !== 'web') Network.getNetworkStateAsync().then((n) => setOffline(n.isConnected === false || n.isInternetReachable === false)).catch(() => {});
   }, [lista]));
+
+  const remover = (r: Recente) => {
+    const ir = async () => lista && setRec(await removerRecente(lista.id, r));
+    if (Platform.OS === 'web') return ir();
+    Alert.alert('Tirar do "Continuar assistindo"?', r.titulo, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Tirar', style: 'destructive', onPress: ir }]);
+  };
+  const abrirItem = (it: Item) => router.push({ pathname: it.tipo === 'vod' ? '/filme/[id]' : '/serie/[id]', params: { id: it.id, nome: it.nome, img: it.img, ext: it.ext || '' } });
+  // aviso no topo: sem internet (com atalho para os downloads) ou problema na lista
+  const aviso = offline
+    ? { icone: 'cloud-offline-outline' as const, cor: COR.amarelo, txt: prontos ? `Sem internet. Você tem ${prontos} ${prontos === 1 ? 'download pronto' : 'downloads prontos'} para assistir.` : 'Sem internet. Confira o Wi-Fi ou os dados móveis.', acao: prontos ? 'Abrir downloads' : '' }
+    : ct && !ct.ok ? { icone: 'alert-circle-outline' as const, cor: '#FF6B6B', txt: 'A lista está inativa no servidor. Fale com quem te vendeu a lista.', acao: '' }
+    : ct?.exp && ct.exp * 1000 < Date.now() ? { icone: 'alert-circle-outline' as const, cor: '#FF6B6B', txt: `A lista venceu em ${new Date(ct.exp * 1000).toLocaleDateString('pt-BR')}. Renove com quem te vendeu.`, acao: '' }
+    : ctErro ? { icone: 'warning-outline' as const, cor: COR.amarelo, txt: 'O servidor da lista não respondeu agora. Canais e filmes podem não abrir.', acao: 'Trocar de lista' }
+    : null;
 
   const dias = ct?.exp ? Math.floor((ct.exp * 1000 - Date.now()) / 86400e3) : null;
   const corExp = dias == null ? COR.texto2 : dias <= 2 ? '#FF6B6B' : dias <= 7 ? COR.amarelo : COR.texto2;
@@ -81,6 +107,15 @@ export default function Inicio() {
         </Pressable>
       </View>
 
+      {aviso ? (
+        <View style={[s.aviso, { borderColor: aviso.cor + '55' }]}>
+          <Ionicons name={aviso.icone} size={16} color={aviso.cor} />
+          <Text style={s.avisoTxt} numberOfLines={1}>{aviso.txt}</Text>
+          {aviso.acao ? <Pressable onPress={() => router.push(aviso.acao === 'Abrir downloads' ? '/(tabs)/downloads' : '/(tabs)/ajustes')} style={s.avisoBtn}><Text style={s.avisoBtnTxt}>{aviso.acao}</Text></Pressable> : null}
+        </View>
+      ) : null}
+
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
       <View style={[s.cards, { gap }]}>
         <CardSecao img={require('../../assets/hcard_live.png')} titulo="TV ao vivo" sub={tot.live == null ? 'Ver canais' : `${n(tot.live)} canais`} w={wLive} grande onPress={() => router.push('/(tabs)/aovivo')} />
         <CardSecao img={require('../../assets/hcard_vod.png')} titulo="Filmes" sub={tot.vod == null ? 'Ver categorias' : `${n(tot.vod)} títulos`} w={wOutro} onPress={() => router.push('/(tabs)/filmes')} />
@@ -96,7 +131,7 @@ export default function Inicio() {
               const p = pos[r.url];
               const tag = r.item.tipo === 'live' ? 'AO VIVO' : r.item.tipo === 'vod' ? 'Filme' : `T${r.temporada} · E${r.episodio}`;
               return (
-                <Pressable onPress={() => abrir(r)} style={{ width: wRec }}>
+                <Pressable onPress={() => abrir(r)} onLongPress={() => remover(r)} delayLongPress={450} style={{ width: wRec }}>
                   <View style={[s.thumb, { height: Math.round(wRec * 0.52) }]}>
                     {r.item.img ? <Image source={r.item.img} style={StyleSheet.absoluteFill} contentFit={r.item.tipo === 'live' ? 'contain' : 'cover'} /> : null}
                     <View style={[s.tag, r.item.tipo === 'live' && { backgroundColor: COR.aoVivo }]}><Text style={s.tagTxt}>{tag}</Text></View>
@@ -109,6 +144,10 @@ export default function Inicio() {
             }} />
         </>
       ) : null}
+
+      {dep.length ? <Fileira titulo="Assistir depois" itens={dep} onPress={abrirItem} /> : null}
+      {fileiras.map((f) => <Fileira key={f.id} titulo={f.titulo} itens={f.itens} onPress={abrirItem} />)}
+      </ScrollView>
 
       <Modal visible={info} transparent animationType="fade" onRequestClose={() => setInfo(false)} supportedOrientations={['landscape']}>
         <Pressable style={s.veu} onPress={() => setInfo(false)}>
@@ -162,7 +201,22 @@ function CardSecao({ img, titulo, sub, w, grande, onPress }: { img: any; titulo:
   );
 }
 
+function Fileira({ titulo, itens, onPress }: { titulo: string; itens: Item[]; onPress: (it: Item) => void }) {
+  return (
+    <>
+      <Text style={s.secao} numberOfLines={1}>{titulo}</Text>
+      <FlatList horizontal showsHorizontalScrollIndicator={false} data={itens} keyExtractor={(x) => x.tipo + x.id}
+        contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }} initialNumToRender={8}
+        renderItem={({ item }) => <Cartaz img={item.img} nome={item.nome} largura={92} onPress={() => onPress(item)} />} />
+    </>
+  );
+}
+
 const s = StyleSheet.create({
+  aviso: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginTop: 10, paddingLeft: 12, paddingRight: 6, height: 36, borderRadius: 12, borderWidth: 1, backgroundColor: 'rgba(255,255,255,0.04)' },
+  avisoTxt: { flex: 1, fontFamily: FONTE.textoForte, fontSize: 11.5, color: COR.texto },
+  avisoBtn: { height: 26, borderRadius: 9, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
+  avisoBtnTxt: { fontFamily: FONTE.titulo, fontSize: 11, color: '#FFF' },
   tela: { flex: 1, backgroundColor: COR.fundo },
   brilho: { position: 'absolute', right: -380, top: -520, width: 1000, height: 1000, opacity: 0.55 },
   topo: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 14 },

@@ -14,11 +14,12 @@ import { COR, FONTE, RAIO } from '@/lib/tema';
 
 export default function Ajustes() {
   const { listas, lista, escolher, atualizar, disp } = useApp();
-  const [prefs, setPrefs] = useState<Prefs>({ autoProximo: true, ocultarAdulto: true });
+  const [prefs, setPrefs] = useState<Prefs>({ autoProximo: true, ocultarAdulto: true, audio: 'pt', legenda: 'off', velocidade: 1 });
   const [msg, setMsg] = useState('');
   useEffect(() => { lerPrefs().then(setPrefs); }, []);
   const aviso = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
-  const mudar = (k: keyof Prefs) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
+  const mudar = (k: 'autoProximo' | 'ocultarAdulto') => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
+  const definir = <K extends keyof Prefs>(k: K, v: Prefs[K]) => { const n = { ...prefs, [k]: v }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
   const limparCache = async () => { esquecerCompletos(); await limparCatalogo(); aviso('O catálogo será baixado de novo.'); };
   const [buscando, setBuscando] = useState(false);
   const procurarAtualizacao = async () => {
@@ -60,6 +61,11 @@ export default function Ajustes() {
               <Chave txt="Tocar o próximo episódio sozinho" on={prefs.autoProximo} onPress={() => mudar('autoProximo')} />
               <Chave txt="Ocultar categorias adultas" on={prefs.ocultarAdulto} onPress={() => mudar('ocultarAdulto')} div />
             </View>
+            <Text style={s.secao}>ÁUDIO E LEGENDA PADRÃO</Text>
+            <View style={s.grupo}>
+              <Escolha txt="Áudio" valor={prefs.audio} opcoes={[['pt', 'Português'], ['original', 'Original'], ['auto', 'Do vídeo']]} onPress={(v) => definir('audio', v as Prefs['audio'])} />
+              <Escolha txt="Legenda" valor={prefs.legenda} opcoes={[['off', 'Desligada'], ['pt', 'Português'], ['auto', 'Se o áudio não for PT']]} onPress={(v) => definir('legenda', v as Prefs['legenda'])} div />
+            </View>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={s.secao}>ESTE APARELHO</Text>
@@ -87,6 +93,19 @@ export default function Ajustes() {
   );
 }
 
+function Escolha({ txt, valor, opcoes, onPress, div }: { txt: string; valor: string; opcoes: [string, string][]; onPress: (v: string) => void; div?: boolean }) {
+  return (
+    <View style={[s.linha, div && s.div, { flexWrap: 'wrap' }]}>
+      <Text style={[s.nome, { width: 62 }]}>{txt}</Text>
+      <View style={{ flex: 1, flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+        {opcoes.map(([v, nome]) => (
+          <Pressable key={v} onPress={() => onPress(v)} style={[s.opc, valor === v && s.opcOn]}><Text style={[s.opcTxt, valor === v && { color: '#FFF' }]}>{nome}</Text></Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function Chave({ txt, on, onPress, div }: { txt: string; on: boolean; onPress: () => void; div?: boolean }) {
   return (
     <Pressable onPress={onPress} style={[s.linha, div && s.div]}>
@@ -97,6 +116,9 @@ function Chave({ txt, on, onPress, div }: { txt: string; on: boolean; onPress: (
 }
 
 const s = StyleSheet.create({
+  opc: { height: 28, borderRadius: 14, paddingHorizontal: 11, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.07)' },
+  opcOn: { backgroundColor: COR.roxo },
+  opcTxt: { fontFamily: FONTE.textoForte, fontSize: 11, color: COR.texto2 },
   titulo: { fontFamily: FONTE.titulo, fontSize: 20, color: COR.texto },
   msg: { fontFamily: FONTE.texto, fontSize: 12, color: COR.verde },
   secao: { fontFamily: FONTE.titulo, fontSize: 10, color: COR.apagado, letterSpacing: 0.6, marginTop: 12, marginBottom: 6 },

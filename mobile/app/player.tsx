@@ -13,7 +13,8 @@ import { useVideoPlayer, VideoView, type VideoSource } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Barra from '@/components/Barra';
-import { alternarFavorito, favoritos, guardarPosicao, guardarRecente, lerPrefs, marcarVisto, posicoes } from '@/lib/armazem';
+import { alternarFavorito, favoritos, fimAbertura, gravarFimAbertura, gravarPrefs, guardarPosicao, guardarRecente, lerPrefs, marcarVisto, posicoes, type Prefs } from '@/lib/armazem';
+import { abrirMini, fecharMini } from '@/lib/mini';
 import { useApp } from '@/lib/contexto';
 import { arquivoDe } from '@/lib/downloads';
 import { agoraEProximo, epgDe, hm } from '@/lib/epg';
@@ -44,6 +45,10 @@ export default function Player() {
   const [cardProx, setCardProx] = useState<'' | 'mostrar' | 'fechado'>('');
   const [fav, setFav] = useState(false);
   const [autoProx, setAutoProx] = useState(true);
+  const prefs = useRef<Prefs | null>(null);
+  const [vel, setVel] = useState(1);
+  const [abertura, setAbertura] = useState(0); // fim da abertura aprendido para esta série (0 = não sabe)
+  const trilhasOk = useRef('');
   const [, setTick] = useState(0);
   const tentativas = useRef(0);
   const retomar = useRef(0);
@@ -69,7 +74,8 @@ export default function Player() {
   useEffect(() => {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
     if (Platform.OS === 'android') NavigationBar.setVisibilityAsync('hidden').catch(() => {});
-    lerPrefs().then((p) => setAutoProx(p.autoProximo));
+    fecharMini(); // abriu o player grande: o mini some
+    lerPrefs().then((p) => { prefs.current = p; setAutoProx(p.autoProximo); setVel(p.velocidade || 1); if (atual()?.tipo !== 'live') player.playbackRate = p.velocidade || 1; escolherTrilhas(); });
     Brightness.getBrightnessAsync().then((b) => { brilho.current = b; }).catch(() => {});
     // ao sair do player o brilho volta ao do sistema
     return () => { Brightness.restoreSystemBrightnessAsync().catch(() => {}); };
@@ -93,6 +99,7 @@ export default function Player() {
       retomar.current = faixa.tipo === 'live' ? 0 : ((await posicoes(lista.id))[faixa.url]?.pos || 0);
       guardarRecente(lista.id, { item: faixa.item, titulo: faixa.titulo, sub: faixa.sub, url: faixa.url, serieId: faixa.serieId, temporada: faixa.temporada, episodio: faixa.episodio, em: Date.now() });
       if (faixa.tipo === 'live') setFav((await favoritos(lista.id, 'live')).some((x) => x.id === faixa.item.id));
+      setAbertura(faixa.tipo === 'episode' && faixa.serieId ? await fimAbertura(faixa.serieId) : 0);
     })();
     if (iniciado.current) { player.replace(fonte(faixa)); player.play(); }
     iniciado.current = true;
@@ -104,6 +111,8 @@ export default function Player() {
       if (s === 'readyToPlay') {
         setCarregando(false); setMsg(''); tentativas.current = 0;
         if (retomar.current > 0) { player.currentTime = retomar.current; retomar.current = 0; }
+        if (!live && prefs.current?.velocidade) player.playbackRate = prefs.current.velocidade;
+        escolherTrilhas();
       } else if (s === 'loading') setCarregando(true);
       else if (s === 'error') {
         if (tentativas.current < TENTATIVAS) {
@@ -117,13 +126,15 @@ export default function Player() {
       }
     });
     const pl = player.addListener('playingChange', ({ isPlaying }) => setTocando(isPlaying));
+    const ta = player.addListener('availableAudioTracksChange', () => escolherTrilhas());
+    const tl = player.addListener('availableSubtitleTracksChange', () => escolherTrilhas());
     const fim = player.addListener('playToEnd', () => {
       if (!lista || !faixa) return;
       marcarVisto(lista.id, faixa.url);
       guardarPosicao(lista.id, faixa.url, 0, 0);
       if (faixa.tipo === 'episode' && proxima() && autoProx) setFaixa(avancar(1)); else sair();
     });
-    return () => { st.remove(); pl.remove(); fim.remove(); };
+    return () => { st.remove(); pl.remove(); fim.remove(); ta.remove(); tl.remove(); };
   }, [player, faixa, lista, autoProx]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // relógio: posição na tela, salvar a cada 10 s, marcar visto, card do próximo episódio, status no painel
@@ -156,6 +167,45 @@ export default function Player() {
   const pular = (s: number, semUi = false) => { player.currentTime = Math.max(0, Math.min((player.duration || 0) - 3, (player.currentTime || 0) + s)); setPos(player.currentTime); if (!semUi) mostrarUi(); };
   const trocarCanal = (d: number) => { const f = avancar(d); if (f) setFaixa(f); };
   const ir = (i: number) => { setPainel(''); const f = irPara(i); if (f) setFaixa(f); };
+  // áudio e legenda do jeito que você escolheu em Ajustes (uma vez por vídeo; depois vale o que você mudar no painel)
+  function escolherTrilhas() {
+    const p = prefs.current;
+    if (!p || !faixa || trilhasOk.current === faixa.url) return;
+    const audios = (player.availableAudioTracks || []) as any[];
+    const legs = (player.availableSubtitleTracks || []) as any[];
+    if (!audios.length && !legs.length) return;
+    trilhasOk.current = faixa.url;
+    const ehPt = (t: any) => /^pt|^por/i.test(t?.language || '') || /portugu|dublad|pt-?br/i.test(t?.label || '');
+    let audioPt = ehPt(player.audioTrack);
+    if (audios.length > 1 && p.audio !== 'auto') {
+      const alvo = p.audio === 'pt' ? audios.find(ehPt) : audios.find((t) => !ehPt(t));
+      if (alvo) { player.audioTrack = alvo; audioPt = ehPt(alvo); }
+    }
+    const legPt = legs.find(ehPt);
+    if (p.legenda === 'pt' && legPt) player.subtitleTrack = legPt;
+    else if (p.legenda === 'auto' && legPt && !audioPt) player.subtitleTrack = legPt;
+    else if (p.legenda === 'off') player.subtitleTrack = null;
+    setTick((x) => x + 1);
+  }
+  const VELS = [1, 1.25, 1.5, 2, 0.75];
+  const trocarVel = () => {
+    const n = VELS[(VELS.indexOf(vel) + 1) % VELS.length] ?? 1;
+    setVel(n); player.playbackRate = n; avisar(`Velocidade ${String(n).replace('.', ',')}×`); mostrarUi();
+    if (prefs.current) { prefs.current = { ...prefs.current, velocidade: n }; gravarPrefs(prefs.current); }
+  };
+  // pular abertura: usa o ponto aprendido da série; senão avança 85 s
+  const pularAbertura = () => { const alvo = abertura > pos + 5 ? abertura : pos + 85; player.currentTime = alvo; setPos(alvo); };
+  // aprende o fim da abertura quando você avança manualmente no começo do episódio
+  const aprender = (de: number, para: number) => {
+    if (faixa?.tipo === 'episode' && faixa.serieId && de < 300 && para - de >= 20 && para - de <= 200 && para < 360) { gravarFimAbertura(faixa.serieId, para); setAbertura(para); }
+  };
+  const minimizar = () => {
+    if (!faixa) return;
+    if (lista && !live) guardarPosicao(lista.id, faixa.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0));
+    abrirMini({ faixas: todas(), indice: indice(), pos: live ? 0 : player.currentTime || 0 });
+    player.pause();
+    router.back();
+  };
   const trocarAjuste = () => { const n = (ajuste + 1) % AJUSTES.length; setAjuste(n); avisar(AJUSTES[n].nome); mostrarUi(); };
 
   // ---------- gestos sobre o vídeo ----------
@@ -247,6 +297,9 @@ export default function Player() {
               {faixa?.sub ? <Text style={s.sub} numberOfLines={1}>{faixa.sub}</Text> : null}
             </View>
             {live ? <View style={s.aoVivo}><Text style={s.aoVivoTxt}>AO VIVO</Text></View> : null}
+            <Pressable accessibilityLabel="Minimizar" testID="minimizar" hitSlop={10} onPress={minimizar}>
+              <Ionicons name="chevron-down-circle-outline" size={22} color="#FFF" />
+            </Pressable>
             {Platform.OS !== 'web' ? (
               <Pressable accessibilityLabel="Janelinha" hitSlop={10} onPress={() => video.current?.startPictureInPicture().catch(() => avisar('Janelinha indisponível neste celular'))}>
                 <Ionicons name="albums-outline" size={21} color="#FFF" style={{ transform: [{ rotate: '180deg' }] }} />
@@ -289,10 +342,11 @@ export default function Player() {
                   <Text style={s.tempo}>{tempo(arrasto != null ? arrasto * dur : pos)}</Text>
                   <Text style={s.restam}>{dur > 0 ? restamTxt(dur - (arrasto != null ? arrasto * dur : pos)) : ''}</Text>
                 </View>
-                <Barra fracao={frac} onArrastando={(f) => { setArrasto(f); mostrarUi(f != null); }} onSoltar={(f) => { if (dur > 0) { player.currentTime = f * dur; setPos(f * dur); } mostrarUi(); }} />
+                <Barra fracao={frac} onArrastando={(f) => { setArrasto(f); mostrarUi(f != null); }} onSoltar={(f) => { if (dur > 0) { aprender(pos, f * dur); player.currentTime = f * dur; setPos(f * dur); } mostrarUi(); }} />
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <Pilula icone="expand" txt="Tela" onPress={trocarAjuste} />
+                    <Pilula icone="speedometer-outline" txt={`${String(vel).replace('.', ',')}×`} onPress={trocarVel} />
                     {faixa?.tipo === 'episode' ? <Pilula icone="list" txt="Episódios" onPress={() => { setPainel('lista'); mostrarUi(true); }} /> : null}
                   </View>
                   {faixa?.tipo === 'episode' && prox ? <Pilula icone="play-skip-forward" txt="Próximo episódio" direita onPress={() => setFaixa(avancar(1))} /> : null}
@@ -301,6 +355,13 @@ export default function Player() {
             )}
           </View>
         </>
+      ) : null}
+
+      {faixa?.tipo === 'episode' && !pip && !painel && dur > 600 && pos > 5 && pos < 240 && !(abertura && pos >= abertura - 3) ? (
+        <Pressable onPress={pularAbertura} style={[s.pularAb, ui && { bottom: 96 }]} testID="pular-abertura">
+          <Ionicons name="play-skip-forward" size={14} color="#0B0B0C" />
+          <Text style={s.pularAbTxt}>Pular abertura</Text>
+        </Pressable>
       ) : null}
 
       {cardProx === 'mostrar' && prox && !painel && !pip ? (
@@ -378,6 +439,8 @@ function Opcao({ txt, on, onPress }: { txt: string; on: boolean; onPress: () => 
 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: '#000' },
+  pularAb: { position: 'absolute', right: 22, bottom: 24, height: 38, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.95)' },
+  pularAbTxt: { fontFamily: FONTE.titulo, fontSize: 12.5, color: '#0B0B0C' },
   gesto: { position: 'absolute', top: '22%', left: '50%', marginLeft: -30, width: 60, paddingVertical: 12, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', gap: 8 },
   gestoTrilho: { width: 6, height: 90, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)', justifyContent: 'flex-end', overflow: 'hidden' },
   gestoBarra: { width: 6, borderRadius: 3, backgroundColor: '#FFF' },

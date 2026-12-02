@@ -66,6 +66,27 @@ export async function guardarRecente(lista: number, r: Recente) {
   await gravar(k(lista, 'recentes'), [r, ...atual].slice(0, 20));
 }
 
+export async function removerRecente(lista: number, r: Recente) {
+  const chave = (x: Recente) => `${x.item.tipo}:${x.serieId || x.item.id}`;
+  const novo = (await recentes(lista)).filter((x) => chave(x) !== chave(r));
+  await gravar(k(lista, 'recentes'), novo);
+  return novo;
+}
+
+// ---------- Assistir depois (fila separada dos favoritos) ----------
+export const depois = (lista: number) => ler<Item[]>(k(lista, 'depois'), []);
+export async function alternarDepois(lista: number, it: Item) {
+  const atual = await depois(lista);
+  const tem = atual.some((x) => x.id === it.id && x.tipo === it.tipo);
+  await gravar(k(lista, 'depois'), tem ? atual.filter((x) => !(x.id === it.id && x.tipo === it.tipo)) : [it, ...atual].slice(0, 200));
+  vibrar(tem ? 'leve' : 'media');
+  return !tem;
+}
+
+// ---------- Fim da abertura de cada série (aprende quando você pula) ----------
+export const fimAbertura = (serie: string) => ler<number>(`abertura_${serie}`, 0);
+export const gravarFimAbertura = (serie: string, seg: number) => gravar(`abertura_${serie}`, Math.round(seg));
+
 export type Posicao = { pos: number; dur: number };
 export async function posicoes(lista: number) {
   return ler<Record<string, Posicao>>(k(lista, 'pos'), {});
@@ -155,8 +176,11 @@ export async function preferencia<T>(nome: string, padrao: T) { return ler<T>(`p
 export async function gravarPreferencia(nome: string, v: unknown) { return gravar(`pref_${nome}`, v); }
 
 // ---------- Preferências do app ----------
-export type Prefs = { autoProximo: boolean; ocultarAdulto: boolean };
-export const lerPrefs = () => ler<Prefs>('prefs', { autoProximo: true, ocultarAdulto: true });
+export type Audio = 'pt' | 'original' | 'auto';
+export type Legenda = 'off' | 'pt' | 'auto';
+export type Prefs = { autoProximo: boolean; ocultarAdulto: boolean; audio: Audio; legenda: Legenda; velocidade: number };
+const PREFS_PADRAO: Prefs = { autoProximo: true, ocultarAdulto: true, audio: 'pt', legenda: 'off', velocidade: 1 };
+export const lerPrefs = async () => ({ ...PREFS_PADRAO, ...(await ler<Partial<Prefs>>('prefs', {})) });
 // telas já abertas recarregam quando uma preferência muda (ex.: mostrar conteúdo adulto)
 const ouvPrefs = new Set<() => void>();
 export const gravarPrefs = async (p: Prefs) => { await gravar('prefs', p); ouvPrefs.forEach((f) => f()); };

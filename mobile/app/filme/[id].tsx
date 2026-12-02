@@ -4,13 +4,13 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { alternarFavorito, favoritos, guardarPosicao, posicoes, type Item } from '@/lib/armazem';
+import { alternarDepois, alternarFavorito, depois, favoritos, guardarPosicao, posicoes, type Item } from '@/lib/armazem';
 import BotaoBaixar from '@/components/BotaoBaixar';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
-import { duracao, nota, restam } from '@/lib/formato';
+import { duracao, imgLeve, nota, restam } from '@/lib/formato';
 import { meta } from '@/lib/site';
 import { filme, urlDe, type InfoFilme } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
@@ -21,6 +21,7 @@ export default function Filme() {
   const item: Item = { id: p.id, tipo: 'vod', nome: p.nome, img: p.img, ext: p.ext || undefined };
   const [info, setInfo] = useState<Partial<InfoFilme>>({});
   const [fav, setFav] = useState(false);
+  const [naLista, setNaLista] = useState(false);
   const [pos, setPos] = useState({ pos: 0, dur: 0 });
   const url = lista ? urlDe(lista, item) : '';
 
@@ -29,9 +30,9 @@ export default function Filme() {
     (async () => {
       const x = (await filme(lista, p.id)) || ({} as InfoFilme);
       setInfo(x);
-      if (!x.sinopse || !x.nota || !x.fundo) {
+      if (!x.sinopse || !x.nota || !x.fundo || !x.trailer) {
         const t = await meta('movie', p.nome);
-        if (t.found) setInfo((a) => ({ ...a, sinopse: a.sinopse || t.overview, nota: a.nota || t.rating, ano: a.ano || t.year, duracao: a.duracao || (t.runtime ? t.runtime * 60 : 0), genero: a.genero || t.genres, fundo: a.fundo || t.backdrop, capa: a.capa || t.poster }));
+        if (t.found) setInfo((a) => ({ ...a, sinopse: a.sinopse || t.overview, nota: a.nota || t.rating, ano: a.ano || t.year, duracao: a.duracao || (t.runtime ? t.runtime * 60 : 0), genero: a.genero || t.genres, fundo: a.fundo || t.backdrop, capa: a.capa || t.poster, trailer: a.trailer || t.trailer || '' }));
       }
     })();
   }, [lista, p.id, p.nome]);
@@ -39,6 +40,7 @@ export default function Filme() {
   useFocusEffect(useCallback(() => {
     if (!lista) return;
     favoritos(lista.id, 'vod').then((f) => setFav(f.some((x) => x.id === p.id)));
+    depois(lista.id).then((d) => setNaLista(d.some((x) => x.id === p.id && x.tipo === 'vod')));
     posicoes(lista.id).then((m) => setPos(m[url] || { pos: 0, dur: 0 }));
   }, [lista, p.id, url]));
 
@@ -53,7 +55,7 @@ export default function Filme() {
 
   return (
     <View style={{ flex: 1, backgroundColor: COR.fundo }}>
-      {info.fundo || capa ? <Image source={info.fundo || capa} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={info.fundo ? 0 : 18} /> : null}
+      {info.fundo || capa ? <Image source={imgLeve(info.fundo || capa, 'fundo')} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={info.fundo ? 0 : 18} /> : null}
       <LinearGradient colors={[COR.fundo, 'rgba(8,9,13,0.75)', 'rgba(8,9,13,0.35)']} locations={[0.35, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', COR.fundo]} locations={[0.6, 1]} style={StyleSheet.absoluteFill} />
       <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, flexDirection: 'row' }}>
@@ -75,6 +77,14 @@ export default function Filme() {
             </Pressable>
             {pos.pos > 0 ? <Pressable onPress={() => assistir(true)} style={s.btn}><Text style={s.btnTxt}>Do início</Text></Pressable> : null}
             {lista && url ? <BotaoBaixar lista={lista.id} faixa={{ url, titulo: p.nome, tipo: 'vod', item, img: p.img || info.capa }} onAssistir={() => assistir(false)} /> : null}
+            <Pressable onPress={async () => lista && setNaLista(await alternarDepois(lista.id, item))} style={[s.btn, { width: 42, paddingHorizontal: 0 }]} accessibilityLabel={naLista ? 'Tirar de Assistir depois' : 'Assistir depois'}>
+              <Ionicons name={naLista ? 'checkmark' : 'add'} size={20} color="#FFF" />
+            </Pressable>
+            {info.trailer ? (
+              <Pressable onPress={() => Linking.openURL(info.trailer!)} style={[s.btn, { width: 42, paddingHorizontal: 0 }]} accessibilityLabel="Trailer">
+                <Ionicons name="logo-youtube" size={18} color="#FFF" />
+              </Pressable>
+            ) : null}
             <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={[s.btn, { width: 42, paddingHorizontal: 0 }]}>
               <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? COR.amarelo : '#FFF'} />
             </Pressable>

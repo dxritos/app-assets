@@ -133,8 +133,16 @@ export function sinopseDe(v: unknown) {
   return t;
 }
 
+// trailer que o servidor manda (às vezes só o código do YouTube, às vezes o link inteiro)
+export function trailerDe(v: unknown) {
+  const t = String(v ?? '').trim();
+  if (!t) return '';
+  if (/^https?:\/\//i.test(t)) return t;
+  return /^[\w-]{8,15}$/.test(t) ? `https://www.youtube.com/watch?v=${t}` : '';
+}
+
 export type Episodio = { id: string; num: string; nome: string; sinopse: string; img: string; dur: number; url: string };
-export type InfoSerie = { sinopse: string; ano: string; genero: string; capa: string; fundo: string; temporadas: { num: string; eps: Episodio[] }[] };
+export type InfoSerie = { trailer: string; sinopse: string; ano: string; genero: string; capa: string; fundo: string; temporadas: { num: string; eps: Episodio[] }[] };
 
 export async function serie(l: Lista, id: string): Promise<InfoSerie> {
   const c = contaDa(l);
@@ -156,10 +164,10 @@ export async function serie(l: Lista, id: string): Promise<InfoSerie> {
     })),
   })).filter((t) => t.eps.length);
   const fundo = Array.isArray(info.backdrop_path) ? String(info.backdrop_path[0] || '') : '';
-  return { sinopse: sinopseDe(info.plot || info.description), ano: String(info.releaseDate || info.release_date || '').slice(0, 4), genero: String(info.genre || ''), capa: String(info.cover || ''), fundo, temporadas };
+  return { trailer: trailerDe(info.youtube_trailer), sinopse: sinopseDe(info.plot || info.description), ano: String(info.releaseDate || info.release_date || '').slice(0, 4), genero: String(info.genre || ''), capa: String(info.cover || ''), fundo, temporadas };
 }
 
-export type InfoFilme = { sinopse: string; ano: string; duracao: number; nota: number; genero: string; direcao: string; elenco: string; capa: string; fundo: string };
+export type InfoFilme = { trailer: string; sinopse: string; ano: string; duracao: number; nota: number; genero: string; direcao: string; elenco: string; capa: string; fundo: string };
 export async function filme(l: Lista, id: string): Promise<InfoFilme | null> {
   const c = contaDa(l);
   if (!c) return null;
@@ -167,7 +175,7 @@ export async function filme(l: Lista, id: string): Promise<InfoFilme | null> {
     const j = await json(api(c, 'get_vod_info') + `&vod_id=${id}`, 20000);
     const i = j?.info || {};
     return {
-      sinopse: sinopseDe(i.plot || i.description), ano: String(i.releasedate || '').slice(0, 4), duracao: Number(i.duration_secs) || hms(String(i.duration || '')),
+      trailer: trailerDe(i.youtube_trailer || i.trailer), sinopse: sinopseDe(i.plot || i.description), ano: String(i.releasedate || '').slice(0, 4), duracao: Number(i.duration_secs) || hms(String(i.duration || '')),
       nota: Number(i.rating) || 0, genero: String(i.genre || ''), direcao: String(i.director || ''), elenco: String(i.cast || ''),
       capa: String(i.movie_image || ''), fundo: Array.isArray(i.backdrop_path) ? String(i.backdrop_path[0] || '') : '',
     };

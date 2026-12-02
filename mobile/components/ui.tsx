@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { imgLeve } from '@/lib/formato';
 import { COR, ESPACO, FONTE, RAIO } from '@/lib/tema';
 
 export function Titulo({ children, style }: { children: ReactNode; style?: any }) {
@@ -78,7 +79,7 @@ export const Cartaz = memo(function Cartaz({ img, nome, largura, onPress, visto,
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [{ width: largura }, pressed && { opacity: 0.75 }]}>
       <View style={[s.cartaz, { width: largura, height: alt }]}>
-        {img ? <Image source={img} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={img} /> : <Ionicons name="film-outline" size={28} color={COR.apagado} />}
+        {img ? <Image source={imgLeve(img)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={img} cachePolicy="memory-disk" /> : <Ionicons name="film-outline" size={28} color={COR.apagado} />}
         {visto ? <View style={s.vistoMask}><Text style={s.vistoTxt}>Assistido</Text></View> : null}
         {favorito ? <Ionicons name="star" size={16} color={COR.amarelo} style={s.fav} /> : null}
         {!visto && progresso ? (

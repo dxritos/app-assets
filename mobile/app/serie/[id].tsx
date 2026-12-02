@@ -5,16 +5,16 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconeBaixar } from '@/components/BotaoBaixar';
 import { baixar } from '@/lib/downloads';
 import type { Faixa } from '@/lib/fila';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Carregando, Vazio, Vinheta } from '@/components/ui';
-import { alternarFavorito, favoritos, posicoes, vistos, type Item, type Posicao } from '@/lib/armazem';
+import { alternarDepois, alternarFavorito, depois, favoritos, posicoes, vistos, type Item, type Posicao } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
-import { duracao, nota, restam } from '@/lib/formato';
+import { duracao, imgLeve, nota, restam } from '@/lib/formato';
 import { meta, metaTemporada } from '@/lib/site';
 import { serie, type Episodio, type InfoSerie } from '@/lib/xtream';
 import { COR, ESPACO, FONTE, RAIO } from '@/lib/tema';
@@ -26,10 +26,11 @@ export default function Serie() {
   const [info, setInfo] = useState<InfoSerie | null>(null);
   const [erro, setErro] = useState('');
   const [temp, setTemp] = useState('');
-  const [tm, setTm] = useState<{ nota?: number; fundo?: string; ano?: string; genero?: string; sinopse?: string }>({});
+  const [tm, setTm] = useState<{ nota?: number; fundo?: string; ano?: string; genero?: string; sinopse?: string; trailer?: string }>({});
   const [pos, setPos] = useState<Record<string, Posicao>>({});
   const [vis, setVis] = useState<Record<string, 1>>({});
   const [fav, setFav] = useState(false);
+  const [naLista, setNaLista] = useState(false);
   const [completados, setCompletados] = useState<Record<string, true>>({});
   const [gaveta, setGaveta] = useState(false);
 
@@ -42,7 +43,7 @@ export default function Serie() {
       setTemp(alvo.temp);
       if (p.tocar === '1') abrirEp(x, alvo.temp, alvo.idx);
     }).catch((e) => setErro(e.message));
-    meta('tv', p.nome).then((t) => t.found && setTm({ nota: t.rating, fundo: t.backdrop, ano: t.year, genero: t.genres, sinopse: t.overview }));
+    meta('tv', p.nome).then((t) => t.found && setTm({ nota: t.rating, fundo: t.backdrop, ano: t.year, genero: t.genres, sinopse: t.overview, trailer: t.trailer }));
   }, [lista, p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFocusEffect(useCallback(() => {
@@ -50,6 +51,7 @@ export default function Serie() {
     posicoes(lista.id).then(setPos);
     vistos(lista.id).then(setVis);
     favoritos(lista.id, 'series').then((f) => setFav(f.some((x) => x.id === p.id)));
+    depois(lista.id).then((d) => setNaLista(d.some((x) => x.id === p.id && x.tipo === 'series')));
   }, [lista, p.id]));
 
   // episódios sem imagem/sinopse: completa a temporada com o TMDB (uma vez por temporada)
@@ -90,7 +92,7 @@ export default function Serie() {
 
   return (
     <View style={{ flex: 1, backgroundColor: COR.fundo }}>
-      {tm.fundo || info?.fundo || p.img ? <Image source={tm.fundo || info?.fundo || p.img} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      {tm.fundo || info?.fundo || p.img ? <Image source={imgLeve(tm.fundo || info?.fundo || p.img, 'fundo')} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       <LinearGradient colors={[COR.fundo, 'rgba(8,9,13,0.78)', 'rgba(8,9,13,0.5)']} locations={[0.3, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', COR.fundo]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
       <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, flexDirection: 'row' }}>
@@ -111,8 +113,16 @@ export default function Serie() {
               </Pressable>
             ) : null}
             <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={s.btn}>
-              <Ionicons name={fav ? 'star' : 'star-outline'} size={15} color={fav ? COR.amarelo : '#FFF'} /><Text style={s.btnTxt}>{fav ? 'Favoritada' : 'Favoritar'}</Text>
+              <Ionicons name={fav ? 'star' : 'star-outline'} size={15} color={fav ? COR.amarelo : '#FFF'} />
             </Pressable>
+            <Pressable onPress={async () => lista && setNaLista(await alternarDepois(lista.id, item))} style={s.btn} accessibilityLabel={naLista ? 'Tirar de Assistir depois' : 'Assistir depois'}>
+              <Ionicons name={naLista ? 'checkmark' : 'add'} size={17} color="#FFF" /><Text style={s.btnTxt}>Minha lista</Text>
+            </Pressable>
+            {info?.trailer || tm.trailer ? (
+              <Pressable onPress={() => Linking.openURL((info?.trailer || tm.trailer)!)} style={s.btn} accessibilityLabel="Trailer">
+                <Ionicons name="logo-youtube" size={15} color="#FFF" />
+              </Pressable>
+            ) : null}
           </View>
           {info ? (
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
@@ -180,7 +190,7 @@ function CardEp({ ep, visto, pos, onPress, baixar: btn }: { ep: Episodio; visto:
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.ep, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}>
       <View style={s.thumb}>
-        {ep.img ? <Image source={ep.img} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={ep.img} /> : <Ionicons name="play" size={22} color={COR.apagado} />}
+        {ep.img ? <Image source={imgLeve(ep.img, 'cena')} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={ep.img} /> : <Ionicons name="play" size={22} color={COR.apagado} />}
         {visto ? <View style={s.vistoMask}><Text style={s.vistoTxt}>Assistido</Text></View> : null}
         {começado ? <View style={s.trilho}><View style={[s.barra, { width: `${(pos!.pos / pos!.dur) * 100}%` }]} /></View> : null}
       </View>

@@ -106,7 +106,10 @@ function ligar(id: string, t: Tarefa) {
     });
 }
 
-export async function iniciarDownloads() {
+let inicio: Promise<void> | null = null;
+export function iniciarDownloads() { return (inicio ??= iniciar()); }
+export const temProntos = () => itens.some((d) => d.estado === 'pronto');
+async function iniciar() {
   if (carregado) return;
   carregado = true;
   try {

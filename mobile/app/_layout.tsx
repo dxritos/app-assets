@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AvisoAtualizacao from '@/components/AvisoAtualizacao';
+import MiniPlayer from '@/components/MiniPlayer';
 import { AppProvider } from '@/lib/contexto';
 import { iniciarDownloads } from '@/lib/downloads';
 import { COR } from '@/lib/tema';
@@ -36,6 +37,7 @@ export default function Raiz() {
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COR.fundo }, animation: 'fade' }}>
               <Stack.Screen name="player" options={{ animation: 'fade' }} />
             </Stack>
+            <MiniPlayer />
             <AvisoAtualizacao />
           </ThemeProvider>
         </AppProvider>

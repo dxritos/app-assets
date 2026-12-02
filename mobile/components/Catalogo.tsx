@@ -7,7 +7,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Categorias from '@/components/Categorias';
 import { Carregando, Cartaz, Vazio, Vinheta } from '@/components/ui';
-import { favoritos, gravarPreferencia, posicoes, preferencia, recentes, vistos, type Item, type Posicao } from '@/lib/armazem';
+import { depois, favoritos, gravarPreferencia, posicoes, preferencia, recentes, vistos, type Item, type Posicao } from '@/lib/armazem';
 import { useCatalogoLeve } from '@/lib/useCatalogo';
 import { urlDe } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
@@ -31,6 +31,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   const [favItens, setFavItens] = useState<Item[]>([]);
   const favs = useMemo(() => new Set(favItens.map((x) => x.id)), [favItens]);
   const [contItens, setContItens] = useState<Item[]>([]);
+  const [depoisItens, setDepoisItens] = useState<Item[]>([]);
   const [catItens, setCatItens] = useState<{ cat: string; itens: Item[] } | null>(null);
   const [carregandoCat, setCarregandoCat] = useState(false);
   const [pos, setPos] = useState<Record<string, Posicao>>({});
@@ -42,6 +43,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     if (!lista) return;
     preferencia<Ordem>(`ordem_${tipo}`, 'padrao').then(setOrdem);
     favoritos(lista.id, tipo).then(setFavItens);
+    depois(lista.id).then((d) => setDepoisItens(d.filter((x) => x.tipo === tipo)));
     recentes(lista.id).then((r) => setContItens(r.filter((x) => x.item.tipo === tipo).map((x) => x.item)));
     if (tipo === 'vod') { posicoes(lista.id).then(setPos); vistos(lista.id).then(setVis); }
   }, [lista, tipo]));
@@ -49,7 +51,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   // abre na última categoria usada (ou em Todos, se o catálogo inteiro já está guardado; senão na 1ª categoria)
   useEffect(() => {
     if (catSel || carregando || !cats.length) return;
-    preferencia<string>(`cat_${tipo}`, '').then((c) => setCatSel(c && (c === 'todos' || c === 'fav' || c === 'cont' || cats.some((x) => x.id === c)) ? c : todos ? 'todos' : cats[0].id));
+    preferencia<string>(`cat_${tipo}`, '').then((c) => setCatSel(c && (c === 'todos' || c === 'fav' || c === 'cont' || c === 'depois' || cats.some((x) => x.id === c)) ? c : todos ? 'todos' : cats[0].id));
   }, [catSel, carregando, cats, todos, tipo]);
   const escolher = (id: string) => { setCatSel(id); gravarPreferencia(`cat_${tipo}`, id); grade.current?.scrollToOffset({ offset: 0, animated: false }); };
 
@@ -57,7 +59,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   useEffect(() => { if (cat === 'todos' && !todos) pedirTodos(); }, [cat, todos, pedirTodos]);
   // uma categoria sem o catálogo inteiro: pede só ela ao servidor (rápido)
   useEffect(() => {
-    if (!cat || cat === 'todos' || cat === 'fav' || cat === 'cont' || todos) return;
+    if (!cat || cat === 'todos' || cat === 'fav' || cat === 'cont' || cat === 'depois' || todos) return;
     if (catItens?.cat === cat) return;
     let vivo = true;
     setCarregandoCat(true);
@@ -70,8 +72,9 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     { id: 'todos', nome: tipo === 'vod' ? 'Todos os filmes' : 'Todas as séries', total: todos ? todos.length : undefined },
     { id: 'fav', nome: 'Favoritos', total: favItens.length },
     { id: 'cont', nome: 'Continuar assistindo', total: contItens.length },
+    { id: 'depois', nome: 'Assistir depois', total: depoisItens.length },
     ...cats.map((c) => ({ id: c.id, nome: c.nome, total: todos ? contagem.get(c.id) || 0 : undefined })),
-  ], [cats, todos, favItens.length, contItens.length, contagem, tipo]);
+  ], [cats, todos, favItens.length, contItens.length, depoisItens.length, contagem, tipo]);
 
   // índice por categoria (montado uma vez): trocar de categoria não percorre o catálogo inteiro
   const porCat = useMemo(() => { const m = new Map<string, Item[]>(); for (const x of todos || []) { const k = x.cat || ''; const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); } return m; }, [todos]);
@@ -79,6 +82,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     let r: Item[];
     if (cat === 'fav') r = favItens;
     else if (cat === 'cont') r = contItens;
+    else if (cat === 'depois') r = depoisItens;
     else if (cat === 'todos') r = todos || [];
     else r = todos ? porCat.get(cat) || [] : catItens?.cat === cat ? catItens.itens : [];
     const t = norm(qBusca.trim());
@@ -87,8 +91,8 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     if (ordem === 'novos') r = [...r].sort((a, b) => (b.adicionado || 0) - (a.adicionado || 0));
     if (ordem === 'nota') r = [...r].sort((a, b) => (b.nota || 0) - (a.nota || 0));
     return r;
-  }, [todos, porCat, cat, catItens, qBusca, ordem, favItens, contItens]);
-  const esperando = carregando || !cat || (cat === 'todos' && !todos) || (!todos && cat !== 'fav' && cat !== 'cont' && cat !== 'todos' && catItens?.cat !== cat);
+  }, [todos, porCat, cat, catItens, qBusca, ordem, favItens, contItens, depoisItens]);
+  const esperando = carregando || !cat || (cat === 'todos' && !todos) || (!todos && cat !== 'fav' && cat !== 'cont' && cat !== 'depois' && cat !== 'todos' && catItens?.cat !== cat);
 
   const colunas = Math.max(3, Math.floor((area + 10) / 96));
   const largura = area ? Math.floor((area + 10) / colunas) - 10 : 0; // cada célula = pôster + 10 de espaço
@@ -128,7 +132,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
         {erro && !itensVis.length ? <Vazio icone="cloud-offline-outline" texto={erro} />
           : esperando ? <Carregando texto={cat === 'todos' && (carregandoTodos || !todos) ? `Juntando todas as ${unidade}${progresso ? ` · ${progresso.feitas} de ${progresso.total} categorias` : '…'}\nPode trocar de categoria ou de aba enquanto isso.` : `Carregando ${unidade}…`} />
           : !area ? null
-          : !itensVis.length ? <Vazio texto={q ? `Nada encontrado para "${q}".` : cat === 'fav' ? 'Nenhum favorito ainda. Toque na estrela de um título.' : cat === 'cont' ? 'O que você começar a assistir aparece aqui.' : 'Nada nesta categoria.'} />
+          : !itensVis.length ? <Vazio texto={q ? `Nada encontrado para "${q}".` : cat === 'fav' ? 'Nenhum favorito ainda. Toque na estrela de um título.' : cat === 'cont' ? 'O que você começar a assistir aparece aqui.' : cat === 'depois' ? 'Toque no + de um título para guardar e assistir depois.' : 'Nada nesta categoria.'} />
           : (
             <View style={{ flex: 1, marginRight: -10 }}>
             <FlashList

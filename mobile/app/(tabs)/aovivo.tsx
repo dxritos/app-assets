@@ -12,6 +12,7 @@ import Categorias from '@/components/Categorias';
 import { Carregando, Vazio, Vinheta } from '@/components/ui';
 import { alternarFavorito, favoritos, recentes, type Item } from '@/lib/armazem';
 import { agoraEProximo, epgDe, hm } from '@/lib/epg';
+import { fecharMini } from '@/lib/mini';
 import { tocar } from '@/lib/fila';
 import { useCatalogo } from '@/lib/useCatalogo';
 import { urlDe } from '@/lib/xtream';
@@ -83,6 +84,7 @@ export default function AoVivo() {
   }, [todos, cat, favs, vistos]);
 
   function escolher(it: Item) {
+    fecharMini(); // não toca dois vídeos ao mesmo tempo
     if (!lista) return;
     if (sel?.id === it.id) return telaCheia(it);
     setSel(it);
