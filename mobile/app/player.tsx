@@ -12,7 +12,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView, type VideoSource } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, PanResponder, ScrollView, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Barra from '@/components/Barra';
 import { alternarFavorito, ehFavorito, favoritos, fimAbertura, gravarFimAbertura, gravarPrefs, guardarPosicao, guardarRecente, lerPrefs, marcarVisto, posicoes, type Prefs } from '@/lib/armazem';
 import { abrirMini, fecharMini } from '@/lib/mini';
@@ -49,6 +49,7 @@ export default function Player() {
   const [autoProx, setAutoProx] = useState(true);
   const prefs = useRef<Prefs | null>(null);
   const [vel, setVel] = useState(1);
+  const [diag, setDiag] = useState(false);
   const [abertura, setAbertura] = useState(0); // fim da abertura aprendido para esta série (0 = não sabe)
   const trilhasOk = useRef('');
   const saindo = useRef(false); // minimizou/saiu: não tenta reconectar
@@ -324,11 +325,10 @@ export default function Player() {
                 <Pressable hitSlop={6} style={s.redondo} accessibilityLabel="Favoritar" onPress={async () => { if (lista && faixa) { const on = await alternarFavorito(lista.id, faixa.item); setFav(on); avisar(on ? 'Favoritado' : 'Removido dos favoritos'); } }}>
                   <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? COR.amarelo : '#FFF'} />
                 </Pressable>
-              ) : (
-                <Pressable testID="audio-legendas" accessibilityLabel="Áudio e legendas" hitSlop={6} style={s.redondo} onPress={() => { setPainel('audio'); mostrarUi(true); }}>
-                  <Ionicons name="chatbox-ellipses-outline" size={18} color="#FFF" />
-                </Pressable>
-              )}
+              ) : null}
+              <Pressable testID="audio-legendas" accessibilityLabel="Áudio e legendas" hitSlop={6} style={s.redondo} onPress={() => { setPainel('audio'); mostrarUi(true); }}>
+                <Ionicons name="chatbox-ellipses-outline" size={18} color="#FFF" />
+              </Pressable>
             </View>
           </View>
 
@@ -405,6 +405,20 @@ export default function Player() {
             <Opcao txt="Desligadas" on={!player.subtitleTrack} onPress={() => { player.subtitleTrack = null; setTick((x) => x + 1); }} />
             {legendas.map((t, i) => <Opcao key={i} txt={t.label || t.language || `Legenda ${i + 1}`} on={player.subtitleTrack?.id === t.id || player.subtitleTrack?.label === t.label} onPress={() => { player.subtitleTrack = t; setTick((x) => x + 1); }} />)}
             {!legendas.length ? <Text style={s.painelVazio}>Este vídeo não traz legendas.</Text> : null}
+            {/* diagnóstico (temporário): tudo o que o vídeo trouxe, inclusive faixas sem nome — sem mostrar o link/senha da lista */}
+            <Pressable onPress={() => setDiag((x) => !x)} style={{ marginTop: 14 }}><Text style={s.painelRot}>DIAGNÓSTICO {diag ? '▲' : '▼'}</Text></Pressable>
+            {diag ? (
+              <ScrollView style={{ maxHeight: 170, marginTop: 4 }}>
+                <Text selectable style={s.diag}>{JSON.stringify({
+                  formato: (faixa?.url.split('?')[0].split('.').pop() || '').slice(0, 6),
+                  tipo: faixa?.tipo,
+                  legendas: legendas.map((t) => ({ id: t.id, idioma: t.language, nome: t.label })),
+                  legendaAtual: player.subtitleTrack ? { id: (player.subtitleTrack as any).id, idioma: player.subtitleTrack.language } : null,
+                  audios: audios.map((t) => ({ id: t.id, idioma: t.language, nome: t.label })),
+                  videos: ((player.availableVideoTracks || []) as any[]).map((t) => ({ id: t.id, mime: t.mimeType, w: t.size?.width, h: t.size?.height })),
+                }, null, 1)}</Text>
+              </ScrollView>
+            ) : null}
           </Pressable>
         </Pressable>
       ) : null}
@@ -458,6 +472,7 @@ function Opcao({ txt, on, onPress }: { txt: string; on: boolean; onPress: () => 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: '#000' },
   icones: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  diag: { fontFamily: 'monospace', fontSize: 10, color: COR.texto2, lineHeight: 14 },
   pularAb: { position: 'absolute', right: 22, bottom: 24, height: 38, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.95)' },
   pularAbTxt: { fontFamily: FONTE.titulo, fontSize: 12.5, color: '#0B0B0C' },
   gesto: { position: 'absolute', top: '22%', left: '50%', marginLeft: -30, width: 60, paddingVertical: 12, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', gap: 8 },
