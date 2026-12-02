@@ -4,10 +4,11 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { alternarDepois, alternarFavorito, depois, favoritos, guardarPosicao, posicoes, type Item } from '@/lib/armazem';
 import BotaoBaixar from '@/components/BotaoBaixar';
+import Trailer from '@/components/Trailer';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
 import { duracao, imgLeve, nota, restam } from '@/lib/formato';
@@ -22,6 +23,7 @@ export default function Filme() {
   const [info, setInfo] = useState<Partial<InfoFilme>>({});
   const [fav, setFav] = useState(false);
   const [naLista, setNaLista] = useState(false);
+  const [verTrailer, setVerTrailer] = useState(false);
   const [pos, setPos] = useState({ pos: 0, dur: 0 });
   const url = lista ? urlDe(lista, item) : '';
 
@@ -84,13 +86,14 @@ export default function Filme() {
               <Ionicons name={naLista ? 'checkmark' : 'add'} size={20} color="#FFF" />
             </Pressable>
             {info.trailer ? (
-              <Pressable onPress={() => Linking.openURL(info.trailer!)} style={[s.btn, { width: 42, paddingHorizontal: 0 }]} accessibilityLabel="Trailer">
+              <Pressable onPress={() => setVerTrailer(true)} style={[s.btn, { width: 42, paddingHorizontal: 0 }]} accessibilityLabel="Trailer">
                 <Ionicons name="logo-youtube" size={18} color="#FFF" />
               </Pressable>
             ) : null}
           </View>
         </ScrollView>
       </SafeAreaView>
+      <Trailer url={info.trailer} titulo={p.nome} aberto={verTrailer} onFechar={() => setVerTrailer(false)} />
     </View>
   );
 }

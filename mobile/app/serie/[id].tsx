@@ -5,8 +5,9 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconeBaixar } from '@/components/BotaoBaixar';
+import Trailer from '@/components/Trailer';
 import { baixar } from '@/lib/downloads';
 import type { Faixa } from '@/lib/fila';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,6 +32,7 @@ export default function Serie() {
   const [vis, setVis] = useState<Record<string, 1>>({});
   const [fav, setFav] = useState(false);
   const [naLista, setNaLista] = useState(false);
+  const [verTrailer, setVerTrailer] = useState(false);
   const [completados, setCompletados] = useState<Record<string, true>>({});
   const [gaveta, setGaveta] = useState(false);
 
@@ -119,7 +121,7 @@ export default function Serie() {
               <Ionicons name={naLista ? 'checkmark' : 'add'} size={19} color="#FFF" />
             </Pressable>
             {info?.trailer || tm.trailer ? (
-              <Pressable onPress={() => Linking.openURL((info?.trailer || tm.trailer)!)} style={[s.btn, s.btnIcone]} accessibilityLabel="Trailer">
+              <Pressable onPress={() => setVerTrailer(true)} style={[s.btn, s.btnIcone]} accessibilityLabel="Trailer">
                 <Ionicons name="logo-youtube" size={15} color="#FFF" />
               </Pressable>
             ) : null}
@@ -181,6 +183,7 @@ export default function Serie() {
           </Pressable>
         </Pressable>
       </Modal>
+      <Trailer url={info?.trailer || tm.trailer} titulo={p.nome} aberto={verTrailer} onFechar={() => setVerTrailer(false)} />
     </View>
   );
 }

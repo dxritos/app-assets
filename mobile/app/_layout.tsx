@@ -13,6 +13,9 @@ import AvisoAtualizacao from '@/components/AvisoAtualizacao';
 import MiniPlayer from '@/components/MiniPlayer';
 import { AppProvider } from '@/lib/contexto';
 import { iniciarDownloads } from '@/lib/downloads';
+import { prepararNotificacoes } from '@/lib/lembretes';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
 import { COR } from '@/lib/tema';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -26,6 +29,16 @@ export default function Raiz() {
   useEffect(() => {
     if (Platform.OS === 'android') NavigationBar.setVisibilityAsync('hidden').catch(() => {});
     iniciarDownloads();
+    if (Platform.OS === 'web') return;
+    prepararNotificacoes();
+    // tocou no lembrete: abre o canal no Ao vivo
+    const abrir = (r: Notifications.NotificationResponse | null) => {
+      const d = r?.notification.request.content.data as { tipo?: string; canal?: string; cat?: string } | undefined;
+      if (d?.tipo === 'lembrete' && d.canal) setTimeout(() => router.push({ pathname: '/(tabs)/aovivo', params: { canal: d.canal, cat: d.cat || '' } }), 600);
+    };
+    Notifications.getLastNotificationResponseAsync().then(abrir).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(abrir);
+    return () => sub.remove();
   }, []);
   if (!ok) return null;
   return (

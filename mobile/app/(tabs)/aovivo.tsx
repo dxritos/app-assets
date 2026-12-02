@@ -13,6 +13,7 @@ import { Carregando, Vazio, Vinheta } from '@/components/ui';
 import { alternarFavorito, favoritos, recentes, type Item } from '@/lib/armazem';
 import { agoraEProximo, epgDe, hm } from '@/lib/epg';
 import { fecharMini } from '@/lib/mini';
+import { alternarLembrete, useLembretes } from '@/lib/lembretes';
 import { tocar } from '@/lib/fila';
 import { useCatalogo } from '@/lib/useCatalogo';
 import { urlDe } from '@/lib/xtream';
@@ -37,6 +38,8 @@ export default function AoVivo() {
   const [carregandoMini, setCarregandoMini] = useState(false);
   const [erroMini, setErroMini] = useState('');
   const listaRef = useRef<FlatList<Item>>(null);
+  const lembretes = useLembretes();
+  const [avisoLembrete, setAvisoLembrete] = useState('');
   const foco = useRef(true);
 
   const player = useVideoPlayer(null, (p) => { p.muted = false; });
@@ -176,7 +179,19 @@ export default function AoVivo() {
                 <View style={s.trilho}><View style={[s.barra, { width: `${prog * 100}%` }]} /></View>
               </>
             ) : epgSel ? <Text style={s.semEpg}>Programação indisponível para este canal.</Text> : null}
-            {proximo ? <Text style={s.proximo} numberOfLines={1}>A seguir · {hm(proximo.inicio)} · {proximo.titulo}</Text> : null}
+            {proximo ? (
+              <View style={s.seguirLinha}>
+                <Text style={[s.proximo, { flex: 1, marginTop: 0 }]} numberOfLines={1}>A seguir · {hm(proximo.inicio)} · {proximo.titulo}</Text>
+                <Pressable hitSlop={8} accessibilityLabel="Lembrar quando começar" onPress={async () => {
+                  const r = await alternarLembrete({ canal: sel.id, cat: sel.cat, nomeCanal: sel.nome, titulo: proximo.titulo, inicio: proximo.inicio });
+                  setAvisoLembrete(r === true ? `Vou te avisar às ${hm(proximo.inicio - 120)}` : r === false ? 'Lembrete cancelado' : r);
+                  setTimeout(() => setAvisoLembrete(''), 3000);
+                }} style={[s.sino, lembretes.tem(sel.id, proximo.inicio) && s.sinoOn]}>
+                  <Ionicons name={lembretes.tem(sel.id, proximo.inicio) ? 'notifications' : 'notifications-outline'} size={14} color={lembretes.tem(sel.id, proximo.inicio) ? '#FFF' : COR.texto2} />
+                </Pressable>
+              </View>
+            ) : null}
+            {avisoLembrete ? <Text style={s.avisoLembrete}>{avisoLembrete}</Text> : null}
           </View>
         ) : null}
       </View>
@@ -185,6 +200,10 @@ export default function AoVivo() {
 }
 
 const s = StyleSheet.create({
+  seguirLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  sino: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
+  sinoOn: { backgroundColor: COR.roxo },
+  avisoLembrete: { fontFamily: FONTE.textoForte, fontSize: 10.5, color: COR.roxoClaro, marginTop: 4 },
   colCanais: { flex: 1.1, paddingHorizontal: 10, paddingTop: 12 },
   cab: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8, paddingHorizontal: 2 },
   cabTit: { flex: 1, fontFamily: FONTE.titulo, fontSize: 15, color: COR.texto },

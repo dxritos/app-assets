@@ -8,6 +8,7 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Categorias from '@/components/Categorias';
 import { LARGURA_LATERAL } from '@/components/Lateral';
+import { alternarLembrete, useLembretes } from '@/lib/lembretes';
 import { Carregando, Vazio, Vinheta } from '@/components/ui';
 import type { Item } from '@/lib/armazem';
 import { epgDe, hm, type Prog } from '@/lib/epg';
@@ -27,6 +28,8 @@ export default function Guia() {
   const [inicio, setInicio] = useState(() => Math.floor(Date.now() / 1000 / 1800) * 1800);
   const [foco, setFoco] = useState<{ c: Item; p: Prog } | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
+  const lembretes = useLembretes();
+  const [avisoL, setAvisoL] = useState('');
   const [, setTickReal] = useState(0);
   // a programação chega canal por canal: junta as chegadas e redesenha no máximo 2x por segundo
   const tickPend = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,8 +59,17 @@ export default function Guia() {
         <View style={{ flex: 1 }}>
           <Text style={s.rot}>GUIA DE PROGRAMAÇÃO{nomeCat ? ` · ${nomeCat.toUpperCase()}` : ''}</Text>
           <Text style={s.tit} numberOfLines={1}>{foco ? foco.p.titulo : 'Escolha um programa'}</Text>
-          <Text style={s.sub} numberOfLines={1}>{foco ? `${foco.c.nome} · ${hm(foco.p.inicio)} – ${hm(foco.p.fim)}${foco.p.inicio <= agoraS && agoraS < foco.p.fim ? ` · começou há ${Math.floor((agoraS - foco.p.inicio) / 60)} min` : foco.p.inicio > agoraS ? ` · começa em ${Math.ceil((foco.p.inicio - agoraS) / 60)} min` : ''}` : 'Toque num programa para ver; toque de novo para assistir.'}</Text>
+          <Text style={s.sub} numberOfLines={1}>{avisoL ? avisoL : foco ? `${foco.c.nome} · ${hm(foco.p.inicio)} – ${hm(foco.p.fim)}${foco.p.inicio <= agoraS && agoraS < foco.p.fim ? ` · começou há ${Math.floor((agoraS - foco.p.inicio) / 60)} min` : foco.p.inicio > agoraS ? ` · começa em ${Math.ceil((foco.p.inicio - agoraS) / 60)} min` : ''}` : 'Toque num programa para ver; toque de novo para assistir.'}</Text>
         </View>
+        {foco && foco.p.inicio > agoraS ? (
+          <Pressable onPress={async () => {
+            const r = await alternarLembrete({ canal: foco.c.id, cat: foco.c.cat, nomeCanal: foco.c.nome, titulo: foco.p.titulo, inicio: foco.p.inicio });
+            setAvisoL(r === true ? 'Lembrete criado' : r === false ? 'Lembrete cancelado' : r); setTimeout(() => setAvisoL(''), 3000);
+          }} style={[s.pilula, lembretes.tem(foco.c.id, foco.p.inicio) && { backgroundColor: COR.roxo, borderColor: COR.roxo }]}>
+            <Ionicons name={lembretes.tem(foco.c.id, foco.p.inicio) ? 'notifications' : 'notifications-outline'} size={14} color="#FFF" />
+            <Text style={[s.pilulaTxt, { color: '#FFF' }]}>{lembretes.tem(foco.c.id, foco.p.inicio) ? 'Vou avisar' : 'Me avise'}</Text>
+          </Pressable>
+        ) : null}
         <Pressable onPress={() => setEscolhendo(true)} style={s.pilula}><Ionicons name="albums-outline" size={14} color={COR.texto2} /><Text style={s.pilulaTxt} numberOfLines={1}>{nomeCat || 'Categoria'}</Text><Ionicons name="chevron-down" size={14} color={COR.texto2} /></Pressable>
         <Pressable onPress={() => setInicio((x) => x - 1800)} style={s.seta}><Ionicons name="chevron-back" size={16} color="#FFF" /></Pressable>
         <Pressable onPress={() => setInicio(Math.floor(Date.now() / 1000 / 1800) * 1800)} style={s.pilula}><Text style={s.pilulaTxt}>Agora</Text></Pressable>
