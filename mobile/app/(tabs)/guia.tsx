@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Categorias from '@/components/Categorias';
 import { LARGURA_LATERAL } from '@/components/Lateral';
 import { Carregando, Vazio, Vinheta } from '@/components/ui';
@@ -22,6 +22,7 @@ const COL_CANAL = 140;
 export default function Guia() {
   const { lista, cats, todos, carregando, erro } = useCatalogo('live');
   const { width } = useWindowDimensions();
+  const ins = useSafeAreaInsets(); // câmera/bordas do celular deitado
   const [cat, setCat] = useState<string | null>(null);
   const [inicio, setInicio] = useState(() => Math.floor(Date.now() / 1000 / 1800) * 1800);
   const [foco, setFoco] = useState<{ c: Item; p: Prog } | null>(null);
@@ -31,7 +32,7 @@ export default function Guia() {
   const catAtual = cat ?? cats[0]?.id ?? '';
   const canais = useMemo(() => todos.filter((x) => x.cat === catAtual).slice(0, 300), [todos, catAtual]);
   const nomeCat = cats.find((c) => c.id === catAtual)?.nome || '';
-  const larg = width - LARGURA_LATERAL - 24 - COL_CANAL - 8;
+  const larg = width - ins.left - ins.right - LARGURA_LATERAL - 24 - COL_CANAL - 8;
   const px = (t: number) => ((t - inicio) / JANELA) * larg;
   const agoraS = Date.now() / 1000;
 

@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { posicoes, recentes, type Posicao, type Recente } from '@/lib/armazem';
 import { useTotais } from '@/lib/contagem';
 import { useApp } from '@/lib/contexto';
@@ -23,6 +23,7 @@ const n = (x?: number) => (x == null ? '…' : x.toLocaleString('pt-BR'));
 export default function Inicio() {
   const { lista } = useApp();
   const { width } = useWindowDimensions();
+  const ins = useSafeAreaInsets(); // câmera/bordas do celular deitado
   const [rec, setRec] = useState<Recente[]>([]);
   const [pos, setPos] = useState<Record<string, Posicao>>({});
   const [ct, setCt] = useState<Conta>(null);
@@ -46,7 +47,7 @@ export default function Inicio() {
   const fundoExp = dias == null ? COR.superficie : dias <= 2 ? 'rgba(255,77,109,0.14)' : dias <= 7 ? 'rgba(255,197,51,0.12)' : COR.superficie;
 
   // grade: o card de TV ao vivo um pouco mais largo; fileira de baixo com 5 cartões
-  const area = width - 68 - 40;
+  const area = width - ins.left - ins.right - 68 - 40;
   const gap = 14;
   const wLive = Math.round((area - gap * 2) * 0.36);
   const wOutro = Math.floor((area - gap * 2 - wLive) / 2);

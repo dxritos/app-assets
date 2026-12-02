@@ -1,5 +1,6 @@
 // Tudo que o app lembra no celular (AsyncStorage). Chaves por lista quando faz sentido.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FS from 'expo-file-system/legacy';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
@@ -86,12 +87,58 @@ export async function marcarVisto(lista: number, url: string) {
 }
 
 // ---------- Cache do catálogo (6 h) ----------
+// Listas grandes (milhares de séries) passam de 2 MB: no Android isso não cabe no AsyncStorage
+// (a leitura falha e o app baixava e processava tudo de novo, travando a tela). Agora fica em arquivo,
+// e depois da primeira leitura fica na memória (trocar de aba não relê nada).
+type Guardado<T> = { em: number; v: T };
+const memoria = new Map<string, Guardado<any>>();
+const buscando = new Map<string, Promise<any>>();
+const PASTA_CACHE = FS.documentDirectory ? FS.documentDirectory + 'catalogo/' : '';
+const usaArquivo = Platform.OS !== 'web' && !!PASTA_CACHE;
+const arquivoCache = (chave: string) => PASTA_CACHE + chave.replace(/[^\w-]/g, '_') + '.json';
+
+async function lerCache<T>(chave: string): Promise<Guardado<T> | null> {
+  if (memoria.has(chave)) return memoria.get(chave)!;
+  let g: Guardado<T> | null = null;
+  if (usaArquivo) {
+    try { g = JSON.parse(await FS.readAsStringAsync(arquivoCache(chave))); } catch { g = null; }
+  } else g = await ler<Guardado<T> | null>(`c_${chave}`, null);
+  if (g) memoria.set(chave, g);
+  return g;
+}
+async function gravarCache<T>(chave: string, g: Guardado<T>) {
+  memoria.set(chave, g);
+  if (usaArquivo) {
+    try {
+      await FS.makeDirectoryAsync(PASTA_CACHE, { intermediates: true }).catch(() => {});
+      await FS.writeAsStringAsync(arquivoCache(chave), JSON.stringify(g));
+    } catch { /* sem espaço: fica só na memória */ }
+  } else await gravar(`c_${chave}`, g);
+}
+
 export async function cache<T>(chave: string, horas: number, buscar: () => Promise<T>): Promise<T> {
-  const c = await ler<{ em: number; v: T } | null>(`c_${chave}`, null);
+  const c = await lerCache<T>(chave);
   if (c && Date.now() - c.em < horas * 3600e3) return c.v;
-  const v = await buscar();
-  await gravar(`c_${chave}`, { em: Date.now(), v });
-  return v;
+  // várias telas pedindo a mesma coisa ao mesmo tempo: busca uma vez só
+  if (buscando.has(chave)) return buscando.get(chave)!;
+  const p = (async () => {
+    try {
+      const v = await buscar();
+      await gravarCache(chave, { em: Date.now(), v });
+      return v;
+    } catch (e) {
+      if (c) return c.v; // sem internet: usa o catálogo antigo
+      throw e;
+    } finally { buscando.delete(chave); }
+  })();
+  buscando.set(chave, p);
+  return p;
+}
+
+export async function limparCatalogo() {
+  memoria.clear();
+  if (usaArquivo) await FS.deleteAsync(PASTA_CACHE, { idempotent: true }).catch(() => {});
+  try { await AsyncStorage.multiRemove((await AsyncStorage.getAllKeys()).filter((x) => x.startsWith('c_'))); } catch { /* nada */ }
 }
 
 export async function preferencia<T>(nome: string, padrao: T) { return ler<T>(`pref_${nome}`, padrao); }

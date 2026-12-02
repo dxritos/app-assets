@@ -1,11 +1,10 @@
 // Filmes / Séries (deitado): categorias na lateral | busca, ordem e grade de pôsteres.
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Categorias from '@/components/Categorias';
-import { LARGURA_LATERAL } from '@/components/Lateral';
 import { Carregando, Cartaz, Vazio, Vinheta } from '@/components/ui';
 import { favoritos, gravarPreferencia, posicoes, preferencia, recentes, vistos, type Item, type Posicao } from '@/lib/armazem';
 import { useCatalogo } from '@/lib/useCatalogo';
@@ -15,12 +14,16 @@ import { COR, FONTE, RAIO } from '@/lib/tema';
 type Ordem = 'padrao' | 'az' | 'novos' | 'nota';
 const ORDENS: { id: Ordem; nome: string }[] = [{ id: 'padrao', nome: 'Padrão' }, { id: 'az', nome: 'A–Z' }, { id: 'novos', nome: 'Mais recentes' }, { id: 'nota', nome: 'Melhor nota' }];
 const CAT_W = 196;
+// sem acento e minúsculo ("dragão" acha "Dragao"); guardado para não recalcular a cada letra
+const normCache = new Map<string, string>();
+const norm = (t: string) => { let n = normCache.get(t); if (n == null) { n = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); normCache.set(t, n); } return n; };
 
 export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   const { lista, cats, todos, carregando, erro } = useCatalogo(tipo);
-  const { width } = useWindowDimensions();
+  const [area, setArea] = useState(0); // largura real da grade (medida na tela: desconta câmera/bordas)
   const [cat, setCat] = useState('todos');
   const [q, setQ] = useState('');
+  const qBusca = useDeferredValue(q); // digitar fica fluido mesmo com milhares de títulos
   const [ordem, setOrdem] = useState<Ordem>('padrao');
   const [favs, setFavs] = useState<Set<string>>(new Set());
   const [cont, setCont] = useState<string[]>([]);
@@ -50,17 +53,16 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     if (cat === 'fav') r = r.filter((x) => favs.has(x.id));
     else if (cat === 'cont') { const m = new Map(todos.map((x) => [x.id, x])); r = cont.map((id) => m.get(id)).filter(Boolean) as Item[]; }
     else if (cat !== 'todos') r = r.filter((x) => x.cat === cat);
-    const t = q.trim().toLowerCase();
-    if (t) r = r.filter((x) => x.nome.toLowerCase().includes(t));
+    const t = norm(qBusca.trim());
+    if (t) r = r.filter((x) => norm(x.nome).includes(t));
     if (ordem === 'az') r = [...r].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     if (ordem === 'novos') r = [...r].sort((a, b) => (b.adicionado || 0) - (a.adicionado || 0));
     if (ordem === 'nota') r = [...r].sort((a, b) => (b.nota || 0) - (a.nota || 0));
     return r;
-  }, [todos, cat, q, ordem, favs, cont]);
+  }, [todos, cat, qBusca, ordem, favs, cont]);
 
-  const area = width - LARGURA_LATERAL - CAT_W - 24;
-  const colunas = Math.max(4, Math.floor((area + 10) / 96));
-  const largura = Math.floor((area - 10 * (colunas - 1)) / colunas);
+  const colunas = Math.max(3, Math.floor((area + 10) / 96));
+  const largura = area ? Math.floor((area - 10 * (colunas - 1)) / colunas) : 0;
 
   const trocarOrdem = () => {
     const nova = ORDENS[(ORDENS.findIndex((o) => o.id === ordem) + 1) % ORDENS.length].id;
@@ -74,7 +76,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   return (
     <SafeAreaView edges={['top', 'right']} style={{ flex: 1, backgroundColor: COR.fundo, flexDirection: 'row' }}>
       <Categorias cats={listaCats} ativa={cat} onEscolher={(id) => { setCat(id); grade.current?.scrollToOffset({ offset: 0, animated: false }); }} largura={CAT_W} />
-      <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 12 }}>
+      <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 12 }} onLayout={(e) => setArea(Math.floor(e.nativeEvent.layout.width - 24))}>
         <View style={s.cab}>
           <Text style={s.tit} numberOfLines={1}>{titulo} <Text style={s.sub}>{itensVis.length.toLocaleString('pt-BR')} {unidade}</Text></Text>
           <View style={s.busca}>
@@ -89,6 +91,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
         </View>
         {carregando ? <Carregando texto={`Carregando ${unidade}… na primeira vez pode levar alguns segundos.`} />
           : erro ? <Vazio icone="cloud-offline-outline" texto={erro} />
+          : !area ? null
           : !itensVis.length ? <Vazio texto={q ? `Nada encontrado para "${q}".` : cat === 'fav' ? 'Nenhum favorito ainda. Toque na estrela de um título.' : cat === 'cont' ? 'O que você começar a assistir aparece aqui.' : 'Nada nesta categoria.'} />
           : (
             <FlatList
@@ -96,11 +99,12 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
               key={colunas}
               data={itensVis}
               numColumns={colunas}
-              keyExtractor={(x) => x.id}
+              keyExtractor={(x, i) => `${x.id}_${i}`}
               contentContainerStyle={{ paddingBottom: 40, gap: 12 }}
               columnWrapperStyle={{ gap: 10 }}
               initialNumToRender={colunas * 3}
               windowSize={5}
+              maxToRenderPerBatch={colunas * 2}
               removeClippedSubviews
               renderItem={({ item }) => {
                 const u = tipo === 'vod' && lista ? urlDe(lista, item) : '';

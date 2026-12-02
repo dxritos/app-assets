@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cartaz } from '@/components/ui';
 import { lerPrefs, type Item } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
@@ -18,6 +18,7 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 export default function Busca() {
   const { lista } = useApp();
   const { width } = useWindowDimensions();
+  const ins = useSafeAreaInsets(); // câmera/bordas do celular deitado
   const [q, setQ] = useState('');
   const [aba, setAba] = useState<Aba>('tudo');
   const [base, setBase] = useState<{ live: Item[]; vod: Item[]; series: Item[] }>({ live: [], vod: [], series: [] });
@@ -86,7 +87,7 @@ export default function Busca() {
                   <Text style={s.secao}>Canais <Text style={s.cont}>{res.live.length}</Text></Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {res.live.map((c) => (
-                      <Pressable key={c.id} onPress={() => abrir(c)} style={[s.canal, { width: (width - 40 - 16) / 3 }]}>
+                      <Pressable key={c.id} onPress={() => abrir(c)} style={[s.canal, { width: (width - ins.left - ins.right - 40 - 16) / 3 }]}>
                         <View style={s.logo}>{c.img ? <Image source={c.img} style={{ width: 34, height: 22 }} contentFit="contain" /> : null}</View>
                         <Text style={s.canalTxt} numberOfLines={1}>{c.nome}</Text>
                       </Pressable>

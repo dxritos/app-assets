@@ -1,5 +1,4 @@
 // Ajustes (deitado, duas colunas): listas e preferências | aparelho e sobre.
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
@@ -7,7 +6,7 @@ import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { gravarPrefs, lerPrefs, type Prefs } from '@/lib/armazem';
+import { gravarPrefs, lerPrefs, limparCatalogo, type Prefs } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
 import { SITE } from '@/lib/site';
 import { COR, FONTE, RAIO } from '@/lib/tema';
@@ -19,7 +18,7 @@ export default function Ajustes() {
   useEffect(() => { lerPrefs().then(setPrefs); }, []);
   const aviso = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
   const mudar = (k: keyof Prefs) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
-  const limparCache = async () => { await AsyncStorage.multiRemove((await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('c_'))); aviso('O catálogo será baixado de novo.'); };
+  const limparCache = async () => { await limparCatalogo(); aviso('O catálogo será baixado de novo.'); };
   const [buscando, setBuscando] = useState(false);
   const procurarAtualizacao = async () => {
     if (Platform.OS === 'web' || !Updates.isEnabled) return aviso('Atualizações só funcionam no app instalado.');
