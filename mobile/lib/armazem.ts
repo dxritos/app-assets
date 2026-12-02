@@ -1,0 +1,94 @@
+// Tudo que o app lembra no celular (AsyncStorage). Chaves por lista quando faz sentido.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+async function ler<T>(k: string, padrao: T): Promise<T> {
+  try {
+    const v = await AsyncStorage.getItem(k);
+    return v == null ? padrao : (JSON.parse(v) as T);
+  } catch {
+    return padrao;
+  }
+}
+async function gravar(k: string, v: unknown) {
+  try { await AsyncStorage.setItem(k, JSON.stringify(v)); } catch { /* sem espaço: ignora */ }
+}
+
+// ---------- Aparelho (ID no formato de MAC + senha de 6 dígitos) ----------
+export type Aparelho = { mac: string; key: string };
+export async function aparelho(): Promise<Aparelho> {
+  const salvo = await ler<Aparelho | null>('aparelho', null);
+  if (salvo) return salvo;
+  const hex = () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0').toUpperCase();
+  // 02 no começo = endereço "local" (nunca colide com MAC de TV de verdade)
+  const mac = ['02', hex(), hex(), hex(), hex(), hex()].join(':');
+  const key = String(100000 + Math.floor(Math.random() * 900000));
+  const novo = { mac, key };
+  await gravar('aparelho', novo);
+  return novo;
+}
+
+// ---------- Listas ----------
+export type Lista = { id: number; name: string; type: 'm3u' | 'xtream'; url: string; dns: string; user: string; pass: string; updatedAt?: number };
+export const lerListas = () => ler<Lista[]>('listas', []);
+export const gravarListas = (l: Lista[]) => gravar('listas', l);
+export const lerListaAtual = () => ler<number | null>('lista_atual', null);
+export const gravarListaAtual = (id: number) => gravar('lista_atual', id);
+
+// ---------- Por lista: favoritos, continuar assistindo, posição, vistos ----------
+export type Tipo = 'live' | 'vod' | 'series';
+export type Item = { id: string; tipo: Tipo; nome: string; img: string; cat?: string; ext?: string; nota?: number; adicionado?: number; num?: number };
+
+const k = (lista: number, nome: string) => `l${lista}_${nome}`;
+
+export async function favoritos(lista: number, tipo: Tipo) {
+  return ler<Item[]>(k(lista, `fav_${tipo}`), []);
+}
+export async function alternarFavorito(lista: number, it: Item) {
+  const atual = await favoritos(lista, it.tipo);
+  const tem = atual.some((x) => x.id === it.id);
+  const novo = tem ? atual.filter((x) => x.id !== it.id) : [it, ...atual].slice(0, 200);
+  await gravar(k(lista, `fav_${it.tipo}`), novo);
+  return !tem;
+}
+
+export type Recente = { item: Item; titulo: string; sub?: string; url: string; serieId?: string; temporada?: string; episodio?: string; em: number };
+export async function recentes(lista: number) {
+  return ler<Recente[]>(k(lista, 'recentes'), []);
+}
+export async function guardarRecente(lista: number, r: Recente) {
+  const chave = (x: Recente) => `${x.item.tipo}:${x.serieId || x.item.id}`;
+  const atual = (await recentes(lista)).filter((x) => chave(x) !== chave(r));
+  await gravar(k(lista, 'recentes'), [r, ...atual].slice(0, 20));
+}
+
+export type Posicao = { pos: number; dur: number };
+export async function posicoes(lista: number) {
+  return ler<Record<string, Posicao>>(k(lista, 'pos'), {});
+}
+export async function guardarPosicao(lista: number, url: string, pos: number, dur: number) {
+  const mp = await posicoes(lista);
+  if (pos < 30 || (dur > 0 && dur - pos < 90)) delete mp[url];
+  else mp[url] = { pos, dur };
+  await gravar(k(lista, 'pos'), mp);
+}
+
+export async function vistos(lista: number) {
+  return ler<Record<string, 1>>(k(lista, 'vistos'), {});
+}
+export async function marcarVisto(lista: number, url: string) {
+  const v = await vistos(lista);
+  v[url] = 1;
+  await gravar(k(lista, 'vistos'), v);
+}
+
+// ---------- Cache do catálogo (6 h) ----------
+export async function cache<T>(chave: string, horas: number, buscar: () => Promise<T>): Promise<T> {
+  const c = await ler<{ em: number; v: T } | null>(`c_${chave}`, null);
+  if (c && Date.now() - c.em < horas * 3600e3) return c.v;
+  const v = await buscar();
+  await gravar(`c_${chave}`, { em: Date.now(), v });
+  return v;
+}
+
+export async function preferencia<T>(nome: string, padrao: T) { return ler<T>(`pref_${nome}`, padrao); }
+export async function gravarPreferencia(nome: string, v: unknown) { return gravar(`pref_${nome}`, v); }

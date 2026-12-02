@@ -31,5 +31,9 @@ export async function onRequestGet({ request, env }) {
   } else {
     await d.prepare('UPDATE devices SET last_seen = ? WHERE mac = ?').bind(now(), mac).run();
   }
+  // app de celular: aparece como "Celular" no painel (sem trocar o nome que o dono deu)
+  if (q.get('kind') === 'celular') {
+    await d.prepare(`INSERT INTO device_meta (mac, kind) VALUES (?, 'celular') ON CONFLICT(mac) DO UPDATE SET kind = 'celular'`).bind(mac).run();
+  }
   return json({ mac, playlists: await listPlaylists(env, mac) });
 }

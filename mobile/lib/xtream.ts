@@ -1,0 +1,166 @@
+// Catálogo da lista: API Xtream direto do celular (sem passar pelo site). M3U simples vira "ao vivo".
+import { cache, type Item, type Lista, type Tipo } from './armazem';
+
+export type Conta = { base: string; user: string; pass: string } | null;
+export type Categoria = { id: string; nome: string };
+
+// Xtream ou link get.php de servidor Xtream (bem mais leve que baixar a M3U inteira)
+export function contaDa(l: Lista): Conta {
+  if (l.type === 'xtream' && l.dns && l.user) return { base: l.dns.replace(/\/+$/, ''), user: l.user, pass: l.pass };
+  try {
+    const u = new URL(l.url);
+    const user = u.searchParams.get('username');
+    const pass = u.searchParams.get('password');
+    if (user && pass && /get\.php$/i.test(u.pathname)) return { base: `${u.protocol}//${u.host}${u.pathname.replace(/\/get\.php$/i, '')}`, user, pass };
+  } catch { /* não é URL */ }
+  return null;
+}
+
+const api = (c: NonNullable<Conta>, acao = '') =>
+  `${c.base}/player_api.php?username=${encodeURIComponent(c.user)}&password=${encodeURIComponent(c.pass)}${acao ? '&action=' + acao : ''}`;
+
+async function json(url: string, ms = 30000) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, headers: { 'user-agent': 'NexoTV/1.0' } });
+    if (!r.ok) throw new Error(`O servidor respondeu ${r.status}`);
+    return await r.json();
+  } catch (e: any) {
+    throw new Error(e?.name === 'AbortError' ? 'O servidor da lista demorou demais para responder.' : 'Não foi possível falar com o servidor da lista.');
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+const ACAO_CAT: Record<Tipo, string> = { live: 'get_live_categories', vod: 'get_vod_categories', series: 'get_series_categories' };
+const ACAO_ITENS: Record<Tipo, string> = { live: 'get_live_streams', vod: 'get_vod_streams', series: 'get_series' };
+
+export async function conta(l: Lista) {
+  const c = contaDa(l);
+  if (!c) return null;
+  const j = await json(api(c));
+  const ui = j?.user_info || {};
+  return { exp: Number(ui.exp_date) || 0, ativas: Number(ui.active_cons) || 0, max: Number(ui.max_connections) || 0, ok: String(ui.auth) === '1' };
+}
+
+export async function categorias(l: Lista, tipo: Tipo): Promise<Categoria[]> {
+  const c = contaDa(l);
+  if (!c) return tipo === 'live' ? (await m3u(l)).cats : [];
+  return cache(`${l.id}_cat_${tipo}`, 6, async () => {
+    const j = await json(api(c, ACAO_CAT[tipo]));
+    return (Array.isArray(j) ? j : []).map((x: any) => ({ id: String(x.category_id), nome: String(x.category_name || '').trim() }));
+  });
+}
+
+export async function itens(l: Lista, tipo: Tipo): Promise<Item[]> {
+  const c = contaDa(l);
+  if (!c) return tipo === 'live' ? (await m3u(l)).itens : [];
+  return cache(`${l.id}_itens_${tipo}`, 6, async () => {
+    const j = await json(api(c, ACAO_ITENS[tipo]), 90000);
+    return (Array.isArray(j) ? j : []).map((x: any): Item => ({
+      id: String(tipo === 'series' ? x.series_id : x.stream_id),
+      tipo,
+      nome: String(x.name || '').trim(),
+      img: String((tipo === 'series' ? x.cover : x.stream_icon) || ''),
+      cat: String(x.category_id ?? ''),
+      ext: x.container_extension ? String(x.container_extension) : undefined,
+      nota: Number(x.rating) || undefined,
+      adicionado: Number(tipo === 'series' ? x.last_modified : x.added) || undefined,
+      num: Number(x.num) || undefined,
+    }));
+  });
+}
+
+export function urlDe(l: Lista, it: Item): string {
+  const c = contaDa(l);
+  if (!c) return it.id; // M3U: o id já é a URL
+  const u = `${encodeURIComponent(c.user)}/${encodeURIComponent(c.pass)}`;
+  if (it.tipo === 'live') return `${c.base}/live/${u}/${it.id}.m3u8`;
+  return `${c.base}/movie/${u}/${it.id}.${it.ext || 'mp4'}`;
+}
+
+export type Episodio = { id: string; num: string; nome: string; sinopse: string; img: string; dur: number; url: string };
+export type InfoSerie = { sinopse: string; ano: string; genero: string; capa: string; fundo: string; temporadas: { num: string; eps: Episodio[] }[] };
+
+export async function serie(l: Lista, id: string): Promise<InfoSerie> {
+  const c = contaDa(l);
+  if (!c) throw new Error('Esta lista não tem séries.');
+  const j = await json(api(c, 'get_series_info') + `&series_id=${id}`);
+  const info = j?.info || {};
+  const eps = j?.episodes || {};
+  const u = `${encodeURIComponent(c.user)}/${encodeURIComponent(c.pass)}`;
+  const temporadas = Object.keys(eps).sort((a, b) => Number(a) - Number(b)).map((num) => ({
+    num,
+    eps: (eps[num] as any[]).map((e): Episodio => ({
+      id: String(e.id),
+      num: String(e.episode_num),
+      nome: String(e.title || '').replace(/^.*S\d+\s*E\d+\s*-\s*/i, '').trim() || `Episódio ${e.episode_num}`,
+      sinopse: String(e.info?.plot || ''),
+      img: String(e.info?.movie_image || ''),
+      dur: Number(e.info?.duration_secs) || 0,
+      url: `${c.base}/series/${u}/${e.id}.${e.container_extension || 'mp4'}`,
+    })),
+  })).filter((t) => t.eps.length);
+  const fundo = Array.isArray(info.backdrop_path) ? String(info.backdrop_path[0] || '') : '';
+  return { sinopse: String(info.plot || ''), ano: String(info.releaseDate || info.release_date || '').slice(0, 4), genero: String(info.genre || ''), capa: String(info.cover || ''), fundo, temporadas };
+}
+
+export type InfoFilme = { sinopse: string; ano: string; duracao: number; nota: number; genero: string; direcao: string; elenco: string; capa: string; fundo: string };
+export async function filme(l: Lista, id: string): Promise<InfoFilme | null> {
+  const c = contaDa(l);
+  if (!c) return null;
+  try {
+    const j = await json(api(c, 'get_vod_info') + `&vod_id=${id}`, 20000);
+    const i = j?.info || {};
+    return {
+      sinopse: String(i.plot || ''), ano: String(i.releasedate || '').slice(0, 4), duracao: Number(i.duration_secs) || hms(String(i.duration || '')),
+      nota: Number(i.rating) || 0, genero: String(i.genre || ''), direcao: String(i.director || ''), elenco: String(i.cast || ''),
+      capa: String(i.movie_image || ''), fundo: Array.isArray(i.backdrop_path) ? String(i.backdrop_path[0] || '') : '',
+    };
+  } catch { return null; }
+}
+
+export type Programa = { titulo: string; inicio: number; fim: number };
+export async function agora(l: Lista, streamId: string): Promise<Programa[]> {
+  const c = contaDa(l);
+  if (!c) return [];
+  try {
+    const j = await json(api(c, 'get_short_epg') + `&stream_id=${streamId}&limit=3`, 10000);
+    const b64 = (s: string) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } };
+    return (j?.epg_listings || []).map((e: any) => ({ titulo: b64(String(e.title || '')), inicio: Number(e.start_timestamp), fim: Number(e.stop_timestamp) }));
+  } catch { return []; }
+}
+
+// ---------- M3U simples ----------
+async function m3u(l: Lista): Promise<{ cats: Categoria[]; itens: Item[] }> {
+  return cache(`${l.id}_m3u`, 6, async () => {
+    const r = await fetch(l.url);
+    const txt = await r.text();
+    const cats = new Map<string, string>();
+    const out: Item[] = [];
+    let atual: { nome: string; img: string; grupo: string } | null = null;
+    for (const linha of txt.split(/\r?\n/)) {
+      if (linha.startsWith('#EXTINF')) {
+        const img = /tvg-logo="([^"]*)"/.exec(linha)?.[1] || '';
+        const grupo = /group-title="([^"]*)"/.exec(linha)?.[1] || 'Outros';
+        atual = { nome: linha.split(',').slice(1).join(',').trim(), img, grupo };
+      } else if (atual && linha && !linha.startsWith('#')) {
+        if (!cats.has(atual.grupo)) cats.set(atual.grupo, String(cats.size + 1));
+        out.push({ id: linha.trim(), tipo: 'live', nome: atual.nome, img: atual.img, cat: cats.get(atual.grupo) });
+        atual = null;
+      }
+    }
+    return { cats: [...cats].map(([nome, id]) => ({ id, nome })), itens: out };
+  });
+}
+
+// Conteúdo adulto: nunca aparece sem querer
+export const adulto = (nome: string) => /(\+18|adult|xxx|porn|hot\b|sexy|er[oó]tic)/i.test(nome);
+
+// "01:58:00" -> segundos
+function hms(t: string) {
+  const p = t.split(':').map(Number);
+  if (p.length !== 3 || p.some(isNaN)) return 0;
+  return p[0] * 3600 + p[1] * 60 + p[2];
+}

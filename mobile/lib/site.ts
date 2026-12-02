@@ -1,0 +1,45 @@
+// Conversa com o site do NexoTV (mesmo servidor da TV e do painel).
+import { aparelho, type Lista } from './armazem';
+
+export const SITE = 'https://nexotv.farias.app.br';
+
+async function getJson(caminho: string) {
+  let r: Response;
+  try { r = await fetch(SITE + caminho, { headers: { 'user-agent': 'NexoTV-Android' } }); }
+  catch { throw new Error('Sem conexão com o servidor do NexoTV. Confira a internet.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Erro ${r.status}`);
+  return j;
+}
+async function postJson(caminho: string, corpo: unknown) {
+  const r = await fetch(SITE + caminho, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  if (!r.ok) throw new Error(`Erro ${r.status}`);
+}
+
+// Registra o celular no 1º acesso e devolve as listas dele
+export async function buscarListas(): Promise<Lista[]> {
+  const a = await aparelho();
+  const j = await getJson(`/api/device?mac=${encodeURIComponent(a.mac)}&key=${a.key}&kind=celular`);
+  return j.playlists || [];
+}
+
+export type Meta = { found: boolean; title?: string; overview?: string; rating?: number; year?: string; runtime?: number; genres?: string; poster?: string; backdrop?: string };
+export type Temporada = { found: boolean; episodes?: { n: number; name: string; overview: string; runtime: number; still: string }[] };
+
+export async function meta(tipo: 'movie' | 'tv', titulo: string): Promise<Meta> {
+  const a = await aparelho();
+  try { return await getJson(`/api/meta?mac=${encodeURIComponent(a.mac)}&key=${a.key}&type=${tipo}&title=${encodeURIComponent(titulo)}`); }
+  catch { return { found: false }; }
+}
+export async function metaTemporada(titulo: string, temporada: string): Promise<Temporada> {
+  const a = await aparelho();
+  try { return await getJson(`/api/meta?mac=${encodeURIComponent(a.mac)}&key=${a.key}&type=tv&season=${temporada}&title=${encodeURIComponent(titulo)}`); }
+  catch { return { found: false }; }
+}
+
+// "Sinal de vida" para o painel (online / o que está tocando)
+export type Tocando = { k: 'live' | 'vod' | 'episode'; t: string; s?: string; pos?: number; dur?: number; paused?: boolean } | null;
+export async function status(tela: string, tocando: Tocando) {
+  const a = await aparelho();
+  postJson('/api/status', { mac: a.mac, key: a.key, screen: tela, playing: tocando, version: 'android', kind: 'celular' }).catch(() => {});
+}

@@ -1,0 +1,122 @@
+// Peças visuais reaproveitadas (mesmo estilo da TV: escuro, roxo, arredondado).
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { COR, ESPACO, FONTE, RAIO } from '@/lib/tema';
+
+export function Titulo({ children, style }: { children: ReactNode; style?: any }) {
+  return <Text style={[s.titulo, style]} numberOfLines={2}>{children}</Text>;
+}
+export function Rotulo({ children, cor = COR.roxoClaro }: { children: ReactNode; cor?: string }) {
+  return <Text style={[s.rotulo, { color: cor }]}>{children}</Text>;
+}
+export function Mudo({ children, linhas, style }: { children: ReactNode; linhas?: number; style?: any }) {
+  return <Text style={[s.mudo, style]} numberOfLines={linhas}>{children}</Text>;
+}
+
+export function Botao({ texto, icone, onPress, claro, style }: { texto: string; icone?: keyof typeof Ionicons.glyphMap; onPress: () => void; claro?: boolean; style?: ViewStyle }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [s.botao, claro ? s.botaoClaro : s.botaoEscuro, pressed && { opacity: 0.8 }, style]}>
+      {icone ? <Ionicons name={icone} size={20} color={claro ? '#0B0B0C' : '#FFF'} /> : null}
+      <Text style={[s.botaoTxt, { color: claro ? '#0B0B0C' : '#FFF' }]}>{texto}</Text>
+    </Pressable>
+  );
+}
+
+export function Carregando({ texto }: { texto?: string }) {
+  return (
+    <View style={s.centro}>
+      <ActivityIndicator color={COR.roxoClaro} size="large" />
+      {texto ? <Mudo style={{ marginTop: ESPACO.md, textAlign: 'center' }}>{texto}</Mudo> : null}
+    </View>
+  );
+}
+export function Vazio({ icone = 'film-outline', texto, acao }: { icone?: keyof typeof Ionicons.glyphMap; texto: string; acao?: ReactNode }) {
+  return (
+    <View style={s.centro}>
+      <Ionicons name={icone} size={44} color={COR.apagado} />
+      <Mudo style={{ marginTop: ESPACO.md, textAlign: 'center', maxWidth: 300 }}>{texto}</Mudo>
+      {acao}
+    </View>
+  );
+}
+
+export function Busca({ valor, onChange, placeholder }: { valor: string; onChange: (t: string) => void; placeholder: string }) {
+  return (
+    <View style={s.busca}>
+      <Ionicons name="search" size={18} color={COR.mudo} />
+      <TextInput value={valor} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={COR.mudo} style={s.buscaTxt} returnKeyType="search" autoCorrect={false} />
+      {valor ? <Pressable onPress={() => onChange('')} hitSlop={10}><Ionicons name="close-circle" size={18} color={COR.mudo} /></Pressable> : null}
+    </View>
+  );
+}
+
+export type Chip = { id: string; nome: string; icone?: keyof typeof Ionicons.glyphMap };
+export function Chips({ itens, ativo, onPress }: { itens: Chip[]; ativo: string; onPress: (id: string) => void }) {
+  return (
+    <FlatList
+      horizontal showsHorizontalScrollIndicator={false} data={itens} keyExtractor={(c) => c.id}
+      contentContainerStyle={{ paddingHorizontal: ESPACO.lg, gap: ESPACO.sm }} style={{ flexGrow: 0 }}
+      renderItem={({ item }) => {
+        const on = item.id === ativo;
+        return (
+          <Pressable onPress={() => onPress(item.id)} style={[s.chip, on && s.chipOn]}>
+            {item.icone ? <Ionicons name={item.icone} size={15} color={on ? '#FFF' : COR.texto2} /> : null}
+            <Text style={[s.chipTxt, on && { color: '#FFF' }]} numberOfLines={1}>{item.nome}</Text>
+          </Pressable>
+        );
+      }}
+    />
+  );
+}
+
+// Pôster 2:3 com selos (favorito, assistido, progresso)
+export function Cartaz({ img, nome, largura, onPress, visto, progresso, favorito }: { img: string; nome: string; largura: number; onPress: () => void; visto?: boolean; progresso?: number; favorito?: boolean }) {
+  const alt = largura * 1.5;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [{ width: largura }, pressed && { opacity: 0.75 }]}>
+      <View style={[s.cartaz, { width: largura, height: alt }]}>
+        {img ? <Image source={img} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={img} /> : <Ionicons name="film-outline" size={28} color={COR.apagado} />}
+        {visto ? <View style={s.vistoMask}><Text style={s.vistoTxt}>Assistido</Text></View> : null}
+        {favorito ? <Ionicons name="star" size={16} color={COR.amarelo} style={s.fav} /> : null}
+        {!visto && progresso ? (
+          <View style={s.trilho}><View style={[s.barra, { width: `${Math.min(100, progresso * 100)}%` }]} /></View>
+        ) : null}
+      </View>
+      <Text style={s.cartazNome} numberOfLines={1}>{nome}</Text>
+    </Pressable>
+  );
+}
+
+export function Vinheta({ altura = 120, style }: { altura?: number; style?: ViewStyle }) {
+  return <LinearGradient pointerEvents="none" colors={['rgba(8,9,13,0)', 'rgba(8,9,13,0.85)']} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: altura }, style]} />;
+}
+
+export function Logo({ altura = 30 }: { altura?: number }) {
+  return <Image source={require('../assets/logo.png')} style={{ height: altura, width: altura * 2.97 }} contentFit="contain" />;
+}
+
+const s = StyleSheet.create({
+  titulo: { fontFamily: FONTE.titulo, fontSize: 26, color: COR.texto, lineHeight: 32 },
+  rotulo: { fontFamily: FONTE.titulo, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
+  mudo: { fontFamily: FONTE.texto, fontSize: 14, color: COR.mudo, lineHeight: 20 },
+  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: ESPACO.xxl },
+  botao: { height: 50, borderRadius: RAIO.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ESPACO.sm, paddingHorizontal: ESPACO.xl },
+  botaoClaro: { backgroundColor: '#FFF' },
+  botaoEscuro: { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  botaoTxt: { fontFamily: FONTE.titulo, fontSize: 16 },
+  busca: { marginHorizontal: ESPACO.lg, height: 46, borderRadius: RAIO.md, backgroundColor: COR.superficie, borderWidth: 1, borderColor: COR.borda, flexDirection: 'row', alignItems: 'center', paddingHorizontal: ESPACO.md, gap: ESPACO.sm },
+  buscaTxt: { flex: 1, color: COR.texto, fontFamily: FONTE.texto, fontSize: 15 },
+  chip: { height: 36, borderRadius: RAIO.pilula, paddingHorizontal: ESPACO.lg, backgroundColor: COR.superficie, borderWidth: 1, borderColor: COR.borda, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 220 },
+  chipOn: { backgroundColor: COR.roxo, borderColor: COR.roxoClaro },
+  chipTxt: { fontFamily: FONTE.textoForte, fontSize: 14, color: COR.texto2 },
+  cartaz: { borderRadius: RAIO.md, overflow: 'hidden', backgroundColor: COR.superficie2, alignItems: 'center', justifyContent: 'center' },
+  cartazNome: { fontFamily: FONTE.texto, fontSize: 13, color: COR.texto2, marginTop: 6 },
+  vistoMask: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+  vistoTxt: { fontFamily: FONTE.titulo, color: '#FFF', fontSize: 14 },
+  fav: { position: 'absolute', top: 8, right: 8 },
+  trilho: { position: 'absolute', left: 8, right: 8, bottom: 8, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+  barra: { height: 4, backgroundColor: COR.vermelho },
+});

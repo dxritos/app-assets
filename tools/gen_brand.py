@@ -66,3 +66,19 @@ for name, size in [('favicon.png', 64), ('icon-192.png', 192)]:
     can.alpha_composite(m, ((size - m.width) // 2, (size - m.height) // 2))
     can.save(os.path.join(SITE, name), optimize=True)
 print('ok')
+
+# App Android (mobile/assets): ícone, ícone adaptativo e abertura
+MOB = os.path.join(ROOT, 'mobile', 'assets')
+os.makedirs(MOB, exist_ok=True)
+def com_marca(W, frac, fundo=True):
+    base = background(W, W).convert('RGBA') if fundo else Image.new('RGBA', (W, W), (0, 0, 0, 0))
+    m = mark.copy()
+    m.thumbnail((int(W * frac), int(W * frac)), Image.LANCZOS)
+    base.alpha_composite(m, ((W - m.width) // 2, (W - m.height) // 2))
+    return base
+com_marca(1024, 0.62).save(os.path.join(MOB, 'icon.png'), optimize=True)
+com_marca(1024, 0.46, fundo=False).save(os.path.join(MOB, 'adaptive-foreground.png'), optimize=True)
+lw = 900
+fit_h(logo, round(lw / RATIO)).save(os.path.join(MOB, 'splash.png'), optimize=True)
+fit_h(logo, 120).save(os.path.join(MOB, 'logo.png'), optimize=True)
+print('mobile ok')
