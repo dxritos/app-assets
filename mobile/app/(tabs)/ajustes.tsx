@@ -9,7 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { gravarPrefs, lerPrefs, limparCatalogo, type Prefs } from '@/lib/armazem';
 import { esquecerCompletos } from '@/lib/xtream';
 import { garantirPermissao } from '@/lib/lembretes';
-import { fazerBackup, ultimoBackup } from '@/lib/nuvem';
+import { estadoBackup, fazerBackup } from '@/lib/nuvem';
+import { bloquear, criarPin, pedirPin, removerPin, temPin } from '@/lib/pin';
 import { router } from 'expo-router';
 import { useApp } from '@/lib/contexto';
 import { SITE } from '@/lib/site';
@@ -21,20 +22,23 @@ export default function Ajustes() {
   const [msg, setMsg] = useState('');
   useEffect(() => { lerPrefs().then(setPrefs); }, []);
   const aviso = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
-  const mudar = (k: 'autoProximo' | 'ocultarAdulto' | 'avisarEpisodios') => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
+  const mudar = async (k: 'autoProximo' | 'ocultarAdulto' | 'avisarEpisodios') => {
+    // mostrar conteúdo adulto pede o PIN (se tiver)
+    if (k === 'ocultarAdulto' && prefs.ocultarAdulto && !(await pedirPin('PIN para mostrar conteúdo adulto'))) return; const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
   const definir = <K extends keyof Prefs>(k: K, v: Prefs[K]) => { const n = { ...prefs, [k]: v }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
   const limparCache = async () => { esquecerCompletos(); await limparCatalogo(); aviso('O catálogo será baixado de novo.'); };
   const [buscando, setBuscando] = useState(false);
-  const [ultimo, setUltimo] = useState(0);
+  const [comPin, setComPin] = useState(false);
+  useEffect(() => { temPin().then(setComPin); }, []);
+  const [estado, setEstado] = useState<'ok' | 'pendente' | 'nunca' | ''>('');
   const [salvando, setSalvando] = useState(false);
-  useEffect(() => { ultimoBackup().then(setUltimo); }, []);
+  useEffect(() => { estadoBackup().then(setEstado).catch(() => setEstado('')); }, []);
   const backupAgora = async () => {
     setSalvando(true);
     const r = await fazerBackup(true);
     setSalvando(false);
-    if (r.ok) { setUltimo(Date.now()); aviso('Backup salvo no site.'); } else aviso(r.msg || 'Não deu para salvar agora.');
+    if (r.ok) { setEstado('ok'); aviso('Backup salvo no site.'); } else aviso(r.msg || 'Não deu para salvar agora.');
   };
-  const quandoBackup = ultimo ? new Date(ultimo).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca';
   const procurarAtualizacao = async () => {
     if (Platform.OS === 'web' || !Updates.isEnabled) return aviso('Atualizações só funcionam no app instalado.');
     setBuscando(true);
@@ -73,6 +77,18 @@ export default function Ajustes() {
             <View style={s.grupo}>
               <Chave txt="Tocar o próximo episódio sozinho" on={prefs.autoProximo} onPress={() => mudar('autoProximo')} />
               <Chave txt="Ocultar categorias adultas" on={prefs.ocultarAdulto} onPress={() => mudar('ocultarAdulto')} div />
+              <View style={[s.linha, s.div]}>
+                <Ionicons name={comPin ? 'lock-closed' : 'lock-open-outline'} size={16} color={comPin ? COR.roxoClaro : COR.texto2} />
+                <View style={{ flex: 1 }}><Text style={s.nome}>PIN do conteúdo adulto</Text><Text style={s.sub}>{comPin ? 'Categorias adultas abrem só com o PIN' : 'Sem PIN: quem pegar o celular vê tudo'}</Text></View>
+                {comPin ? (
+                  <>
+                    <Pressable onPress={async () => { if (await pedirPin('PIN atual')) { if (await criarPin()) aviso('PIN trocado.'); } }} style={s.opc}><Text style={s.opcTxt}>Trocar</Text></Pressable>
+                    <Pressable onPress={async () => { if (await pedirPin('PIN para remover')) { await removerPin(); setComPin(false); aviso('PIN removido.'); } }} style={s.opc}><Text style={s.opcTxt}>Remover</Text></Pressable>
+                  </>
+                ) : (
+                  <Pressable onPress={async () => { if (await criarPin()) { setComPin(true); bloquear(); aviso('PIN criado.'); } }} style={[s.opc, s.opcOn]}><Text style={[s.opcTxt, { color: '#FFF' }]}>Criar PIN</Text></Pressable>
+                )}
+              </View>
               <Chave txt="Avisar episódio novo das séries favoritas" on={prefs.avisarEpisodios} onPress={() => { if (!prefs.avisarEpisodios) garantirPermissao(); mudar('avisarEpisodios'); }} div />
             </View>
             <Text style={s.secao}>ÁUDIO E LEGENDA PADRÃO</Text>
@@ -98,7 +114,10 @@ export default function Ajustes() {
             <View style={s.grupo}>
               <Pressable onPress={backupAgora} disabled={salvando} style={s.linha}>
                 <Ionicons name="cloud-upload-outline" size={16} color={COR.texto2} />
-                <View style={{ flex: 1 }}><Text style={s.nome}>{salvando ? 'Salvando…' : 'Fazer backup agora'}</Text><Text style={s.sub}>Histórico, favoritos e preferências · último: {quandoBackup}</Text></View>
+                <View style={{ flex: 1 }}><Text style={s.nome}>{salvando ? 'Salvando…' : 'Fazer backup agora'}</Text><Text style={s.sub}>Histórico, favoritos e preferências</Text></View>
+                {salvando ? null : estado === 'ok' ? <Ionicons name="checkmark-circle" size={22} color={COR.verde} accessibilityLabel="Backup em dia" />
+                  : estado === 'pendente' ? <Ionicons name="sync-circle" size={22} color={COR.amarelo} accessibilityLabel="Backup desatualizado" />
+                  : estado === 'nunca' ? <Ionicons name="close-circle" size={22} color="#FF6B6B" accessibilityLabel="Sem backup" /> : null}
               </Pressable>
               <Pressable onPress={() => router.push({ pathname: '/ativar', params: { trazer: '1' } })} style={[s.linha, s.div]}>
                 <Ionicons name="phone-portrait-outline" size={16} color={COR.texto2} />

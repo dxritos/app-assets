@@ -76,7 +76,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     { id: 'fav', nome: 'Favoritos', total: favItens.length },
     { id: 'cont', nome: 'Continuar assistindo', total: contItens.length },
     { id: 'depois', nome: 'Assistir depois', total: depoisItens.length },
-    ...cats.map((c) => ({ id: c.id, nome: c.nome, total: todos ? contagem.get(c.id) || 0 : undefined })),
+    ...cats.map((c) => ({ id: c.id, nome: c.nome, bloqueada: c.bloqueada, total: c.bloqueada ? undefined : todos ? contagem.get(c.id) || 0 : undefined })),
   ], [cats, todos, favItens.length, contItens.length, depoisItens.length, contagem, tipo]);
 
   // índice por categoria (montado uma vez): trocar de categoria não percorre o catálogo inteiro

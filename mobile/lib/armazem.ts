@@ -183,7 +183,8 @@ const PREFS_PADRAO: Prefs = { autoProximo: true, ocultarAdulto: true, audio: 'pt
 export const lerPrefs = async () => ({ ...PREFS_PADRAO, ...(await ler<Partial<Prefs>>('prefs', {})) });
 // telas já abertas recarregam quando uma preferência muda (ex.: mostrar conteúdo adulto)
 const ouvPrefs = new Set<() => void>();
-export const gravarPrefs = async (p: Prefs) => { await gravar('prefs', p); ouvPrefs.forEach((f) => f()); };
+export const avisarPrefs = () => ouvPrefs.forEach((f) => f());
+export const gravarPrefs = async (p: Prefs) => { await gravar('prefs', p); avisarPrefs(); };
 export function useVersaoPrefs() {
   const [v, setV] = useState(0);
   useEffect(() => { const f = () => setV((x) => x + 1); ouvPrefs.add(f); return () => { ouvPrefs.delete(f); }; }, []);

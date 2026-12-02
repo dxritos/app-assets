@@ -76,7 +76,7 @@ export default function AoVivo() {
     { id: 'todos', nome: 'Todos os canais', total: todos.length },
     { id: 'fav', nome: 'Favoritos', total: favs.size },
     { id: 'vistos', nome: 'Assistidos', total: vistos.length },
-    ...cats.map((c) => ({ id: c.id, nome: c.nome, total: contagem.get(c.id) || 0 })),
+    ...cats.map((c) => ({ id: c.id, nome: c.nome, bloqueada: c.bloqueada, total: c.bloqueada ? undefined : contagem.get(c.id) || 0 })),
   ], [cats, todos.length, favs.size, vistos.length, contagem]);
 
   const canais = useMemo(() => {

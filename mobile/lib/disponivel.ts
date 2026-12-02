@@ -1,5 +1,6 @@
 // Para cada título do histórico visto em OUTRA lista: existe na lista atual? (procura pelo nome)
 // O catálogo é montado aos poucos, sem travar a tela.
+import { esconderAdulto } from './pin';
 import { useEffect, useState } from 'react';
 import { InteractionManager } from 'react-native';
 import { lerPrefs, type Item, type Lista, type Tipo } from './armazem';
@@ -18,7 +19,7 @@ export function useDisponiveis(lista: Lista | null, recs: RecenteG[]) {
     if (!lista || !pendentes.length) { setAchados({}); return; }
     let vivo = true;
     const t = InteractionManager.runAfterInteractions(async () => {
-      const oc = (await lerPrefs()).ocultarAdulto;
+      const oc = await esconderAdulto();
       const tipos = new Set<Tipo>(pendentes.map((r) => r.item.tipo));
       const indice = new Map<string, Item>();
       for (const tipo of tipos) {

@@ -1,5 +1,6 @@
 // Fileiras da Início: adicionados recentemente, mais bem avaliados e "Porque você assistiu X" (TMDB).
 // O catálogo é montado aos poucos em segundo plano (sem travar) e só no Wi-Fi, para não gastar dados móveis.
+import { esconderAdulto } from './pin';
 import * as Network from 'expo-network';
 import { useEffect, useState } from 'react';
 import { InteractionManager, Platform } from 'react-native';
@@ -25,7 +26,7 @@ export function useVitrine(lista: Lista | null, rec: Recente[]) {
     let vivo = true;
     const t = setTimeout(() => InteractionManager.runAfterInteractions(async () => {
       try {
-        const oc = (await lerPrefs()).ocultarAdulto;
+        const oc = await esconderAdulto();
         const pegar = async (tipo: 'vod' | 'series') => {
           const m = completoNaMemoria(lista, tipo);
           if (m) return m;

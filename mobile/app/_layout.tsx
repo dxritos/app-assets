@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AvisoAtualizacao from '@/components/AvisoAtualizacao';
 import MiniPlayer from '@/components/MiniPlayer';
+import PinModal from '@/components/PinModal';
 import { AppProvider } from '@/lib/contexto';
 import { iniciarDownloads } from '@/lib/downloads';
 import { prepararNotificacoes } from '@/lib/lembretes';
@@ -74,6 +75,7 @@ export default function Raiz() {
             </Stack>
             {Platform.OS === 'android' ? <Atalhos /> : null}
             <MiniPlayer />
+            <PinModal />
             <AvisoAtualizacao />
           </ThemeProvider>
         </AppProvider>

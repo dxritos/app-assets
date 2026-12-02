@@ -21,7 +21,7 @@ import { tocar } from '@/lib/fila';
 import { restam } from '@/lib/formato';
 import { dataCurta, frase, hora, saudacao } from '@/lib/frases';
 import { status } from '@/lib/site';
-import { conta } from '@/lib/xtream';
+import { conta, contaDa } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
 type Conta = { exp: number; ativas: number; max: number; ok: boolean } | null;
@@ -36,9 +36,9 @@ export default function Inicio() {
   const [pos, setPos] = useState<Record<string, Posicao>>({});
   const [ct, setCt] = useState<Conta>(null);
   const [agora, setAgora] = useState(new Date());
-  const [info, setInfo] = useState(false);
   const [txt, setTxt] = useState(frase());
-  const tot = useTotais(lista);
+  const [info, setInfo] = useState(false);
+  const tot = useTotais(lista, info);
   const [dep, setDep] = useState<Item[]>([]);
   const [ctErro, setCtErro] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -218,9 +218,9 @@ export default function Inicio() {
               <Campo k="Vence em" v={ct?.exp ? new Date(ct.exp * 1000).toLocaleDateString('pt-BR') : ct ? 'Sem vencimento' : '…'} cor={corExp} />
               <Campo k="Faltam" v={dias == null ? '—' : dias <= 0 ? 'Vence hoje' : dias === 1 ? '1 dia' : `${dias} dias`} cor={corExp} />
               <Campo k="Servidor" v={servidor(lista)} />
-              <Campo k="Usuário" v={lista?.type === 'xtream' ? lista.user : '—'} />
+              <Campo k="Usuário" v={contaDa(lista!)?.user || '—'} />
               <Campo k="Conexões" v={ct ? `${ct.ativas} de ${ct.max || '∞'}` : '…'} />
-              <Campo k="Tipo" v={lista?.type === 'xtream' ? 'Xtream Codes' : 'M3U'} />
+              <Campo k="Tipo" v={lista?.type === 'xtream' ? 'Xtream Codes' : contaDa(lista!) ? 'M3U (Xtream)' : 'M3U'} />
             </View>
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
               {[[tot.live, 'canais'], [tot.vod, 'filmes'], [tot.series, 'séries']].map(([v, t]) => (

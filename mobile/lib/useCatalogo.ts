@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { lerPrefs, useVersaoPrefs, type Item, type Tipo } from './armazem';
+import { useVersaoPrefs, type Item, type Tipo } from './armazem';
+import { estadoAdulto } from './pin';
+
+export type CategoriaV = Categoria & { bloqueada?: boolean };
 import { useApp } from './contexto';
 import { adulto, catalogoCompleto, categorias, completoNaMemoria, itens, itensDaCategoria, type Categoria } from './xtream';
 
 // Categorias + itens da seção (com cache de 6 h). Conteúdo adulto fica de fora.
 export function useCatalogo(tipo: Tipo) {
   const { lista } = useApp();
-  const [cats, setCats] = useState<Categoria[]>([]);
+  const [cats, setCats] = useState<CategoriaV[]>([]);
   const [todos, setTodos] = useState<Item[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -19,10 +22,13 @@ export function useCatalogo(tipo: Tipo) {
     setErro('');
     (async () => {
       try {
-        const ocultar = (await lerPrefs()).ocultarAdulto;
-        const c = (await categorias(lista, tipo)).filter((x) => !ocultar || !adulto(x.nome));
+        // adulto: oculto = some; bloqueado (tem PIN) = categoria com cadeado e fora de "Todos"
+        const est = await estadoAdulto();
+        const ocultar = est !== 'livre';
+        const todasC: CategoriaV[] = (await categorias(lista, tipo)).filter((x) => est !== 'oculto' || !adulto(x.nome)).map((x) => ({ ...x, bloqueada: est === 'bloqueado' && adulto(x.nome) }));
         if (!vivo) return;
-        setCats(c);
+        setCats(todasC);
+        const c = todasC.filter((x) => !x.bloqueada);
         const ok = new Set(c.map((x) => x.id));
         // montado por categoria, com pausas: a tela não congela enquanto chega (listas com milhares de canais)
         const it = (await catalogoCompleto(lista, tipo, c)).filter((x) => (!x.cat || ok.has(x.cat)) && (!ocultar || !adulto(x.nome)));
@@ -43,7 +49,7 @@ export function useCatalogo(tipo: Tipo) {
 // sob demanda. "Todos" é montado categoria por categoria (sem travar a tela) e fica na memória.
 export function useCatalogoLeve(tipo: Tipo) {
   const { lista } = useApp();
-  const [cats, setCats] = useState<Categoria[]>([]);
+  const [cats, setCats] = useState<CategoriaV[]>([]);
   const [todos, setTodos] = useState<Item[] | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [carregandoTodos, setCarregandoTodos] = useState(false);
@@ -59,12 +65,13 @@ export function useCatalogoLeve(tipo: Tipo) {
     setCarregando(true); setErro(''); setTodos(null);
     (async () => {
       try {
-        const oc = (await lerPrefs()).ocultarAdulto;
-        const c = (await categorias(lista, tipo)).filter((x) => !oc || !adulto(x.nome));
+        const est = await estadoAdulto();
+        const oc = est !== 'livre';
+        const c: CategoriaV[] = (await categorias(lista, tipo)).filter((x) => est !== 'oculto' || !adulto(x.nome)).map((x) => ({ ...x, bloqueada: est === 'bloqueado' && adulto(x.nome) }));
         if (!vivo) return;
         setOcultar(oc); setCats(c);
         const m = completoNaMemoria(lista, tipo);
-        if (m) { const ok = new Set(c.map((x) => x.id)); setTodos(filtrar(m.filter((x) => ok.has(x.cat || '')), oc)); }
+        if (m) { const ok = new Set(c.filter((x) => !x.bloqueada).map((x) => x.id)); setTodos(filtrar(m.filter((x) => ok.has(x.cat || '')), oc)); }
       } catch (e: any) {
         if (vivo) setErro(e.message || 'Não foi possível carregar.');
       } finally {
@@ -79,7 +86,7 @@ export function useCatalogoLeve(tipo: Tipo) {
     setCarregandoTodos(true);
     try {
       let ultimo = 0;
-      const it = await catalogoCompleto(lista, tipo, cats, (feitas, total) => {
+      const it = await catalogoCompleto(lista, tipo, cats.filter((x) => !x.bloqueada), (feitas, total) => {
         const agora = Date.now();
         if (agora - ultimo > 300 || feitas === total) { ultimo = agora; setProgresso({ feitas, total }); }
       });

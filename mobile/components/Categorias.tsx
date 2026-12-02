@@ -4,9 +4,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Vinheta } from '@/components/ui';
+import { pedirPin } from '@/lib/pin';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
-export type Cat = { id: string; nome: string; total?: number };
+export type Cat = { id: string; nome: string; total?: number; bloqueada?: boolean };
 
 export default function Categorias({ cats, ativa, onEscolher, largura = 200 }: { cats: Cat[]; ativa: string; onEscolher: (id: string) => void; largura?: number }) {
   const [q, setQ] = useState('');
@@ -29,11 +30,11 @@ export default function Categorias({ cats, ativa, onEscolher, largura = 200 }: {
           const conteudo = (
             <>
               <Text style={[s.nome, on && s.nomeOn]} numberOfLines={1}>{c.nome}</Text>
-              {c.total != null ? <Text style={[s.total, on && { color: '#E6E0FF' }]}>{c.total.toLocaleString('pt-BR')}</Text> : null}
+              {c.bloqueada ? <Ionicons name="lock-closed" size={13} color={on ? '#E6E0FF' : COR.apagado} /> : c.total != null ? <Text style={[s.total, on && { color: '#E6E0FF' }]}>{c.total.toLocaleString('pt-BR')}</Text> : null}
             </>
           );
           return (
-            <Pressable onPress={() => onEscolher(c.id)}>
+            <Pressable onPress={async () => { if (c.bloqueada && !(await pedirPin(`Abrir “${c.nome}”`))) return; onEscolher(c.id); }}>
               {on ? <LinearGradient colors={['#8F73FF', '#5E3FE6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.item}>{conteudo}</LinearGradient> : <View style={s.item}>{conteudo}</View>}
             </Pressable>
           );

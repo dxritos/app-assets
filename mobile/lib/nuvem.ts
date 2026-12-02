@@ -7,7 +7,7 @@ import { aparelho, lerListaAtual, lerListas, type Lista } from './armazem';
 import { SITE } from './site';
 
 const POR_LISTA = ['fav_live', 'fav_vod', 'fav_series', 'depois', 'recentes', 'pos', 'vistos'];
-const GLOBAIS = ['g_recentes', 'g_pos', 'g_vistos', 'g_migrado', 'prefs', 'downloads_wifi', 'pref_ordem_vod', 'pref_ordem_series', 'pref_cat_vod', 'pref_cat_series'];
+const GLOBAIS = ['g_recentes', 'g_pos', 'g_vistos', 'g_migrado', 'prefs', 'downloads_wifi', 'pref_ordem_vod', 'pref_ordem_series', 'pref_cat_vod', 'pref_cat_series', 'pin_adulto'];
 const PREFIXOS = ['abertura_', 'eps_'];
 const MAX = 240 * 1024; // o site aceita até 256 KB
 
@@ -45,6 +45,15 @@ async function montar() {
   return txt;
 }
 
+const hashDe = (txt: string) => { const sem = txt.replace(/"em":\d+,/, ''); let h = 0; for (let i = 0; i < sem.length; i++) h = (h * 31 + sem.charCodeAt(i)) | 0; return String(h); };
+
+/** ok = o site tem tudo · pendente = mudou algo desde o último backup · nunca = ainda não tem backup */
+export async function estadoBackup(): Promise<'ok' | 'pendente' | 'nunca'> {
+  const salvo = await AsyncStorage.getItem('nuvem_hash');
+  if (!salvo) return (await ultimoBackup()) ? 'pendente' : 'nunca';
+  return hashDe(await montar()) === salvo ? 'ok' : 'pendente';
+}
+
 let enviando = false;
 export async function fazerBackup(forcar = false): Promise<{ ok: boolean; msg?: string }> {
   if (Platform.OS === 'web' || enviando) return { ok: false };
@@ -55,9 +64,8 @@ export async function fazerBackup(forcar = false): Promise<{ ok: boolean; msg?: 
     const txt = await montar();
     if (txt.length > MAX) return { ok: false, msg: 'Backup grande demais.' };
     // não reenvia o que não mudou (ignora o carimbo de hora)
-    const sem = txt.replace(/"em":\d+,/, '');
-    let h = 0; for (let i = 0; i < sem.length; i++) h = (h * 31 + sem.charCodeAt(i)) | 0;
-    if (!forcar && String(h) === (await AsyncStorage.getItem('nuvem_hash'))) { await AsyncStorage.setItem('nuvem_em', String(Date.now())); return { ok: true }; }
+    const h = hashDe(txt);
+    if (!forcar && h === (await AsyncStorage.getItem('nuvem_hash'))) { await AsyncStorage.setItem('nuvem_em', String(Date.now())); return { ok: true }; }
     const a = await aparelho();
     const r = await fetch(`${SITE}/api/backup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mac: a.mac, key: a.key, data: txt, model: 'Android' }) });
     if (!r.ok) return { ok: false, msg: (await r.json().catch(() => ({}))).error || `Erro ${r.status}` };

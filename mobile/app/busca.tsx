@@ -1,4 +1,5 @@
 // Busca geral: filmes, séries e canais de uma vez, com abas para filtrar.
+import { esconderAdulto } from '@/lib/pin';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -26,7 +27,7 @@ export default function Busca() {
   useEffect(() => {
     if (!lista) return;
     (async () => {
-      const ocultar = (await lerPrefs()).ocultarAdulto;
+      const ocultar = await esconderAdulto();
       for (const k of ['live', 'vod', 'series'] as const) {
         try {
           const cs = await categorias(lista, k);
