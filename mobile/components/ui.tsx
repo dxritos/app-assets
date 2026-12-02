@@ -2,7 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { COR, ESPACO, FONTE, RAIO } from '@/lib/tema';
 
@@ -73,7 +73,7 @@ export function Chips({ itens, ativo, onPress }: { itens: Chip[]; ativo: string;
 }
 
 // Pôster 2:3 com selos (favorito, assistido, progresso)
-export function Cartaz({ img, nome, largura, onPress, visto, progresso, favorito }: { img: string; nome: string; largura: number; onPress: () => void; visto?: boolean; progresso?: number; favorito?: boolean }) {
+export const Cartaz = memo(function Cartaz({ img, nome, largura, onPress, visto, progresso, favorito }: { img: string; nome: string; largura: number; onPress: () => void; visto?: boolean; progresso?: number; favorito?: boolean }) {
   const alt = largura * 1.5;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [{ width: largura }, pressed && { opacity: 0.75 }]}>
@@ -88,7 +88,7 @@ export function Cartaz({ img, nome, largura, onPress, visto, progresso, favorito
       <Text style={s.cartazNome} numberOfLines={1}>{nome}</Text>
     </Pressable>
   );
-}
+}, (a, b) => a.img === b.img && a.nome === b.nome && a.largura === b.largura && a.visto === b.visto && a.progresso === b.progresso && a.favorito === b.favorito);
 
 export function Vinheta({ altura = 120, style }: { altura?: number; style?: ViewStyle }) {
   return <LinearGradient pointerEvents="none" colors={['rgba(8,9,13,0)', 'rgba(8,9,13,0.85)']} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: altura }, style]} />;

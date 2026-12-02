@@ -2,7 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Categorias from '@/components/Categorias';
 import { Carregando, Cartaz, Vazio, Vinheta } from '@/components/ui';
@@ -21,7 +21,9 @@ const norm = (t: string) => { let n = normCache.get(t); if (n == null) { n = t.n
 export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   const { lista, cats, todos, carregando, erro } = useCatalogo(tipo);
   const [area, setArea] = useState(0); // largura real da grade (medida na tela: desconta câmera/bordas)
-  const [cat, setCat] = useState('todos');
+  // categoria marcada na hora; a grade troca logo em seguida sem travar o toque
+  const [catSel, setCatSel] = useState('todos');
+  const cat = useDeferredValue(catSel);
   const [q, setQ] = useState('');
   const qBusca = useDeferredValue(q); // digitar fica fluido mesmo com milhares de títulos
   const [ordem, setOrdem] = useState<Ordem>('padrao');
@@ -71,14 +73,21 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     grade.current?.scrollToOffset({ offset: 0, animated: false });
   };
   const abrir = (it: Item) => router.push({ pathname: tipo === 'vod' ? '/filme/[id]' : '/serie/[id]', params: { id: it.id, nome: it.nome, img: it.img, ext: it.ext || '' } });
-  const titulo = listaCats.find((c) => c.id === cat)?.nome || '';
+  const titulo = listaCats.find((c) => c.id === catSel)?.nome || '';
+  const trocando = cat !== catSel || q !== qBusca;
+  const renderItem = useCallback(({ item }: { item: Item }) => {
+    const u = tipo === 'vod' && lista ? urlDe(lista, item) : '';
+    const p = u ? pos[u] : undefined;
+    return <Cartaz img={item.img} nome={item.nome} largura={largura} onPress={() => abrir(item)} favorito={favs.has(item.id)} visto={!!(u && vis[u])} progresso={p && p.dur ? p.pos / p.dur : 0} />;
+  }, [tipo, lista, pos, vis, favs, largura]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <SafeAreaView edges={['top', 'right']} style={{ flex: 1, backgroundColor: COR.fundo, flexDirection: 'row' }}>
-      <Categorias cats={listaCats} ativa={cat} onEscolher={(id) => { setCat(id); grade.current?.scrollToOffset({ offset: 0, animated: false }); }} largura={CAT_W} />
+      <Categorias cats={listaCats} ativa={catSel} onEscolher={(id) => { setCatSel(id); grade.current?.scrollToOffset({ offset: 0, animated: false }); }} largura={CAT_W} />
       <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 12 }} onLayout={(e) => setArea(Math.floor(e.nativeEvent.layout.width - 24))}>
         <View style={s.cab}>
-          <Text style={s.tit} numberOfLines={1}>{titulo} <Text style={s.sub}>{itensVis.length.toLocaleString('pt-BR')} {unidade}</Text></Text>
+          <Text style={s.tit} numberOfLines={1}>{titulo} <Text style={s.sub}>{trocando ? '' : `${itensVis.length.toLocaleString('pt-BR')} ${unidade}`}</Text></Text>
+          {trocando ? <ActivityIndicator size="small" color={COR.roxoClaro} /> : null}
           <View style={s.busca}>
             <Ionicons name="search" size={14} color={COR.mudo} />
             <TextInput value={q} onChangeText={setQ} placeholder={`Buscar em ${titulo}`} placeholderTextColor={COR.mudo} style={s.buscaTxt} />
@@ -102,15 +111,12 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
               keyExtractor={(x, i) => `${x.id}_${i}`}
               contentContainerStyle={{ paddingBottom: 40, gap: 12 }}
               columnWrapperStyle={{ gap: 10 }}
-              initialNumToRender={colunas * 3}
+              initialNumToRender={colunas * 2}
               windowSize={5}
               maxToRenderPerBatch={colunas * 2}
+              updateCellsBatchingPeriod={40}
               removeClippedSubviews
-              renderItem={({ item }) => {
-                const u = tipo === 'vod' && lista ? urlDe(lista, item) : '';
-                const p = u ? pos[u] : undefined;
-                return <Cartaz img={item.img} nome={item.nome} largura={largura} onPress={() => abrir(item)} favorito={favs.has(item.id)} visto={!!(u && vis[u])} progresso={p && p.dur ? p.pos / p.dur : 0} />;
-              }}
+              renderItem={renderItem}
             />
           )}
         <Vinheta altura={60} />

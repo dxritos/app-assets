@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Categorias from '@/components/Categorias';
@@ -27,7 +27,14 @@ export default function Guia() {
   const [inicio, setInicio] = useState(() => Math.floor(Date.now() / 1000 / 1800) * 1800);
   const [foco, setFoco] = useState<{ c: Item; p: Prog } | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
-  const [, setTick] = useState(0);
+  const [, setTickReal] = useState(0);
+  // a programação chega canal por canal: junta as chegadas e redesenha no máximo 2x por segundo
+  const tickPend = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setTick = useCallback((_f?: (t: number) => number) => {
+    if (tickPend.current) return;
+    tickPend.current = setTimeout(() => { tickPend.current = null; setTickReal((t) => t + 1); }, 500);
+  }, []);
+  useEffect(() => () => { if (tickPend.current) clearTimeout(tickPend.current); }, []);
 
   const catAtual = cat ?? cats[0]?.id ?? '';
   const canais = useMemo(() => todos.filter((x) => x.cat === catAtual).slice(0, 300), [todos, catAtual]);

@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Categorias from '@/components/Categorias';
@@ -20,11 +20,19 @@ import { COR, FONTE, RAIO } from '@/lib/tema';
 export default function AoVivo() {
   const prm = useLocalSearchParams<{ canal?: string; cat?: string }>();
   const { lista, cats, todos, carregando, erro } = useCatalogo('live');
-  const [cat, setCat] = useState('todos');
+  const [catSel, setCat] = useState('todos');
+  const cat = useDeferredValue(catSel); // marca a categoria na hora; a lista troca logo depois sem travar
   const [favs, setFavs] = useState<Set<string>>(new Set());
   const [vistos, setVistos] = useState<string[]>([]);
   const [sel, setSel] = useState<Item | null>(null);
-  const [, setTick] = useState(0);
+  const [, setTickReal] = useState(0);
+  // a programação chega canal por canal: junta as chegadas e redesenha no máximo 2x por segundo
+  const tickPend = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setTick = useCallback((_f?: (t: number) => number) => {
+    if (tickPend.current) return;
+    tickPend.current = setTimeout(() => { tickPend.current = null; setTickReal((t) => t + 1); }, 500);
+  }, []);
+  useEffect(() => () => { if (tickPend.current) clearTimeout(tickPend.current); }, []);
   const [carregandoMini, setCarregandoMini] = useState(false);
   const [erroMini, setErroMini] = useState('');
   const listaRef = useRef<FlatList<Item>>(null);
@@ -99,14 +107,14 @@ export default function AoVivo() {
   const epgSel = sel && lista ? epgDe(lista, sel.id, 4, () => setTick((t) => t + 1)) : null;
   const { agora, proximo } = agoraEProximo(epgSel);
   const prog = agora ? Math.min(1, (Date.now() / 1000 - agora.inicio) / (agora.fim - agora.inicio)) : 0;
-  const tituloCat = listaCats.find((c) => c.id === cat)?.nome || '';
+  const tituloCat = listaCats.find((c) => c.id === catSel)?.nome || '';
 
   return (
     <SafeAreaView edges={['top', 'right']} style={{ flex: 1, backgroundColor: COR.fundo, flexDirection: 'row' }}>
-      <Categorias cats={listaCats} ativa={cat} onEscolher={(id) => { setCat(id); listaRef.current?.scrollToOffset({ offset: 0, animated: false }); }} largura={196} />
+      <Categorias cats={listaCats} ativa={catSel} onEscolher={(id) => { setCat(id); listaRef.current?.scrollToOffset({ offset: 0, animated: false }); }} largura={196} />
 
       <View style={s.colCanais}>
-        <View style={s.cab}><Text style={s.cabTit} numberOfLines={1}>{tituloCat}</Text><Text style={s.cabSub}>{canais.length.toLocaleString('pt-BR')} canais</Text></View>
+        <View style={s.cab}><Text style={s.cabTit} numberOfLines={1}>{tituloCat}</Text><Text style={s.cabSub}>{cat !== catSel ? '…' : `${canais.length.toLocaleString('pt-BR')} canais`}</Text></View>
         {carregando ? <Carregando texto="Carregando canais…" />
           : erro ? <Vazio icone="cloud-offline-outline" texto={erro} />
           : !canais.length ? <Vazio icone="tv-outline" texto={cat === 'fav' ? 'Nenhum favorito. Segure um canal para favoritar.' : cat === 'vistos' ? 'Os canais que você assistir aparecem aqui.' : 'Nenhum canal nesta categoria.'} />
