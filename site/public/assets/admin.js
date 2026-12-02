@@ -224,7 +224,16 @@ async function loadExpiry(refresh) {
   if (refresh) { $('#exp-refresh').disabled = true; $('#exp-refresh').textContent = 'Verificando…'; }
   try {
     const r = await api('GET', { action: 'expiry', ...(refresh ? { refresh: '1' } : {}) });
-    const rows = r.lists.slice().sort((a, b) => (a.ok && a.exp ? a.exp : 9e12) - (b.ok && b.exp ? b.exp : 9e12));
+    // a mesma conta em vários aparelhos vira uma linha só (com os aparelhos juntos)
+    const byAcc = new Map();
+    for (const x of r.lists) {
+      const g = byAcc.get(x.acc);
+      if (!g) { byAcc.set(x.acc, { ...x, devices: [x.device] }); continue; }
+      if (!g.devices.includes(x.device)) g.devices.push(x.device);
+      if ((x.checked_at || 0) > (g.checked_at || 0)) Object.assign(g, { ...x, devices: g.devices, name: g.name });
+    }
+    for (const g of byAcc.values()) g.device = g.devices.join(', ');
+    const rows = [...byAcc.values()].sort((a, b) => (a.ok && a.exp ? a.exp : 9e12) - (b.ok && b.exp ? b.exp : 9e12));
     $('#exp-list').innerHTML = rows.length ? `<table class="tbl"><thead><tr><th>Lista</th><th>Aparelho</th><th>Servidor</th><th>Vence em</th><th>Data</th><th class="num">Conexões</th></tr></thead><tbody>
       ${rows.map((x) => {
         let vence = '<span class="muted">—</span>', data = '—', con = '—';

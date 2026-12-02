@@ -37,6 +37,7 @@ export async function onRequestGet({ request, env }) {
           .bind(p.id, s.checked_at, s.ok, s.exp, s.status, s.active, s.max, s.error).run();
       }
       out.push({ id: p.id, name: p.name, device: p.label || p.mac, type: p.type, host: acc ? hostOf(acc.base) : '',
+        acc: acc ? `${hostOf(acc.base)}|${acc.user}`.toLowerCase() : `id${p.id}`,
         canCheck: !!acc, ...(s ? { ok: s.ok, exp: s.exp, status: s.status, active: s.active, max: s.max, error: s.error, checked_at: s.checked_at } : {}) });
     }
     return json({ lists: out });
