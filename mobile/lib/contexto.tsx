@@ -2,6 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { aparelho, gravarListaAtual, gravarListas, lerListaAtual, lerListas, type Aparelho, type Lista } from './armazem';
 import { buscarListas } from './site';
+import { verificarRestauracao } from './nuvem';
+import { avisarPrefs } from './armazem';
 
 type Ctx = {
   pronto: boolean;
@@ -44,7 +46,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setListas(l);
       setAtualId(id ?? l[0]?.id ?? null);
       setPronto(true);
-      atualizar();
+      const novas = await atualizar();
+      // o painel mandou restaurar um backup neste celular?
+      const r = await verificarRestauracao(novas.length ? novas : l);
+      if (r.aplicou) { avisarPrefs(); if (r.atual != null) setAtualId(r.atual); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

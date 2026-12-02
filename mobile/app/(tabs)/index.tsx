@@ -13,7 +13,8 @@ import { depois, posicoes, recentes, removerRecente, type Item, type Posicao, ty
 import { useDownloads } from '@/lib/downloads';
 import { useVitrine } from '@/lib/vitrine';
 import { chaveEp, chaveFilme, migrarHistorico, posicoesG, recentesG, removerRecenteG, type RecenteG } from '@/lib/historico';
-import { useDisponiveis } from '@/lib/disponivel';
+import { marcasDaLista, useDisponiveis } from '@/lib/disponivel';
+import { migrarMarcas } from '@/lib/historico';
 import { urlDe } from '@/lib/xtream';
 import { useTotais } from '@/lib/contagem';
 import { useApp } from '@/lib/contexto';
@@ -59,7 +60,7 @@ export default function Inicio() {
     if (!lista) return;
     migrarHistorico(listas).then(() => { recentesG().then(setRec); posicoesG().then(setPosG); });
     posicoes(lista.id).then(setPos);
-    depois(lista.id).then(setDep);
+    migrarMarcas(listas).then(() => depois(lista.id)).then((d) => marcasDaLista(lista, 'g_depois', d, ['vod', 'series'], setDep));
     conta(lista).then((c) => { setCt(c); setCtErro(false); }).catch(() => { setCt(null); setCtErro(true); });
     if (Platform.OS !== 'web') Network.getNetworkStateAsync().then((n) => setOffline(n.isConnected === false || n.isInternetReachable === false)).catch(() => {});
   }, [lista, listas]));

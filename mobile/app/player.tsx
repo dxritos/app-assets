@@ -14,7 +14,7 @@ import { useVideoPlayer, VideoView, type VideoSource } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Barra from '@/components/Barra';
-import { alternarFavorito, favoritos, fimAbertura, gravarFimAbertura, gravarPrefs, guardarPosicao, guardarRecente, lerPrefs, marcarVisto, posicoes, type Prefs } from '@/lib/armazem';
+import { alternarFavorito, ehFavorito, favoritos, fimAbertura, gravarFimAbertura, gravarPrefs, guardarPosicao, guardarRecente, lerPrefs, marcarVisto, posicoes, type Prefs } from '@/lib/armazem';
 import { abrirMini, fecharMini } from '@/lib/mini';
 import { chaveFaixa, guardarRecenteG, marcarVistoG, posicoesG, salvarPosicaoG } from '@/lib/historico';
 import { useApp } from '@/lib/contexto';
@@ -106,7 +106,7 @@ export default function Player() {
       const rec = { item: faixa.item, titulo: faixa.titulo, sub: faixa.sub, url: faixa.url, serieId: faixa.serieId, temporada: faixa.temporada, episodio: faixa.episodio, em: Date.now() };
       guardarRecente(lista.id, rec);
       guardarRecenteG(lista, rec);
-      if (faixa.tipo === 'live') setFav((await favoritos(lista.id, 'live')).some((x) => x.id === faixa.item.id));
+      if (faixa.tipo === 'live') setFav(await ehFavorito(lista.id, faixa.item));
       setAbertura(faixa.tipo === 'episode' && faixa.serieId ? await fimAbertura(faixa.serieId) : 0);
     })();
     if (iniciado.current) { player.replace(fonte(faixa)); player.play(); }

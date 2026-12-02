@@ -9,6 +9,7 @@ import Categorias from '@/components/Categorias';
 import { Carregando, Cartaz, Vazio, Vinheta } from '@/components/ui';
 import { depois, favoritos, gravarPreferencia, posicoes, preferencia, recentes, vistos, type Item, type Posicao } from '@/lib/armazem';
 import { useCatalogoLeve } from '@/lib/useCatalogo';
+import { marcasDaLista } from '@/lib/disponivel';
 import { chaveFilme, posicoesG, vistosG } from '@/lib/historico';
 import { urlDe } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
@@ -45,8 +46,9 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   useFocusEffect(useCallback(() => {
     if (!lista) return;
     preferencia<Ordem>(`ordem_${tipo}`, 'padrao').then(setOrdem);
-    favoritos(lista.id, tipo).then(setFavItens);
-    depois(lista.id).then((d) => setDepoisItens(d.filter((x) => x.tipo === tipo)));
+    // desta lista + os marcados em outras listas que existem nesta (achados pelo nome)
+    favoritos(lista.id, tipo).then((f) => marcasDaLista(lista, 'g_favs', f, [tipo], setFavItens));
+    depois(lista.id).then((d) => marcasDaLista(lista, 'g_depois', d.filter((x) => x.tipo === tipo), [tipo], setDepoisItens));
     recentes(lista.id).then((r) => setContItens(r.filter((x) => x.item.tipo === tipo).map((x) => x.item)));
     if (tipo === 'vod') { posicoes(lista.id).then(setPos); vistos(lista.id).then(setVis); posicoesG().then(setPosG); vistosG().then(setVisG); }
   }, [lista, tipo]));

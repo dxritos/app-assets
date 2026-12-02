@@ -94,7 +94,7 @@ async function openDev(d) {
     $('#bk-list').innerHTML = r.backups.map((b, i) => `
       <div class="bk"><span>${fmt(b.created_at)}${i === 0 ? ' · <b>mais recente</b>' : ''} <span class="muted">(${Math.max(1, Math.round(b.size / 1024))} KB)</span></span>
         <span><a href="/api/admin?action=download&mac=${encodeURIComponent(d.mac)}&id=${b.id}">Baixar</a></span></div>`).join('')
-      || '<p class="muted small">Ainda sem backup. A TV envia sozinha quando algo muda.</p>';
+      || '<p class="muted small">Ainda sem backup. O aparelho envia sozinho quando algo muda.</p>';
     curLists = r.lists;
     $('#list-form').hidden = true;
     $('#lists').innerHTML = r.lists.length ? r.lists.map((l, i) => `

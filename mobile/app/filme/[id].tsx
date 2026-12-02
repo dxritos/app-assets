@@ -6,7 +6,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { alternarDepois, alternarFavorito, depois, favoritos, guardarPosicao, posicoes, type Item } from '@/lib/armazem';
+import { alternarDepois, alternarFavorito, depois, ehFavorito, favoritos, naListaDepois, guardarPosicao, posicoes, type Item } from '@/lib/armazem';
 import BotaoBaixar from '@/components/BotaoBaixar';
 import Trailer from '@/components/Trailer';
 import { chaveFilme, posicoesG, salvarPosicaoG } from '@/lib/historico';
@@ -42,8 +42,8 @@ export default function Filme() {
 
   useFocusEffect(useCallback(() => {
     if (!lista) return;
-    favoritos(lista.id, 'vod').then((f) => setFav(f.some((x) => x.id === p.id)));
-    depois(lista.id).then((d) => setNaLista(d.some((x) => x.id === p.id && x.tipo === 'vod')));
+    ehFavorito(lista.id, item).then(setFav);
+    naListaDepois(lista.id, item).then(setNaLista);
     Promise.all([posicoes(lista.id), posicoesG()]).then(([m, g]) => setPos(m[url] || g[chaveFilme(p.nome)] || { pos: 0, dur: 0 }));
   }, [lista, p.id, url]));
 

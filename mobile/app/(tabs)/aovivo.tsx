@@ -13,6 +13,7 @@ import { Carregando, Vazio, Vinheta } from '@/components/ui';
 import { alternarFavorito, favoritos, recentes, type Item } from '@/lib/armazem';
 import { agoraEProximo, epgDe, hm } from '@/lib/epg';
 import { fecharMini } from '@/lib/mini';
+import { marcasDaLista } from '@/lib/disponivel';
 import { alternarLembrete, useLembretes } from '@/lib/lembretes';
 import { tocar } from '@/lib/fila';
 import { useCatalogo } from '@/lib/useCatalogo';
@@ -47,7 +48,7 @@ export default function AoVivo() {
   useFocusEffect(useCallback(() => {
     foco.current = true;
     if (!lista) return;
-    favoritos(lista.id, 'live').then((f) => setFavs(new Set(f.map((x) => x.id))));
+    favoritos(lista.id, 'live').then((f) => marcasDaLista(lista, 'g_favs', f, ['live'], (it) => setFavs(new Set(it.map((x) => x.id)))));
     recentes(lista.id).then((r) => setVistos(r.filter((x) => x.item.tipo === 'live').map((x) => x.item.id)));
     if (sel) { player.replace(urlDe(lista, sel)); player.play(); }
     return () => { foco.current = false; player.pause(); player.replace(null); };

@@ -167,8 +167,13 @@ export async function onRequestPost({ request, env }) {
       if (!r) return fail('Esse aparelho ainda não tem backup.', 404);
       data = JSON.parse(r.data); srcLists = await listsFor(d, from);
     }
+    // backup de celular só vai para celular (e o da TV só para TV): os formatos são diferentes
+    const kindTo = (await d.prepare('SELECT kind FROM device_meta WHERE mac = ?').bind(to).first())?.kind || 'tv';
+    const ehCelular = data && data.app === 'android';
+    if (ehCelular && kindTo !== 'celular') return fail('Esse backup é de celular: só dá para restaurar em outro celular.');
+    if (!ehCelular && kindTo === 'celular') return fail('Esse backup é da TV: só dá para restaurar em outra TV.');
     if (body.copyLists && body.fromMac) await copyLists(d, normalizeMac(body.fromMac), to);
-    const mapped = remapLists(data, srcLists, await listsFor(d, to));
+    const mapped = ehCelular ? data : remapLists(data, srcLists, await listsFor(d, to)); // o celular casa as listas pelo servidor/usuário
     const txt = JSON.stringify(mapped);
     if (txt.length > BACKUP_MAX) return fail('Backup grande demais.', 413);
     await d.prepare(`INSERT INTO restores (mac, data, created_at) VALUES (?, ?, ?) ON CONFLICT(mac) DO UPDATE SET data = excluded.data, created_at = excluded.created_at`)

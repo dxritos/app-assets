@@ -70,3 +70,29 @@ export async function migrarHistorico(listas: Lista[]) {
   await gravar('g_pos', pos);
   await AsyncStorage.setItem('g_migrado', '1');
 }
+
+// ---------- favoritos e "Assistir depois" que seguem o título entre listas ----------
+export type MarcaG = { base: string; item: Item; origem: number; em: number };
+export type QualG = 'g_favs' | 'g_depois';
+export const chaveItem = (it: Item) => (it.tipo === 'live' ? chaveCanal(it.nome) : it.tipo === 'vod' ? chaveFilme(it.nome) : chaveSerie(it.nome));
+export const marcasG = (qual: QualG) => ler<MarcaG[]>(qual, []);
+export async function temMarcaG(qual: QualG, it: Item) { const b = chaveItem(it); return (await marcasG(qual)).some((m) => m.base === b && m.item.tipo === it.tipo); }
+export async function marcarG(qual: QualG, lista: number, it: Item, ligar: boolean) {
+  const b = chaveItem(it);
+  const resto = (await marcasG(qual)).filter((m) => !(m.base === b && m.item.tipo === it.tipo));
+  await gravar(qual, ligar ? [{ base: b, item: it, origem: lista, em: Date.now() }, ...resto].slice(0, 300) : resto);
+}
+/** 1ª vez: junta os favoritos e o "Assistir depois" de todas as listas */
+export async function migrarMarcas(listas: Lista[]) {
+  if (await AsyncStorage.getItem('g_marcas_migrado')) return;
+  for (const [qual, nomes] of [['g_favs', ['fav_live', 'fav_vod', 'fav_series']], ['g_depois', ['depois']]] as const) {
+    const mapa = new Map<string, MarcaG>();
+    for (const m of await marcasG(qual)) mapa.set(`${m.item.tipo}|${m.base}`, m);
+    for (const l of listas) for (const n of nomes) for (const it of await ler<Item[]>(`l${l.id}_${n}`, [])) {
+      const k = `${it.tipo}|${chaveItem(it)}`;
+      if (!mapa.has(k)) mapa.set(k, { base: chaveItem(it), item: it, origem: l.id, em: 0 });
+    }
+    await gravar(qual, [...mapa.values()]);
+  }
+  await AsyncStorage.setItem('g_marcas_migrado', '1');
+}

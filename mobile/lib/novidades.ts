@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
+import * as Updates from 'expo-updates';
 import { Platform } from 'react-native';
 import { favoritos, lerListaAtual, lerListas, lerPrefs } from './armazem';
 import { prepararNotificacoes } from './lembretes';
@@ -42,10 +43,27 @@ export async function verificarEpisodiosNovos() {
   }
 }
 
+// versão nova do app (EAS Update): baixa em segundo plano e avisa uma vez por versão
+export async function verificarAtualizacaoApp() {
+  if (Platform.OS === 'web' || !Updates.isEnabled) return;
+  try {
+    const r = await Updates.checkForUpdateAsync();
+    if (!r.isAvailable) return;
+    const id = (r.manifest as any)?.id || '';
+    if (id && id === (await AsyncStorage.getItem('upd_avisado'))) return;
+    await Updates.fetchUpdateAsync();
+    await AsyncStorage.setItem('upd_avisado', id);
+    await Notifications.scheduleNotificationAsync({
+      content: { title: 'Nova versão do NexoTV pronta', body: 'Toque para abrir já com as novidades.', data: { tipo: 'atualizacao' } },
+      trigger: Platform.OS === 'android' ? ({ channelId: 'novidades' } as any) : null,
+    });
+  } catch { /* sem internet: tenta na próxima */ }
+}
+
 // precisa estar definida no carregamento do app (o Android chama mesmo com o app fechado)
 if (Platform.OS !== 'web') {
   TaskManager.defineTask(TAREFA, async () => {
-    try { await prepararNotificacoes(); await verificarEpisodiosNovos(); return BackgroundTask.BackgroundTaskResult.Success; }
+    try { await prepararNotificacoes(); await verificarAtualizacaoApp(); await verificarEpisodiosNovos(); return BackgroundTask.BackgroundTaskResult.Success; }
     catch { return BackgroundTask.BackgroundTaskResult.Failed; }
   });
 }

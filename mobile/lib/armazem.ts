@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FS from 'expo-file-system/legacy';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
+import { marcarG, temMarcaG } from './historico';
 import { InteractionManager, Platform } from 'react-native';
 
 async function ler<T>(k: string, padrao: T): Promise<T> {
@@ -47,9 +48,12 @@ const k = (lista: number, nome: string) => `l${lista}_${nome}`;
 export async function favoritos(lista: number, tipo: Tipo) {
   return ler<Item[]>(k(lista, `fav_${tipo}`), []);
 }
+/** favorito nesta lista OU (pelo título) em outra lista */
+export async function ehFavorito(lista: number, it: Item) { return (await favoritos(lista, it.tipo)).some((x) => x.id === it.id) || temMarcaG('g_favs', it); }
 export async function alternarFavorito(lista: number, it: Item) {
   const atual = await favoritos(lista, it.tipo);
-  const tem = atual.some((x) => x.id === it.id);
+  const tem = atual.some((x) => x.id === it.id) || (await temMarcaG('g_favs', it));
+  await marcarG('g_favs', lista, it, !tem);
   const novo = tem ? atual.filter((x) => x.id !== it.id) : [it, ...atual].slice(0, 200);
   await gravar(k(lista, `fav_${it.tipo}`), novo);
   vibrar(tem ? 'leve' : 'media');
@@ -75,9 +79,11 @@ export async function removerRecente(lista: number, r: Recente) {
 
 // ---------- Assistir depois (fila separada dos favoritos) ----------
 export const depois = (lista: number) => ler<Item[]>(k(lista, 'depois'), []);
+export async function naListaDepois(lista: number, it: Item) { return (await depois(lista)).some((x) => x.id === it.id && x.tipo === it.tipo) || temMarcaG('g_depois', it); }
 export async function alternarDepois(lista: number, it: Item) {
   const atual = await depois(lista);
-  const tem = atual.some((x) => x.id === it.id && x.tipo === it.tipo);
+  const tem = atual.some((x) => x.id === it.id && x.tipo === it.tipo) || (await temMarcaG('g_depois', it));
+  await marcarG('g_depois', lista, it, !tem);
   await gravar(k(lista, 'depois'), tem ? atual.filter((x) => !(x.id === it.id && x.tipo === it.tipo)) : [it, ...atual].slice(0, 200));
   vibrar(tem ? 'leve' : 'media');
   return !tem;

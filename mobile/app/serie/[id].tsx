@@ -14,7 +14,7 @@ import { baixar } from '@/lib/downloads';
 import type { Faixa } from '@/lib/fila';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Carregando, Vazio, Vinheta } from '@/components/ui';
-import { alternarDepois, alternarFavorito, depois, favoritos, posicoes, vistos, type Item, type Posicao } from '@/lib/armazem';
+import { alternarDepois, alternarFavorito, depois, ehFavorito, favoritos, naListaDepois, posicoes, vistos, type Item, type Posicao } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
 import { duracao, imgLeve, nota, restam } from '@/lib/formato';
@@ -67,8 +67,8 @@ export default function Serie() {
   useFocusEffect(useCallback(() => {
     if (!lista) return;
     progressoMesclado(lista.id, p.nome, infoRef.current).then(({ po, vi }) => { setPos(po); setVis(vi); });
-    favoritos(lista.id, 'series').then((f) => setFav(f.some((x) => x.id === p.id)));
-    depois(lista.id).then((d) => setNaLista(d.some((x) => x.id === p.id && x.tipo === 'series')));
+    ehFavorito(lista.id, item).then(setFav);
+    naListaDepois(lista.id, item).then(setNaLista);
   }, [lista, p.id]));
 
   // episódios sem imagem/sinopse: completa a temporada com o TMDB (uma vez por temporada)

@@ -1,5 +1,6 @@
 # Manda a atualização pelo ar (EAS Update) para os celulares com o APK atual — sem precisar do notebook.
-# Rodar: aba Actions → "Atualizar app" → Run workflow (dá para fazer pelo navegador do celular).
+# Roda sozinho a cada mudança no app que chega ao main; também dá para rodar na mão:
+# aba Actions → "Atualizar app" → Run workflow (dá para fazer pelo navegador do celular).
 # Os celulares baixam na próxima vez que abrirem o app ("Nova versão pronta · Reiniciar").
 #
 # Precisa (uma vez) do segredo EXPO_TOKEN em Settings → Secrets and variables → Actions
@@ -8,6 +9,10 @@
 name: Atualizar app
 
 on:
+  # sozinho: toda mudança no app (mobile/) que chega ao main vai para os celulares
+  push:
+    branches: [main]
+    paths: ['mobile/**', '!mobile/**/*.md']
   workflow_dispatch:
     inputs:
       mensagem:
@@ -49,8 +54,8 @@ jobs:
       - name: Publicar a atualização
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          MSG: ${{ github.event.inputs.mensagem }}
+          MSG: ${{ github.event.inputs.mensagem || github.event.head_commit.message }}
           EXPO_NO_TELEMETRY: 1
         run: |
           echo "Versão do app (só recebe quem tem este APK): $(node -p "require('./app.json').expo.version")"
-          npx --yes eas-cli@latest update --channel preview --platform android --message "${MSG:-Atualização}" --non-interactive
+          npx --yes eas-cli@latest update --channel preview --platform android --message "$(printf '%s' "${MSG:-Atualização}" | head -n1 | cut -c1-200)" --non-interactive

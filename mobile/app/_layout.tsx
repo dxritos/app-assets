@@ -18,6 +18,7 @@ import { prepararNotificacoes } from '@/lib/lembretes';
 import { registrarNovidades } from '@/lib/novidades';
 import { ligarBackupAutomatico } from '@/lib/nuvem';
 import * as QuickActions from 'expo-quick-actions';
+import * as Updates from 'expo-updates';
 import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
@@ -53,14 +54,16 @@ export default function Raiz() {
     registrarNovidades();
     ligarBackupAutomatico();
     // tocou no lembrete: abre o canal no Ao vivo
-    const abrir = (r: Notifications.NotificationResponse | null) => {
+    const abrir = (r: Notifications.NotificationResponse | null, quente = false) => {
       const d = r?.notification.request.content.data as { tipo?: string; canal?: string; cat?: string } | undefined;
       if (d?.tipo === 'lembrete' && d.canal) setTimeout(() => router.push({ pathname: '/(tabs)/aovivo', params: { canal: d.canal!, cat: d.cat || '' } }), 600);
       const ds = r?.notification.request.content.data as { tipo?: string; id?: string; nome?: string; img?: string } | undefined;
+      // nova versão: se o app já estava aberto, reinicia com ela (aberto do zero já vem com ela)
+      if (quente && ds?.tipo === 'atualizacao' && Updates.isEnabled) Updates.reloadAsync().catch(() => {});
       if (ds?.tipo === 'serie' && ds.id) setTimeout(() => router.push({ pathname: '/serie/[id]', params: { id: ds.id!, nome: ds.nome || '', img: ds.img || '' } }), 600);
     };
     Notifications.getLastNotificationResponseAsync().then(abrir).catch(() => {});
-    const sub = Notifications.addNotificationResponseReceivedListener(abrir);
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => abrir(r, true));
     return () => sub.remove();
   }, []);
   if (!ok) return null;

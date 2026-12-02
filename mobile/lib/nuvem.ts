@@ -7,7 +7,7 @@ import { aparelho, lerListaAtual, lerListas, type Lista } from './armazem';
 import { SITE } from './site';
 
 const POR_LISTA = ['fav_live', 'fav_vod', 'fav_series', 'depois', 'recentes', 'pos', 'vistos'];
-const GLOBAIS = ['g_recentes', 'g_pos', 'g_vistos', 'g_migrado', 'prefs', 'downloads_wifi', 'pref_ordem_vod', 'pref_ordem_series', 'pref_cat_vod', 'pref_cat_series', 'pin_adulto'];
+const GLOBAIS = ['g_recentes', 'g_pos', 'g_vistos', 'g_migrado', 'prefs', 'downloads_wifi', 'pref_ordem_vod', 'pref_ordem_series', 'pref_cat_vod', 'pref_cat_series', 'pin_adulto', 'g_favs', 'g_depois', 'g_marcas_migrado'];
 const PREFIXOS = ['abertura_', 'eps_'];
 const MAX = 240 * 1024; // o site aceita até 256 KB
 
@@ -121,4 +121,18 @@ export function ligarBackupAutomatico() {
   ligado = true;
   setTimeout(() => fazerBackup().catch(() => {}), 60e3);
   AppState.addEventListener('change', (st) => { if (st === 'background') fazerBackup().catch(() => {}); });
+}
+
+/** o painel mandou restaurar um backup neste celular: aplica (uma vez) ao abrir o app */
+export async function verificarRestauracao(listas: Lista[]): Promise<{ aplicou: boolean; atual?: number }> {
+  if (Platform.OS === 'web') return { aplicou: false };
+  try {
+    const a = await aparelho();
+    const r = await fetch(`${SITE}/api/backup?mac=${encodeURIComponent(a.mac)}&key=${a.key}`);
+    const j = await r.json();
+    if (!j?.restore || j.restore.app !== 'android') return { aplicou: false };
+    const { atual } = await restaurar(j.restore, listas);
+    await AsyncStorage.removeItem('nuvem_hash'); // manda um backup novo depois
+    return { aplicou: true, atual };
+  } catch { return { aplicou: false }; }
 }
