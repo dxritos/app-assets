@@ -77,6 +77,9 @@ export default function Filme() {
             </Pressable>
             {pos.pos > 0 ? <Pressable onPress={() => assistir(true)} style={s.btn}><Text style={s.btnTxt}>Do início</Text></Pressable> : null}
             {lista && url ? <BotaoBaixar lista={lista.id} faixa={{ url, titulo: p.nome, tipo: 'vod', item, img: p.img || info.capa }} onAssistir={() => assistir(false)} /> : null}
+            <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={[s.btn, { width: 42, paddingHorizontal: 0 }]} accessibilityLabel={fav ? 'Tirar dos favoritos' : 'Favoritar'}>
+              <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? COR.amarelo : '#FFF'} />
+            </Pressable>
             <Pressable onPress={async () => lista && setNaLista(await alternarDepois(lista.id, item))} style={[s.btn, { width: 42, paddingHorizontal: 0 }]} accessibilityLabel={naLista ? 'Tirar de Assistir depois' : 'Assistir depois'}>
               <Ionicons name={naLista ? 'checkmark' : 'add'} size={20} color="#FFF" />
             </Pressable>
@@ -85,9 +88,6 @@ export default function Filme() {
                 <Ionicons name="logo-youtube" size={18} color="#FFF" />
               </Pressable>
             ) : null}
-            <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={[s.btn, { width: 42, paddingHorizontal: 0 }]}>
-              <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? COR.amarelo : '#FFF'} />
-            </Pressable>
           </View>
         </ScrollView>
       </SafeAreaView>

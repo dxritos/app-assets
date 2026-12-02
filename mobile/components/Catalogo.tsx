@@ -117,7 +117,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
       <Categorias cats={listaCats} ativa={catSel} onEscolher={escolher} largura={CAT_W} />
       <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 12 }} onLayout={(e) => setArea(Math.floor(e.nativeEvent.layout.width - 24))}>
         <View style={s.cab}>
-          <Text style={s.tit} numberOfLines={1}>{titulo} <Text style={s.sub}>{trocando || esperando ? '' : `${itensVis.length.toLocaleString('pt-BR')} ${unidade}`}</Text></Text>
+          <Text style={s.tit} numberOfLines={1}>{titulo} <Text style={s.sub}>{trocando || esperando ? '' : `${itensVis.length.toLocaleString('pt-BR')} ${itensVis.length === 1 ? (tipo === 'vod' ? 'filme' : 'série') : unidade}`}</Text></Text>
           {trocando || carregandoCat ? <ActivityIndicator size="small" color={COR.roxoClaro} /> : null}
           <View style={s.busca}>
             <Ionicons name="search" size={14} color={COR.mudo} />

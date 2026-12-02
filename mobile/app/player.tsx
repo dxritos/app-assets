@@ -49,6 +49,7 @@ export default function Player() {
   const [vel, setVel] = useState(1);
   const [abertura, setAbertura] = useState(0); // fim da abertura aprendido para esta série (0 = não sabe)
   const trilhasOk = useRef('');
+  const saindo = useRef(false); // minimizou/saiu: não tenta reconectar
   const [, setTick] = useState(0);
   const tentativas = useRef(0);
   const retomar = useRef(0);
@@ -115,10 +116,11 @@ export default function Player() {
         escolherTrilhas();
       } else if (s === 'loading') setCarregando(true);
       else if (s === 'error') {
+        if (saindo.current) return;
         if (tentativas.current < TENTATIVAS) {
           tentativas.current += 1;
           setMsg(`Sinal perdido. Reconectando (tentativa ${tentativas.current} de ${TENTATIVAS})…`);
-          setTimeout(() => { if (faixa) { player.replace(fonte(faixa)); player.play(); } }, 3000);
+          setTimeout(() => { if (faixa && !saindo.current) { player.replace(fonte(faixa)); player.play(); } }, 3000);
         } else {
           setCarregando(false);
           setMsg(live ? 'Este canal está fora do ar agora. Escolha outro em Canais.' : `Não foi possível reproduzir. ${error?.message || ''}`);
@@ -202,8 +204,12 @@ export default function Player() {
   const minimizar = () => {
     if (!faixa) return;
     if (lista && !live) guardarPosicao(lista.id, faixa.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0));
-    abrirMini({ faixas: todas(), indice: indice(), pos: live ? 0 : player.currentTime || 0 });
+    const pos = live ? 0 : player.currentTime || 0;
+    // solta a conexão com o servidor antes do mini abrir a dele (listas com 1 conexão só)
+    saindo.current = true;
     player.pause();
+    try { player.replace(null); } catch { /* ok */ }
+    abrirMini({ faixas: todas(), indice: indice(), pos });
     router.back();
   };
   const trocarAjuste = () => { const n = (ajuste + 1) % AJUSTES.length; setAjuste(n); avisar(AJUSTES[n].nome); mostrarUi(); };
@@ -282,7 +288,7 @@ export default function Player() {
       ) : null}
 
       {carregando && !msg ? <View style={s.centro} pointerEvents="none"><ActivityIndicator size="large" color="#FFF" /></View> : null}
-      {msg ? <View style={s.centro} pointerEvents="none"><Text style={s.msg}>{msg}</Text></View> : null}
+      {msg ? <View style={[s.centro, { justifyContent: 'flex-start', paddingTop: 72 }]} pointerEvents="none"><Text style={s.msg}>{msg}</Text></View> : null}
       {aviso ? <View style={s.centro} pointerEvents="none"><Text style={s.aviso}>{aviso}</Text></View> : null}
 
       {ui && !pip ? (
@@ -297,21 +303,25 @@ export default function Player() {
               {faixa?.sub ? <Text style={s.sub} numberOfLines={1}>{faixa.sub}</Text> : null}
             </View>
             {live ? <View style={s.aoVivo}><Text style={s.aoVivoTxt}>AO VIVO</Text></View> : null}
-            <Pressable accessibilityLabel="Minimizar" testID="minimizar" hitSlop={10} onPress={minimizar}>
-              <Ionicons name="chevron-down-circle-outline" size={22} color="#FFF" />
-            </Pressable>
-            {Platform.OS !== 'web' ? (
-              <Pressable accessibilityLabel="Janelinha" hitSlop={10} onPress={() => video.current?.startPictureInPicture().catch(() => avisar('Janelinha indisponível neste celular'))}>
-                <Ionicons name="albums-outline" size={21} color="#FFF" style={{ transform: [{ rotate: '180deg' }] }} />
+            <View style={s.icones}>
+              <Pressable accessibilityLabel="Minimizar" testID="minimizar" hitSlop={6} onPress={minimizar} style={s.redondo}>
+                <Ionicons name="chevron-down" size={20} color="#FFF" />
               </Pressable>
-            ) : null}
-            {live ? (
-              <Pressable hitSlop={10} onPress={async () => { if (lista && faixa) { const on = await alternarFavorito(lista.id, faixa.item); setFav(on); avisar(on ? 'Favoritado' : 'Removido dos favoritos'); } }}>
-                <Ionicons name={fav ? 'star' : 'star-outline'} size={22} color={fav ? COR.amarelo : '#FFF'} />
-              </Pressable>
-            ) : (
-              <Pressable testID="audio-legendas" accessibilityLabel="Áudio e legendas" hitSlop={10} onPress={() => { setPainel('audio'); mostrarUi(true); }}><Ionicons name="chatbox-ellipses-outline" size={22} color="#FFF" /></Pressable>
-            )}
+              {Platform.OS !== 'web' ? (
+                <Pressable accessibilityLabel="Janelinha" hitSlop={6} style={s.redondo} onPress={() => video.current?.startPictureInPicture().catch(() => avisar('Janelinha indisponível neste celular'))}>
+                  <Ionicons name="tablet-landscape-outline" size={18} color="#FFF" />
+                </Pressable>
+              ) : null}
+              {live ? (
+                <Pressable hitSlop={6} style={s.redondo} accessibilityLabel="Favoritar" onPress={async () => { if (lista && faixa) { const on = await alternarFavorito(lista.id, faixa.item); setFav(on); avisar(on ? 'Favoritado' : 'Removido dos favoritos'); } }}>
+                  <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? COR.amarelo : '#FFF'} />
+                </Pressable>
+              ) : (
+                <Pressable testID="audio-legendas" accessibilityLabel="Áudio e legendas" hitSlop={6} style={s.redondo} onPress={() => { setPainel('audio'); mostrarUi(true); }}>
+                  <Ionicons name="chatbox-ellipses-outline" size={18} color="#FFF" />
+                </Pressable>
+              )}
+            </View>
           </View>
 
           <View style={s.meio} pointerEvents="box-none">
@@ -439,6 +449,7 @@ function Opcao({ txt, on, onPress }: { txt: string; on: boolean; onPress: () => 
 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: '#000' },
+  icones: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pularAb: { position: 'absolute', right: 22, bottom: 24, height: 38, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.95)' },
   pularAbTxt: { fontFamily: FONTE.titulo, fontSize: 12.5, color: '#0B0B0C' },
   gesto: { position: 'absolute', top: '22%', left: '50%', marginLeft: -30, width: 60, paddingVertical: 12, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', gap: 8 },

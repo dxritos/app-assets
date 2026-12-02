@@ -112,14 +112,14 @@ export default function Serie() {
                 <Ionicons name="play" size={13} color="#0B0B0C" /><Text style={[s.btnTxt, { color: '#0B0B0C' }]}>T{alvo.temp} · E{alvoEp.num}</Text>
               </Pressable>
             ) : null}
-            <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={s.btn}>
+            <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={[s.btn, s.btnIcone]} accessibilityLabel={fav ? 'Tirar dos favoritos' : 'Favoritar'}>
               <Ionicons name={fav ? 'star' : 'star-outline'} size={15} color={fav ? COR.amarelo : '#FFF'} />
             </Pressable>
-            <Pressable onPress={async () => lista && setNaLista(await alternarDepois(lista.id, item))} style={s.btn} accessibilityLabel={naLista ? 'Tirar de Assistir depois' : 'Assistir depois'}>
-              <Ionicons name={naLista ? 'checkmark' : 'add'} size={17} color="#FFF" /><Text style={s.btnTxt}>Minha lista</Text>
+            <Pressable onPress={async () => lista && setNaLista(await alternarDepois(lista.id, item))} style={[s.btn, s.btnIcone]} accessibilityLabel={naLista ? 'Tirar de Assistir depois' : 'Assistir depois'}>
+              <Ionicons name={naLista ? 'checkmark' : 'add'} size={19} color="#FFF" />
             </Pressable>
             {info?.trailer || tm.trailer ? (
-              <Pressable onPress={() => Linking.openURL((info?.trailer || tm.trailer)!)} style={s.btn} accessibilityLabel="Trailer">
+              <Pressable onPress={() => Linking.openURL((info?.trailer || tm.trailer)!)} style={[s.btn, s.btnIcone]} accessibilityLabel="Trailer">
                 <Ionicons name="logo-youtube" size={15} color="#FFF" />
               </Pressable>
             ) : null}
@@ -233,6 +233,7 @@ const s = StyleSheet.create({
   metaTxt: { flex: 1, fontFamily: FONTE.texto, fontSize: 11, color: COR.texto2 },
   sinopse: { fontFamily: FONTE.texto, fontSize: 11.5, color: '#C9CED9', lineHeight: 17, marginTop: 8 },
   btn: { height: 34, borderRadius: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  btnIcone: { width: 34, paddingHorizontal: 0, justifyContent: 'center' },
   btnTxt: { fontFamily: FONTE.titulo, fontSize: 12, color: '#FFF' },
   seletor: { marginTop: 14, height: 38, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: COR.superficie, borderWidth: 1, borderColor: COR.borda },
   seletorTxt: { fontFamily: FONTE.titulo, fontSize: 13, color: '#FFF' },

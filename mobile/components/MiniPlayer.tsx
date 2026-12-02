@@ -25,10 +25,14 @@ function Janela({ mini }: { mini: NonNullable<Mini> }) {
   const live = f?.tipo === 'live';
   const [carregando, setCarregando] = useState(true);
   const [tocando, setTocando] = useState(true);
-  const player = useVideoPlayer(f ? { uri: arquivoDe(f.url) || f.url } : null, (p) => {
-    p.staysActiveInBackground = true;
-    p.play();
-  });
+  const [falhou, setFalhou] = useState(false);
+  // começa vazio e só conecta um instante depois: dá tempo do player grande soltar a conexão dele
+  const player = useVideoPlayer(null, (p) => { p.staysActiveInBackground = true; });
+  useEffect(() => {
+    if (!f) return;
+    const t = setTimeout(() => { player.replace({ uri: arquivoDe(f.url) || f.url }); player.play(); }, 600);
+    return () => clearTimeout(t);
+  }, [player]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let posto = false;
@@ -37,6 +41,7 @@ function Janela({ mini }: { mini: NonNullable<Mini> }) {
         setCarregando(false);
         if (!posto && !live && mini.pos > 0) { player.currentTime = mini.pos; posto = true; }
       } else if (status === 'loading') setCarregando(true);
+      else if (status === 'error') { setCarregando(false); setFalhou(true); }
     });
     const pl = player.addListener('playingChange', ({ isPlaying }) => setTocando(isPlaying));
     return () => { st.remove(); pl.remove(); };
@@ -44,15 +49,17 @@ function Janela({ mini }: { mini: NonNullable<Mini> }) {
 
   if (!f) return null;
   const salvar = () => { if (lista && !live) guardarPosicao(lista.id, f.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0)); };
-  const expandir = () => { salvar(); player.pause(); tocar(mini.faixas, mini.indice); fecharMini(); router.push('/player'); };
-  const fechar = () => { salvar(); player.pause(); fecharMini(); };
+  const soltar = () => { player.pause(); try { player.replace(null); } catch { /* ok */ } };
+  const expandir = () => { salvar(); soltar(); tocar(mini.faixas, mini.indice); fecharMini(); router.push('/player'); };
+  const fechar = () => { salvar(); soltar(); fecharMini(); };
 
   return (
     <View style={s.caixa} pointerEvents="box-none">
       <View style={s.janela}>
         <Pressable onPress={expandir} style={s.video} accessibilityLabel="Voltar para tela cheia">
           <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
-          {carregando ? <View style={s.centro}><ActivityIndicator color="#FFF" /></View> : null}
+          {carregando && !falhou ? <View style={s.centro}><ActivityIndicator color="#FFF" /></View> : null}
+          {falhou ? <View style={s.centro}><Text style={s.falha}>Não deu para continuar aqui.{'\n'}Toque para abrir em tela cheia.</Text></View> : null}
           {live ? <View style={s.aoVivo}><Text style={s.aoVivoTxt}>AO VIVO</Text></View> : null}
         </Pressable>
         <View style={s.barra}>
@@ -76,5 +83,6 @@ const s = StyleSheet.create({
   aoVivo: { position: 'absolute', left: 8, top: 8, backgroundColor: COR.aoVivo, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   aoVivoTxt: { fontFamily: FONTE.titulo, fontSize: 9, color: '#FFF' },
   barra: { height: 38, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10 },
+  falha: { fontFamily: FONTE.textoForte, fontSize: 11, color: '#FFF', textAlign: 'center', paddingHorizontal: 12 },
   tit: { flex: 1, fontFamily: FONTE.textoForte, fontSize: 11.5, color: '#FFF' },
 });

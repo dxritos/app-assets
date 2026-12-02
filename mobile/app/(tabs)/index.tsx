@@ -115,6 +115,7 @@ export default function Inicio() {
         </View>
       ) : null}
 
+      <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
       <View style={[s.cards, { gap }]}>
         <CardSecao img={require('../../assets/hcard_live.png')} titulo="TV ao vivo" sub={tot.live == null ? 'Ver canais' : `${n(tot.live)} canais`} w={wLive} grande onPress={() => router.push('/(tabs)/aovivo')} />
@@ -148,6 +149,9 @@ export default function Inicio() {
       {dep.length ? <Fileira titulo="Assistir depois" itens={dep} onPress={abrirItem} /> : null}
       {fileiras.map((f) => <Fileira key={f.id} titulo={f.titulo} itens={f.itens} onPress={abrirItem} />)}
       </ScrollView>
+      {/* esmaece o topo ao rolar (sem corte seco embaixo do cabeçalho) */}
+      <LinearGradient pointerEvents="none" colors={['rgba(8,9,13,0.95)', 'rgba(8,9,13,0)']} style={s.esmaece} />
+      </View>
 
       <Modal visible={info} transparent animationType="fade" onRequestClose={() => setInfo(false)} supportedOrientations={['landscape']}>
         <Pressable style={s.veu} onPress={() => setInfo(false)}>
@@ -213,6 +217,7 @@ function Fileira({ titulo, itens, onPress }: { titulo: string; itens: Item[]; on
 }
 
 const s = StyleSheet.create({
+  esmaece: { position: 'absolute', top: 0, left: 0, right: 0, height: 16 },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginTop: 10, paddingLeft: 12, paddingRight: 6, height: 36, borderRadius: 12, borderWidth: 1, backgroundColor: 'rgba(255,255,255,0.04)' },
   avisoTxt: { flex: 1, fontFamily: FONTE.textoForte, fontSize: 11.5, color: COR.texto },
   avisoBtn: { height: 26, borderRadius: 9, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
