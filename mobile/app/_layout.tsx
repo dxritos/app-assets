@@ -15,6 +15,7 @@ import { AppProvider } from '@/lib/contexto';
 import { iniciarDownloads } from '@/lib/downloads';
 import { prepararNotificacoes } from '@/lib/lembretes';
 import { registrarNovidades } from '@/lib/novidades';
+import { ligarBackupAutomatico } from '@/lib/nuvem';
 import * as QuickActions from 'expo-quick-actions';
 import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
 import * as Notifications from 'expo-notifications';
@@ -49,6 +50,7 @@ export default function Raiz() {
     if (Platform.OS === 'web') return;
     prepararNotificacoes();
     registrarNovidades();
+    ligarBackupAutomatico();
     // tocou no lembrete: abre o canal no Ao vivo
     const abrir = (r: Notifications.NotificationResponse | null) => {
       const d = r?.notification.request.content.data as { tipo?: string; canal?: string; cat?: string } | undefined;

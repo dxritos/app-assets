@@ -9,6 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { gravarPrefs, lerPrefs, limparCatalogo, type Prefs } from '@/lib/armazem';
 import { esquecerCompletos } from '@/lib/xtream';
 import { garantirPermissao } from '@/lib/lembretes';
+import { fazerBackup, ultimoBackup } from '@/lib/nuvem';
+import { router } from 'expo-router';
 import { useApp } from '@/lib/contexto';
 import { SITE } from '@/lib/site';
 import { COR, FONTE, RAIO } from '@/lib/tema';
@@ -23,6 +25,16 @@ export default function Ajustes() {
   const definir = <K extends keyof Prefs>(k: K, v: Prefs[K]) => { const n = { ...prefs, [k]: v }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
   const limparCache = async () => { esquecerCompletos(); await limparCatalogo(); aviso('O catálogo será baixado de novo.'); };
   const [buscando, setBuscando] = useState(false);
+  const [ultimo, setUltimo] = useState(0);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => { ultimoBackup().then(setUltimo); }, []);
+  const backupAgora = async () => {
+    setSalvando(true);
+    const r = await fazerBackup(true);
+    setSalvando(false);
+    if (r.ok) { setUltimo(Date.now()); aviso('Backup salvo no site.'); } else aviso(r.msg || 'Não deu para salvar agora.');
+  };
+  const quandoBackup = ultimo ? new Date(ultimo).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca';
   const procurarAtualizacao = async () => {
     if (Platform.OS === 'web' || !Updates.isEnabled) return aviso('Atualizações só funcionam no app instalado.');
     setBuscando(true);
@@ -80,6 +92,17 @@ export default function Ajustes() {
               </Pressable>
               <Pressable onPress={() => Linking.openURL(SITE)} style={[s.valorLinha, { marginTop: 12 }]}>
                 <Ionicons name="open-outline" size={16} color={COR.texto2} /><Text style={[s.nome, { flex: 1, marginLeft: 8 }]}>Gerenciar listas no site</Text>
+              </Pressable>
+            </View>
+            <Text style={s.secao}>BACKUP NO SITE</Text>
+            <View style={s.grupo}>
+              <Pressable onPress={backupAgora} disabled={salvando} style={s.linha}>
+                <Ionicons name="cloud-upload-outline" size={16} color={COR.texto2} />
+                <View style={{ flex: 1 }}><Text style={s.nome}>{salvando ? 'Salvando…' : 'Fazer backup agora'}</Text><Text style={s.sub}>Histórico, favoritos e preferências · último: {quandoBackup}</Text></View>
+              </Pressable>
+              <Pressable onPress={() => router.push({ pathname: '/ativar', params: { trazer: '1' } })} style={[s.linha, s.div]}>
+                <Ionicons name="phone-portrait-outline" size={16} color={COR.texto2} />
+                <View style={{ flex: 1 }}><Text style={s.nome}>Trazer de outro celular</Text><Text style={s.sub}>Use o ID e a senha do aparelho antigo</Text></View>
               </Pressable>
             </View>
             <Text style={s.secao}>SOBRE</Text>

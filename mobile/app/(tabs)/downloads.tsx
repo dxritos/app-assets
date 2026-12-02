@@ -8,7 +8,9 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconeBaixar, Simbolo, textoEstado } from '@/components/BotaoBaixar';
 import Anel from '@/components/Anel';
-import { definirSoWifi, espaco, removerVarios, tamanho, useDownloads, type Download } from '@/lib/downloads';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useApp } from '@/lib/contexto';
+import { baixar, definirSoWifi, espaco, removerVarios, tamanho, useDownloads, type Download } from '@/lib/downloads';
 import { tocar } from '@/lib/fila';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
@@ -23,6 +25,12 @@ const ordemEp = (a: Download, b: Download) => Number(a.temporada) - Number(b.tem
 export default function Downloads() {
   const { itens, soWifi, semWifi, fila, usado } = useDownloads();
   const [disco, setDisco] = useState({ livre: 0, total: 0 });
+  const { lista } = useApp();
+  // veio de outro celular: oferece baixar de novo o que estava baixado lá
+  const [doAntigo, setDoAntigo] = useState<any[]>([]);
+  useEffect(() => { AsyncStorage.getItem('downloads_para_baixar').then((v) => { try { setDoAntigo(JSON.parse(v || '[]')); } catch { setDoAntigo([]); } }); }, []);
+  const baixarDoAntigo = async () => { if (lista) baixar(doAntigo, lista.id); await AsyncStorage.removeItem('downloads_para_baixar'); setDoAntigo([]); };
+  const dispensar = async () => { await AsyncStorage.removeItem('downloads_para_baixar'); setDoAntigo([]); };
   const [sel, setSel] = useState<string>('');
   useEffect(() => { espaco().then(setDisco); }, [itens.length]);
 
@@ -61,6 +69,14 @@ export default function Downloads() {
             </Pressable>
           </View>
 
+          {doAntigo.length ? (
+            <View style={s.antigo}>
+              <Ionicons name="phone-portrait-outline" size={18} color={COR.roxoClaro} />
+              <Text style={s.antigoTxt} numberOfLines={2}>{doAntigo.length} {doAntigo.length === 1 ? 'título estava baixado' : 'títulos estavam baixados'} no seu celular antigo.</Text>
+              <Pressable onPress={baixarDoAntigo} style={s.antigoBtn}><Text style={s.antigoBtnTxt}>Baixar de novo</Text></Pressable>
+              <Pressable onPress={dispensar} hitSlop={8}><Ionicons name="close" size={16} color={COR.mudo} /></Pressable>
+            </View>
+          ) : null}
           {!itens.length ? (
             <View style={s.vazio}>
               <View style={s.vazioIcone}><Ionicons name="arrow-down" size={30} color={COR.roxoClaro} /></View>
@@ -202,6 +218,10 @@ const Leg = ({ cor, txt }: { cor: string; txt: string }) => (
 );
 
 const s = StyleSheet.create({
+  antigo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingLeft: 12, borderRadius: 14, backgroundColor: 'rgba(124,92,255,0.12)', borderWidth: 1, borderColor: 'rgba(155,133,255,0.3)', marginBottom: 8, marginRight: 8 },
+  antigoTxt: { flex: 1, fontFamily: FONTE.textoForte, fontSize: 12, color: COR.texto },
+  antigoBtn: { height: 30, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: COR.roxo },
+  antigoBtnTxt: { fontFamily: FONTE.titulo, fontSize: 11.5, color: '#FFF' },
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingRight: 8 },
   titulo: { fontFamily: FONTE.titulo, fontSize: 20, color: COR.texto },
   pilula: { height: 32, borderRadius: RAIO.pilula, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: COR.superficie, borderWidth: 1, borderColor: COR.borda },
