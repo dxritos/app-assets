@@ -92,7 +92,8 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     else r = todos ? porCat.get(cat) || [] : catItens?.cat === cat ? catItens.itens : [];
     const t = norm(qBusca.trim());
     if (t) r = r.filter((x) => norm(x.nome).includes(t));
-    if (ordem === 'az') r = [...r].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    // A–Z rápido: compara o nome já sem acento/minúsculo (localeCompare é muito lento no Android com milhares de itens)
+    if (ordem === 'az') r = r.map((x) => [norm(x.nome), x] as const).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map((p) => p[1]);
     if (ordem === 'novos') r = [...r].sort((a, b) => (b.adicionado || 0) - (a.adicionado || 0));
     if (ordem === 'nota') r = [...r].sort((a, b) => (b.nota || 0) - (a.nota || 0));
     return r;

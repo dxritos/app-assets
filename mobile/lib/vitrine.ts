@@ -2,7 +2,7 @@
 // O catálogo é montado aos poucos em segundo plano (sem travar) e só no Wi-Fi, para não gastar dados móveis.
 import { esconderAdulto } from './pin';
 import * as Network from 'expo-network';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { InteractionManager, Platform } from 'react-native';
 import { lerPrefs, type Item, type Lista, type Recente } from './armazem';
 import { listaTmdb, meta } from './site';
@@ -20,7 +20,16 @@ export type EstadoVitrine = '' | 'montando' | 'pronto' | 'semWifi';
 export function useVitrine(lista: Lista | null, rec: Recente[]) {
   const [fileiras, setFileiras] = useState<Fileira[]>([]);
   const [estado, setEstado] = useState<EstadoVitrine>('');
+  const estadoRef = useRef<EstadoVitrine>('');
+  estadoRef.current = estado;
   const ultimo = rec.find((r) => r.item.tipo === 'vod' || r.item.tipo === 'series');
+  // conectou no Wi-Fi com o app aberto: monta as sugestões na hora
+  const [rede, setRede] = useState(0);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = Network.addNetworkStateListener((n) => { if (estadoRef.current === 'semWifi' && (n.type === Network.NetworkStateType.WIFI || n.type === Network.NetworkStateType.ETHERNET)) setRede((x) => x + 1); });
+    return () => sub.remove();
+  }, []);
   const chaveUltimo = ultimo ? `${ultimo.item.tipo}:${ultimo.serieId || ultimo.item.id}` : '';
 
   useEffect(() => {
@@ -84,7 +93,7 @@ export function useVitrine(lista: Lista | null, rec: Recente[]) {
       } catch { if (vivo) setEstado('pronto'); }
     }), 1500);
     return () => { vivo = false; clearTimeout(t); };
-  }, [lista, chaveUltimo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lista, chaveUltimo, rede]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { fileiras, estado };
 }
