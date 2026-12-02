@@ -1,4 +1,4 @@
-// Detalhes do filme: capa, nota com estrela, ano · duração · gênero, sinopse; completa com o TMDB se faltar.
+// Filme (deitado): imagem de fundo, capa à esquerda e as informações ao lado (TMDB completa o que faltar).
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -6,14 +6,13 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Botao, Mudo, Rotulo, Titulo } from '@/components/ui';
 import { alternarFavorito, favoritos, guardarPosicao, posicoes, type Item } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
 import { duracao, nota, restam } from '@/lib/formato';
 import { meta } from '@/lib/site';
 import { filme, urlDe, type InfoFilme } from '@/lib/xtream';
-import { COR, ESPACO, FONTE, RAIO } from '@/lib/tema';
+import { COR, FONTE, RAIO } from '@/lib/tema';
 
 export default function Filme() {
   const p = useLocalSearchParams<{ id: string; nome: string; img: string; ext: string }>();
@@ -31,12 +30,7 @@ export default function Filme() {
       setInfo(x);
       if (!x.sinopse || !x.nota || !x.fundo) {
         const t = await meta('movie', p.nome);
-        if (t.found) setInfo((a) => ({
-          ...a,
-          sinopse: a.sinopse || t.overview, nota: a.nota || t.rating, ano: a.ano || t.year,
-          duracao: a.duracao || (t.runtime ? t.runtime * 60 : 0), genero: a.genero || t.genres,
-          fundo: a.fundo || t.backdrop, capa: a.capa || t.poster,
-        }));
+        if (t.found) setInfo((a) => ({ ...a, sinopse: a.sinopse || t.overview, nota: a.nota || t.rating, ano: a.ano || t.year, duracao: a.duracao || (t.runtime ? t.runtime * 60 : 0), genero: a.genero || t.genres, fundo: a.fundo || t.backdrop, capa: a.capa || t.poster }));
       }
     })();
   }, [lista, p.id, p.nome]);
@@ -53,40 +47,36 @@ export default function Filme() {
     tocar([{ url, titulo: p.nome, tipo: 'vod', item, img: p.img }], 0);
     router.push('/player');
   };
-
-  const linha = [info.ano, duracao(info.duracao || 0), info.genero].filter(Boolean).join('   ·   ');
   const capa = p.img || info.capa;
+  const linha = [info.ano, duracao(info.duracao || 0), info.genero].filter(Boolean).join('   ·   ');
 
   return (
     <View style={{ flex: 1, backgroundColor: COR.fundo }}>
-      {info.fundo || capa ? <Image source={info.fundo || capa} style={s.fundo} contentFit="cover" blurRadius={info.fundo ? 0 : 12} /> : null}
-      <LinearGradient colors={['rgba(8,9,13,0.3)', COR.fundo]} style={s.fundo} />
-      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-        <Pressable onPress={() => router.back()} style={s.voltar} hitSlop={12}><Ionicons name="chevron-back" size={24} color="#FFF" /></Pressable>
-        <ScrollView contentContainerStyle={{ padding: ESPACO.xl, paddingTop: 120 }}>
-          <View style={{ flexDirection: 'row', gap: ESPACO.lg, alignItems: 'flex-end' }}>
-            <View style={s.capa}>{capa ? <Image source={capa} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
-            <View style={{ flex: 1 }}>
-              <Rotulo>Filme</Rotulo>
-              <Titulo style={{ marginTop: 4 }}>{p.nome}</Titulo>
-            </View>
-          </View>
+      {info.fundo || capa ? <Image source={info.fundo || capa} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={info.fundo ? 0 : 18} /> : null}
+      <LinearGradient colors={[COR.fundo, 'rgba(8,9,13,0.75)', 'rgba(8,9,13,0.35)']} locations={[0.35, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['transparent', COR.fundo]} locations={[0.6, 1]} style={StyleSheet.absoluteFill} />
+      <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, flexDirection: 'row' }}>
+        <Pressable onPress={() => router.back()} style={s.voltar} hitSlop={12}><Ionicons name="chevron-back" size={22} color="#FFF" /></Pressable>
+        <View style={s.capa}>{capa ? <Image source={capa} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Ionicons name="film-outline" size={30} color={COR.apagado} />}</View>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 36, paddingRight: 30, paddingBottom: 30 }}>
+          <Text style={s.rot}>FILME</Text>
+          <Text style={s.tit}>{p.nome}</Text>
           <View style={s.meta}>
-            {info.nota ? <View style={s.nota}><Ionicons name="star" size={16} color={COR.amarelo} /><Text style={s.notaTxt}>{nota(info.nota)}</Text></View> : null}
+            {info.nota ? <View style={s.nota}><Ionicons name="star" size={14} color={COR.amarelo} /><Text style={s.notaTxt}>{nota(info.nota)}</Text></View> : null}
             <Text style={s.metaTxt}>{linha}</Text>
           </View>
-          <View style={{ gap: ESPACO.sm, marginTop: ESPACO.xl }}>
-            {pos.pos > 0 ? (
-              <>
-                <Botao claro icone="play" texto={`Continuar · ${restam(pos.pos, pos.dur)}`} onPress={() => assistir(false)} />
-                <Botao icone="refresh" texto="Do início" onPress={() => assistir(true)} />
-              </>
-            ) : <Botao claro icone="play" texto="Assistir" onPress={() => assistir(false)} />}
-            <Botao icone={fav ? 'star' : 'star-outline'} texto={fav ? 'Remover dos favoritos' : 'Favoritar'} onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} />
+          {info.sinopse ? <Text style={s.sinopse} numberOfLines={4}>{info.sinopse}</Text> : null}
+          {info.direcao || info.elenco ? <Text style={s.cred} numberOfLines={1}>{[info.direcao && `Direção: ${info.direcao}`, info.elenco && `Elenco: ${info.elenco}`].filter(Boolean).join('   ·   ')}</Text> : null}
+          <View style={s.botoes}>
+            <Pressable onPress={() => assistir(false)} style={[s.btn, s.btnClaro]}>
+              <Ionicons name="play" size={15} color="#0B0B0C" />
+              <Text style={[s.btnTxt, { color: '#0B0B0C' }]}>{pos.pos > 0 ? `Continuar · ${restam(pos.pos, pos.dur)}` : 'Assistir'}</Text>
+            </Pressable>
+            {pos.pos > 0 ? <Pressable onPress={() => assistir(true)} style={s.btn}><Text style={s.btnTxt}>Do início</Text></Pressable> : null}
+            <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={[s.btn, { width: 42, paddingHorizontal: 0 }]}>
+              <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? COR.amarelo : '#FFF'} />
+            </Pressable>
           </View>
-          {info.sinopse ? <Text style={s.sinopse}>{info.sinopse}</Text> : null}
-          {info.direcao ? <Mudo style={{ marginTop: ESPACO.md }}>Direção: {info.direcao}</Mudo> : null}
-          {info.elenco ? <Mudo style={{ marginTop: 4 }} linhas={2}>Elenco: {info.elenco}</Mudo> : null}
         </ScrollView>
       </SafeAreaView>
     </View>
@@ -94,12 +84,18 @@ export default function Filme() {
 }
 
 const s = StyleSheet.create({
-  fundo: { position: 'absolute', top: 0, left: 0, right: 0, height: 380 },
-  voltar: { position: 'absolute', top: 50, left: ESPACO.lg, zIndex: 2, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  capa: { width: 110, height: 165, borderRadius: RAIO.md, overflow: 'hidden', backgroundColor: COR.superficie2 },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: ESPACO.lg, marginTop: ESPACO.lg },
-  nota: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  notaTxt: { fontFamily: FONTE.titulo, fontSize: 16, color: COR.amarelo },
-  metaTxt: { fontFamily: FONTE.texto, fontSize: 14, color: COR.texto2 },
-  sinopse: { fontFamily: FONTE.texto, fontSize: 15, color: '#C9CED9', lineHeight: 23, marginTop: ESPACO.xl },
+  voltar: { position: 'absolute', top: 12, left: 16, zIndex: 2, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  capa: { width: 150, height: 225, borderRadius: 14, overflow: 'hidden', backgroundColor: COR.superficie2, marginLeft: 70, marginTop: 40, marginRight: 24, alignItems: 'center', justifyContent: 'center' },
+  rot: { fontFamily: FONTE.titulo, fontSize: 11, color: COR.roxoClaro, letterSpacing: 0.6 },
+  tit: { fontFamily: FONTE.titulo, fontSize: 25, color: COR.texto, lineHeight: 30, marginTop: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, flexWrap: 'wrap' },
+  nota: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  notaTxt: { fontFamily: FONTE.titulo, fontSize: 13, color: COR.amarelo },
+  metaTxt: { fontFamily: FONTE.texto, fontSize: 12, color: COR.texto2 },
+  sinopse: { fontFamily: FONTE.texto, fontSize: 12.5, color: '#C9CED9', lineHeight: 19, marginTop: 12 },
+  cred: { fontFamily: FONTE.texto, fontSize: 10.5, color: COR.mudo, marginTop: 8 },
+  botoes: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  btn: { height: 42, borderRadius: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  btnClaro: { backgroundColor: '#FFF', borderColor: '#FFF' },
+  btnTxt: { fontFamily: FONTE.titulo, fontSize: 13, color: '#FFF' },
 });

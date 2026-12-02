@@ -1,89 +1,99 @@
-// Ajustes: lista aberta, dados do aparelho (para o site/painel), atualizar listas e sobre.
+// Ajustes (deitado, duas colunas): listas e preferências | aparelho e sobre.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { gravarPrefs, lerPrefs, type Prefs } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
 import { SITE } from '@/lib/site';
-import { COR, ESPACO, FONTE, RAIO } from '@/lib/tema';
+import { COR, FONTE, RAIO } from '@/lib/tema';
 
 export default function Ajustes() {
   const { listas, lista, escolher, atualizar, disp } = useApp();
+  const [prefs, setPrefs] = useState<Prefs>({ autoProximo: true, ocultarAdulto: true });
   const [msg, setMsg] = useState('');
-
+  useEffect(() => { lerPrefs().then(setPrefs); }, []);
   const aviso = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
-  const limparCache = async () => {
-    const ks = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('c_'));
-    await AsyncStorage.multiRemove(ks);
-    aviso('Catálogo será baixado de novo ao abrir as seções.');
-  };
+  const mudar = (k: keyof Prefs) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
+  const limparCache = async () => { await AsyncStorage.multiRemove((await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('c_'))); aviso('O catálogo será baixado de novo.'); };
+  const copiar = async (t: string, o: string) => { await Clipboard.setStringAsync(t); aviso(`${o} copiado.`); };
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COR.fundo }}>
-      <ScrollView contentContainerStyle={{ padding: ESPACO.lg, paddingBottom: 40 }}>
-        <Text style={s.titulo}>Ajustes</Text>
-
-        <Text style={s.secao}>MINHAS LISTAS</Text>
-        <View style={s.grupo}>
-          {listas.map((l, i) => (
-            <Pressable key={l.id} onPress={() => { escolher(l.id); aviso(`Lista "${l.name}" aberta.`); }} style={[s.linha, i > 0 && s.divisor]}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.nome}>{l.name}</Text>
-                <Text style={s.sub}>{l.type === 'xtream' ? 'Xtream' : 'M3U'}</Text>
-              </View>
-              {lista?.id === l.id ? <Ionicons name="checkmark-circle" size={22} color={COR.roxoClaro} /> : null}
-            </Pressable>
-          ))}
-          <Pressable onPress={async () => { await atualizar(); aviso('Listas atualizadas.'); }} style={[s.linha, listas.length > 0 && s.divisor]}>
-            <Ionicons name="refresh" size={20} color={COR.texto2} />
-            <Text style={[s.nome, { flex: 1 }]}>Atualizar listas do site</Text>
-          </Pressable>
+    <SafeAreaView edges={['top', 'right']} style={{ flex: 1, backgroundColor: COR.fundo }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={s.titulo}>Ajustes</Text>
+          {msg ? <Text style={s.msg}>{msg}</Text> : null}
         </View>
-
-        <Text style={s.secao}>ESTE APARELHO</Text>
-        <View style={s.grupo}>
-          <Pressable onPress={async () => { if (disp) { await Clipboard.setStringAsync(disp.mac); aviso('ID copiado.'); } }} style={s.linha}>
-            <View style={{ flex: 1 }}><Text style={s.sub}>ID do aparelho</Text><Text style={s.valor}>{disp?.mac}</Text></View>
-            <Ionicons name="copy-outline" size={18} color={COR.mudo} />
-          </Pressable>
-          <Pressable onPress={async () => { if (disp) { await Clipboard.setStringAsync(disp.key); aviso('Senha copiada.'); } }} style={[s.linha, s.divisor]}>
-            <View style={{ flex: 1 }}><Text style={s.sub}>Senha do aparelho</Text><Text style={s.valor}>{disp ? `${disp.key.slice(0, 3)} ${disp.key.slice(3)}` : ''}</Text></View>
-            <Ionicons name="copy-outline" size={18} color={COR.mudo} />
-          </Pressable>
-          <Pressable onPress={() => Linking.openURL(SITE)} style={[s.linha, s.divisor]}>
-            <Ionicons name="open-outline" size={20} color={COR.texto2} />
-            <Text style={[s.nome, { flex: 1 }]}>Gerenciar listas no site</Text>
-          </Pressable>
-        </View>
-
-        <Text style={s.secao}>SOBRE</Text>
-        <View style={s.grupo}>
-          <Pressable onPress={limparCache} style={s.linha}>
-            <Ionicons name="trash-outline" size={20} color={COR.texto2} />
-            <Text style={[s.nome, { flex: 1 }]}>Baixar o catálogo de novo</Text>
-          </Pressable>
-          <View style={[s.linha, s.divisor]}>
-            <Text style={[s.nome, { flex: 1 }]}>Versão</Text>
-            <Text style={s.sub}>{Constants.expoConfig?.version}</Text>
+        <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
+          <View style={{ flex: 1.1 }}>
+            <Text style={s.secao}>MINHAS LISTAS</Text>
+            <View style={s.grupo}>
+              {listas.map((l, i) => (
+                <Pressable key={l.id} onPress={() => { escolher(l.id); aviso(`Lista "${l.name}" aberta.`); }} style={[s.linha, i > 0 && s.div]}>
+                  <View style={{ flex: 1 }}><Text style={s.nome} numberOfLines={1}>{l.name}</Text><Text style={s.sub}>{l.type === 'xtream' ? 'Xtream' : 'M3U'}</Text></View>
+                  {lista?.id === l.id ? <View style={s.check}><Ionicons name="checkmark" size={13} color="#FFF" /></View> : null}
+                </Pressable>
+              ))}
+              <Pressable onPress={async () => { await atualizar(); aviso('Listas atualizadas.'); }} style={[s.linha, listas.length > 0 && s.div]}>
+                <Ionicons name="refresh" size={16} color={COR.texto2} /><Text style={[s.nome, { flex: 1 }]}>Atualizar listas do site</Text>
+              </Pressable>
+            </View>
+            <Text style={s.secao}>PREFERÊNCIAS</Text>
+            <View style={s.grupo}>
+              <Chave txt="Tocar o próximo episódio sozinho" on={prefs.autoProximo} onPress={() => mudar('autoProximo')} />
+              <Chave txt="Ocultar categorias adultas" on={prefs.ocultarAdulto} onPress={() => mudar('ocultarAdulto')} div />
+            </View>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.secao}>ESTE APARELHO</Text>
+            <View style={[s.grupo, { padding: 14 }]}>
+              <Pressable onPress={() => disp && copiar(disp.mac, 'ID')} style={s.valorLinha}>
+                <View style={{ flex: 1 }}><Text style={s.sub}>ID do aparelho</Text><Text style={s.valor}>{disp?.mac}</Text></View><Ionicons name="copy-outline" size={15} color={COR.mudo} />
+              </Pressable>
+              <Pressable onPress={() => disp && copiar(disp.key, 'Senha')} style={[s.valorLinha, { marginTop: 10 }]}>
+                <View style={{ flex: 1 }}><Text style={s.sub}>Senha do aparelho</Text><Text style={s.valor}>{disp ? `${disp.key.slice(0, 3)} ${disp.key.slice(3)}` : ''}</Text></View><Ionicons name="copy-outline" size={15} color={COR.mudo} />
+              </Pressable>
+              <Pressable onPress={() => Linking.openURL(SITE)} style={[s.valorLinha, { marginTop: 12 }]}>
+                <Ionicons name="open-outline" size={16} color={COR.texto2} /><Text style={[s.nome, { flex: 1, marginLeft: 8 }]}>Gerenciar listas no site</Text>
+              </Pressable>
+            </View>
+            <Text style={s.secao}>SOBRE</Text>
+            <View style={s.grupo}>
+              <Pressable onPress={limparCache} style={s.linha}><Ionicons name="cloud-download-outline" size={16} color={COR.texto2} /><Text style={[s.nome, { flex: 1 }]}>Baixar o catálogo de novo</Text></Pressable>
+              <View style={[s.linha, s.div]}><Text style={[s.nome, { flex: 1 }]}>Versão</Text><Text style={s.sub}>{Constants.expoConfig?.version}</Text></View>
+            </View>
           </View>
         </View>
-        {msg ? <Text style={s.msg}>{msg}</Text> : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+function Chave({ txt, on, onPress, div }: { txt: string; on: boolean; onPress: () => void; div?: boolean }) {
+  return (
+    <Pressable onPress={onPress} style={[s.linha, div && s.div]}>
+      <Text style={[s.nome, { flex: 1 }]}>{txt}</Text>
+      <View style={[s.chave, on && { backgroundColor: COR.roxo }]}><View style={[s.bola, on && { alignSelf: 'flex-end' }]} /></View>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
-  titulo: { fontFamily: FONTE.titulo, fontSize: 28, color: COR.texto, marginTop: ESPACO.sm },
-  secao: { fontFamily: FONTE.titulo, fontSize: 12, color: COR.apagado, letterSpacing: 0.6, marginTop: ESPACO.xl, marginBottom: ESPACO.sm },
-  grupo: { backgroundColor: COR.superficie, borderRadius: RAIO.lg, borderWidth: 1, borderColor: COR.borda, overflow: 'hidden' },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: ESPACO.md, paddingHorizontal: ESPACO.lg, paddingVertical: 14 },
-  divisor: { borderTopWidth: 1, borderTopColor: COR.borda },
-  nome: { fontFamily: FONTE.textoForte, fontSize: 15, color: COR.texto },
-  sub: { fontFamily: FONTE.texto, fontSize: 12, color: COR.mudo },
-  valor: { fontFamily: FONTE.titulo, fontSize: 18, color: COR.texto, letterSpacing: 0.5, marginTop: 2 },
-  msg: { marginTop: ESPACO.lg, textAlign: 'center', fontFamily: FONTE.texto, color: COR.verde },
+  titulo: { fontFamily: FONTE.titulo, fontSize: 20, color: COR.texto },
+  msg: { fontFamily: FONTE.texto, fontSize: 12, color: COR.verde },
+  secao: { fontFamily: FONTE.titulo, fontSize: 10, color: COR.apagado, letterSpacing: 0.6, marginTop: 12, marginBottom: 6 },
+  grupo: { backgroundColor: COR.superficie, borderRadius: RAIO.md, borderWidth: 1, borderColor: COR.borda, overflow: 'hidden' },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11 },
+  div: { borderTopWidth: 1, borderTopColor: COR.borda },
+  nome: { fontFamily: FONTE.textoForte, fontSize: 12.5, color: COR.texto },
+  sub: { fontFamily: FONTE.texto, fontSize: 10.5, color: COR.mudo },
+  check: { width: 20, height: 20, borderRadius: 10, backgroundColor: COR.roxo, alignItems: 'center', justifyContent: 'center' },
+  valorLinha: { flexDirection: 'row', alignItems: 'center' },
+  valor: { fontFamily: FONTE.titulo, fontSize: 16, color: COR.texto, letterSpacing: 0.5 },
+  chave: { width: 38, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.15)', padding: 3, justifyContent: 'center' },
+  bola: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#FFF' },
 });

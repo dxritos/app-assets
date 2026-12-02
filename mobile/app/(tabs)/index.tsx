@@ -1,131 +1,200 @@
-// Início: saudação, aviso de vencimento, "Continuar assistindo" e favoritos. Toque retoma direto.
+// Início (deitado): saudação + frase que muda, busca, data/hora e o (i) da lista;
+// cards com as artes da TV e "Continuar assistindo".
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Cartaz, Logo, Mudo } from '@/components/ui';
-import { favoritos, posicoes, type Item, type Posicao, type Recente, recentes } from '@/lib/armazem';
+import { posicoes, recentes, type Posicao, type Recente } from '@/lib/armazem';
+import { useTotais } from '@/lib/contagem';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
 import { restam } from '@/lib/formato';
+import { dataCurta, frase, hora, saudacao } from '@/lib/frases';
 import { status } from '@/lib/site';
 import { conta } from '@/lib/xtream';
-import { COR, ESPACO, FONTE, RAIO } from '@/lib/tema';
+import { COR, FONTE, RAIO } from '@/lib/tema';
 
-function saudacao() {
-  const h = new Date().getHours();
-  return h >= 5 && h < 12 ? 'Bom dia!' : h >= 12 && h < 18 ? 'Boa tarde!' : 'Boa noite!';
-}
+type Conta = { exp: number; ativas: number; max: number; ok: boolean } | null;
+const n = (x?: number) => (x == null ? '…' : x.toLocaleString('pt-BR'));
 
 export default function Inicio() {
   const { lista } = useApp();
+  const { width } = useWindowDimensions();
   const [rec, setRec] = useState<Recente[]>([]);
   const [pos, setPos] = useState<Record<string, Posicao>>({});
-  const [favs, setFavs] = useState<Item[]>([]);
-  const [vence, setVence] = useState<number | null>(null);
+  const [ct, setCt] = useState<Conta>(null);
+  const [agora, setAgora] = useState(new Date());
+  const [info, setInfo] = useState(false);
+  const [txt, setTxt] = useState(frase());
+  const tot = useTotais(lista);
 
+  useEffect(() => { const t = setInterval(() => { setAgora(new Date()); setTxt(frase()); }, 30000); return () => clearInterval(t); }, []);
   useFocusEffect(useCallback(() => {
     status('home', null);
+    setTxt(frase());
     if (!lista) return;
     recentes(lista.id).then(setRec);
     posicoes(lista.id).then(setPos);
-    Promise.all([favoritos(lista.id, 'vod'), favoritos(lista.id, 'series')]).then(([a, b]) => setFavs([...a, ...b].slice(0, 20)));
-    conta(lista).then((c) => {
-      if (!c?.exp) return setVence(null);
-      const d = Math.floor((c.exp * 1000 - Date.now()) / 86400e3);
-      setVence(d >= 0 && d <= 7 ? d : null);
-    }).catch(() => {});
+    conta(lista).then(setCt).catch(() => setCt(null));
   }, [lista]));
 
-  const abrirRecente = (r: Recente) => {
-    if (r.item.tipo === 'series' && r.serieId) {
-      router.push({ pathname: '/serie/[id]', params: { id: r.serieId, nome: r.titulo, img: r.item.img, tocar: '1' } });
-      return;
-    }
-    tocar([{ url: r.url, titulo: r.titulo, sub: r.sub, tipo: r.item.tipo === 'live' ? 'live' : 'vod', item: r.item, img: r.item.img }], 0);
+  const dias = ct?.exp ? Math.floor((ct.exp * 1000 - Date.now()) / 86400e3) : null;
+  const corExp = dias == null ? COR.texto2 : dias <= 2 ? '#FF6B6B' : dias <= 7 ? COR.amarelo : COR.texto2;
+  const fundoExp = dias == null ? COR.superficie : dias <= 2 ? 'rgba(255,77,109,0.14)' : dias <= 7 ? 'rgba(255,197,51,0.12)' : COR.superficie;
+
+  // grade: o card de TV ao vivo um pouco mais largo; fileira de baixo com 5 cartões
+  const area = width - 68 - 40;
+  const gap = 14;
+  const wLive = Math.round((area - gap * 2) * 0.36);
+  const wOutro = Math.floor((area - gap * 2 - wLive) / 2);
+  const wRec = Math.floor((area - gap * 4) / 5);
+
+  const abrir = (r: Recente) => {
+    if (r.item.tipo === 'series' && r.serieId) return router.push({ pathname: '/serie/[id]', params: { id: r.serieId, nome: r.titulo, img: r.item.img, tocar: '1' } });
+    if (r.item.tipo === 'live') return router.push({ pathname: '/(tabs)/aovivo', params: { canal: r.item.id, cat: r.item.cat || '' } });
+    tocar([{ url: r.url, titulo: r.titulo, sub: r.sub, tipo: 'vod', item: r.item, img: r.item.img }], 0);
     router.push('/player');
   };
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COR.fundo }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: ESPACO.xxl }}>
-        <View style={s.topo}>
-          <Logo altura={28} />
-          {lista ? <Text style={s.lista} numberOfLines={1}>{lista.name}</Text> : null}
-        </View>
-        <View style={{ paddingHorizontal: ESPACO.lg, marginTop: ESPACO.xl }}>
+    <SafeAreaView edges={['top', 'right']} style={s.tela}>
+      <Image source={require('../../assets/glow_purple.png')} style={s.brilho} pointerEvents="none" />
+      <View style={s.topo}>
+        <View style={{ flex: 1 }}>
           <Text style={s.ola}>{saudacao()}</Text>
-          <Mudo style={{ fontSize: 16, marginTop: 2 }}>O que você quer assistir hoje?</Mudo>
-          {vence != null ? (
-            <View style={s.aviso}>
-              <View style={s.ponto} />
-              <Text style={s.avisoTxt}>{vence === 0 ? 'Acesso aos canais expira hoje' : vence === 1 ? 'Acesso aos canais expira amanhã' : `Acesso aos canais expira em ${vence} dias`}</Text>
+          <Text style={s.frase} numberOfLines={1}>{txt}</Text>
+        </View>
+        <Pressable onPress={() => router.push('/busca')} style={[s.pilula, { width: 200 }]}>
+          <Ionicons name="search" size={15} color={COR.mudo} />
+          <Text style={s.pilulaTxt}>Buscar em tudo</Text>
+        </Pressable>
+        <View style={s.pilula}>
+          <Text style={s.pilulaTxt}>{dataCurta(agora)}</Text>
+          <Text style={s.hora}>{hora(agora)}</Text>
+        </View>
+        <Pressable testID="info-lista" accessibilityLabel="Informações da lista" onPress={() => setInfo(true)} style={[s.info, { borderColor: corExp + '66', backgroundColor: fundoExp }]} hitSlop={8}>
+          <Ionicons name="information-circle-outline" size={20} color={corExp} />
+        </Pressable>
+      </View>
+
+      <View style={[s.cards, { gap }]}>
+        <CardSecao img={require('../../assets/hcard_live.png')} titulo="TV ao vivo" sub={`${n(tot.live)} canais`} w={wLive} grande onPress={() => router.push('/(tabs)/aovivo')} />
+        <CardSecao img={require('../../assets/hcard_vod.png')} titulo="Filmes" sub={`${n(tot.vod)} títulos`} w={wOutro} onPress={() => router.push('/(tabs)/filmes')} />
+        <CardSecao img={require('../../assets/hcard_series.png')} titulo="Séries" sub={`${n(tot.series)} séries`} w={wOutro} onPress={() => router.push('/(tabs)/series')} />
+      </View>
+
+      {rec.length ? (
+        <>
+          <Text style={s.secao}>Continuar assistindo</Text>
+          <FlatList horizontal showsHorizontalScrollIndicator={false} data={rec} keyExtractor={(r) => `${r.item.tipo}${r.serieId || r.item.id}`}
+            contentContainerStyle={{ gap, paddingHorizontal: 20 }}
+            renderItem={({ item: r }) => {
+              const p = pos[r.url];
+              const tag = r.item.tipo === 'live' ? 'AO VIVO' : r.item.tipo === 'vod' ? 'Filme' : `T${r.temporada} · E${r.episodio}`;
+              return (
+                <Pressable onPress={() => abrir(r)} style={{ width: wRec }}>
+                  <View style={[s.thumb, { height: Math.round(wRec * 0.52) }]}>
+                    {r.item.img ? <Image source={r.item.img} style={StyleSheet.absoluteFill} contentFit={r.item.tipo === 'live' ? 'contain' : 'cover'} /> : null}
+                    <View style={[s.tag, r.item.tipo === 'live' && { backgroundColor: COR.aoVivo }]}><Text style={s.tagTxt}>{tag}</Text></View>
+                    {p && p.dur ? <View style={s.trilho}><View style={[s.barra, { width: `${(p.pos / p.dur) * 100}%` }]} /></View> : null}
+                  </View>
+                  <Text style={s.recTit} numberOfLines={1}>{r.titulo}</Text>
+                  <Text style={s.recSub} numberOfLines={1}>{r.item.tipo === 'live' ? 'Canal ao vivo' : p && p.dur ? restam(p.pos, p.dur) : r.item.tipo === 'series' ? 'Próximo episódio' : 'Assistir de novo'}</Text>
+                </Pressable>
+              );
+            }} />
+        </>
+      ) : null}
+
+      <Modal visible={info} transparent animationType="fade" onRequestClose={() => setInfo(false)} supportedOrientations={['landscape']}>
+        <Pressable style={s.veu} onPress={() => setInfo(false)}>
+          <Pressable style={s.pop} onPress={() => {}}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.popRot}>LISTA ATUAL</Text>
+                <Text style={s.popTit} numberOfLines={1}>{lista?.name}</Text>
+              </View>
+              {ct ? <View style={[s.estado, !ct.ok && { backgroundColor: 'rgba(255,77,109,0.16)' }]}><Text style={[s.estadoTxt, !ct.ok && { color: '#FF6B6B' }]}>● {ct.ok ? 'Ativa' : 'Inativa'}</Text></View> : null}
             </View>
-          ) : null}
-        </View>
-
-        <View style={s.atalhos}>
-          {([['aovivo', 'TV ao vivo', 'tv'], ['filmes', 'Filmes', 'film'], ['series', 'Séries', 'albums']] as const).map(([r, n, ic]) => (
-            <Pressable key={r} onPress={() => router.push(`/(tabs)/${r}`)} style={({ pressed }) => [s.atalho, pressed && { opacity: 0.8 }]}>
-              <Ionicons name={ic} size={26} color={COR.roxoClaro} />
-              <Text style={s.atalhoTxt}>{n}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {rec.length ? (
-          <>
-            <Text style={s.secao}>Continuar assistindo</Text>
-            <FlatList horizontal showsHorizontalScrollIndicator={false} data={rec} keyExtractor={(r) => `${r.item.tipo}${r.serieId || r.item.id}`}
-              contentContainerStyle={{ paddingHorizontal: ESPACO.lg, gap: ESPACO.md }}
-              renderItem={({ item: r }) => {
-                const p = pos[r.url];
-                const tag = r.item.tipo === 'live' ? 'AO VIVO' : r.item.tipo === 'vod' ? 'Filme' : `T${r.temporada} · E${r.episodio}`;
-                return (
-                  <Pressable onPress={() => abrirRecente(r)} style={{ width: 200 }}>
-                    <View style={s.thumb}>
-                      {r.item.img ? <Image source={r.item.img} style={StyleSheet.absoluteFill} contentFit={r.item.tipo === 'live' ? 'contain' : 'cover'} /> : null}
-                      <View style={[s.tag, r.item.tipo === 'live' && { backgroundColor: COR.aoVivo }]}><Text style={s.tagTxt}>{tag}</Text></View>
-                      {p && p.dur ? <View style={s.trilho}><View style={[s.barra, { width: `${(p.pos / p.dur) * 100}%` }]} /></View> : null}
-                    </View>
-                    <Text style={s.recTit} numberOfLines={1}>{r.titulo}</Text>
-                    <Mudo style={{ fontSize: 12 }} linhas={1}>{r.item.tipo === 'live' ? 'Canal ao vivo' : p && p.dur ? restam(p.pos, p.dur) : r.item.tipo === 'series' ? 'Próximo episódio' : 'Assistir de novo'}</Mudo>
-                  </Pressable>
-                );
-              }} />
-          </>
-        ) : null}
-
-        {favs.length ? (
-          <>
-            <Text style={s.secao}>Seus favoritos</Text>
-            <FlatList horizontal showsHorizontalScrollIndicator={false} data={favs} keyExtractor={(x) => x.tipo + x.id}
-              contentContainerStyle={{ paddingHorizontal: ESPACO.lg, gap: ESPACO.md }}
-              renderItem={({ item: x }) => <Cartaz img={x.img} nome={x.nome} largura={110} favorito onPress={() => router.push({ pathname: x.tipo === 'vod' ? '/filme/[id]' : '/serie/[id]', params: { id: x.id, nome: x.nome, img: x.img, ext: x.ext || '' } })} />} />
-          </>
-        ) : null}
-      </ScrollView>
+            <View style={s.gradeInfo}>
+              <Campo k="Vence em" v={ct?.exp ? new Date(ct.exp * 1000).toLocaleDateString('pt-BR') : ct ? 'Sem vencimento' : '…'} cor={corExp} />
+              <Campo k="Faltam" v={dias == null ? '—' : dias <= 0 ? 'Vence hoje' : dias === 1 ? '1 dia' : `${dias} dias`} cor={corExp} />
+              <Campo k="Servidor" v={servidor(lista)} />
+              <Campo k="Usuário" v={lista?.type === 'xtream' ? lista.user : '—'} />
+              <Campo k="Conexões" v={ct ? `${ct.ativas} de ${ct.max || '∞'}` : '…'} />
+              <Campo k="Tipo" v={lista?.type === 'xtream' ? 'Xtream Codes' : 'M3U'} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
+              {[[tot.live, 'canais'], [tot.vod, 'filmes'], [tot.series, 'séries']].map(([v, t]) => (
+                <View key={t as string} style={s.num}><Text style={s.numV}>{n(v as number)}</Text><Text style={s.numT}>{t as string}</Text></View>
+              ))}
+            </View>
+            <Pressable style={s.trocar} onPress={() => { setInfo(false); router.push('/(tabs)/ajustes'); }}><Text style={s.trocarTxt}>Trocar de lista</Text></Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
 
+function servidor(l: any) {
+  try { return new URL(l?.type === 'xtream' ? l.dns : l?.url).host; } catch { return '—'; }
+}
+
+function Campo({ k, v, cor }: { k: string; v: string; cor?: string }) {
+  return <View style={{ width: '50%', marginTop: 10 }}><Text style={s.campoK}>{k}</Text><Text style={[s.campoV, cor ? { color: cor } : null]} numberOfLines={1}>{v}</Text></View>;
+}
+
+function CardSecao({ img, titulo, sub, w, grande, onPress }: { img: any; titulo: string; sub: string; w: number; grande?: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [s.card, { width: w }, pressed && { transform: [{ scale: 0.98 }] }]}>
+      <Image source={img} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <LinearGradient colors={['transparent', 'rgba(8,9,13,0.88)']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
+      <View style={{ position: 'absolute', left: 16, bottom: 12 }}>
+        <Text style={[s.cardTit, grande && { fontSize: 19 }]}>{titulo}</Text>
+        <Text style={s.cardSub}>{sub}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
-  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: ESPACO.lg, paddingTop: ESPACO.md, gap: ESPACO.md },
-  lista: { flexShrink: 1, fontFamily: FONTE.textoForte, fontSize: 13, color: COR.texto2, backgroundColor: COR.superficie, borderRadius: RAIO.pilula, paddingHorizontal: ESPACO.md, paddingVertical: 6, borderWidth: 1, borderColor: COR.borda, overflow: 'hidden' },
-  ola: { fontFamily: FONTE.titulo, fontSize: 32, color: COR.texto },
-  aviso: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginTop: ESPACO.md, paddingHorizontal: ESPACO.md, paddingVertical: 7, borderRadius: RAIO.pilula, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
-  ponto: { width: 8, height: 8, borderRadius: 4, backgroundColor: COR.amarelo },
-  avisoTxt: { fontFamily: FONTE.texto, fontSize: 13, color: '#C9CEDA' },
-  atalhos: { flexDirection: 'row', gap: ESPACO.md, paddingHorizontal: ESPACO.lg, marginTop: ESPACO.xl },
-  atalho: { flex: 1, height: 96, borderRadius: RAIO.lg, backgroundColor: COR.superficie, borderWidth: 1, borderColor: COR.borda, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  atalhoTxt: { fontFamily: FONTE.titulo, fontSize: 14, color: COR.texto },
-  secao: { fontFamily: FONTE.titulo, fontSize: 18, color: COR.texto, paddingHorizontal: ESPACO.lg, marginTop: ESPACO.xxl, marginBottom: ESPACO.md },
-  thumb: { width: 200, height: 113, borderRadius: RAIO.md, overflow: 'hidden', backgroundColor: COR.superficie2 },
-  tag: { position: 'absolute', top: 8, left: 8, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
-  tagTxt: { fontFamily: FONTE.titulo, fontSize: 11, color: '#FFF' },
-  trilho: { position: 'absolute', left: 10, right: 10, bottom: 8, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
-  barra: { height: 4, backgroundColor: COR.vermelho },
-  recTit: { fontFamily: FONTE.titulo, fontSize: 14, color: COR.texto, marginTop: 8 },
+  tela: { flex: 1, backgroundColor: COR.fundo },
+  brilho: { position: 'absolute', right: -380, top: -520, width: 1000, height: 1000, opacity: 0.55 },
+  topo: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 14 },
+  ola: { fontFamily: FONTE.titulo, fontSize: 20, color: COR.texto },
+  frase: { fontFamily: FONTE.texto, fontSize: 12, color: COR.mudo, marginTop: 1 },
+  pilula: { height: 32, borderRadius: RAIO.pilula, backgroundColor: COR.superficie, borderWidth: 1, borderColor: COR.borda, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
+  pilulaTxt: { fontFamily: FONTE.texto, fontSize: 12.5, color: COR.mudo },
+  hora: { fontFamily: FONTE.titulo, fontSize: 14, color: COR.texto },
+  info: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  cards: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 16, height: 158 },
+  card: { height: 158, borderRadius: 18, overflow: 'hidden', backgroundColor: COR.superficie },
+  cardTit: { fontFamily: FONTE.titulo, fontSize: 16, color: '#FFF' },
+  cardSub: { fontFamily: FONTE.texto, fontSize: 11, color: COR.texto2 },
+  secao: { fontFamily: FONTE.titulo, fontSize: 13.5, color: COR.texto, paddingHorizontal: 20, marginTop: 16, marginBottom: 8 },
+  thumb: { borderRadius: 12, overflow: 'hidden', backgroundColor: COR.superficie2 },
+  tag: { position: 'absolute', top: 6, left: 6, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 2 },
+  tagTxt: { fontFamily: FONTE.titulo, fontSize: 10, color: '#FFF' },
+  trilho: { position: 'absolute', left: 8, right: 8, bottom: 6, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+  barra: { height: 3, backgroundColor: COR.vermelho },
+  recTit: { fontFamily: FONTE.titulo, fontSize: 11.5, color: COR.texto, marginTop: 5 },
+  recSub: { fontFamily: FONTE.texto, fontSize: 10, color: COR.mudo },
+  veu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  pop: { position: 'absolute', right: 20, top: 56, width: 310, backgroundColor: COR.superficie, borderRadius: RAIO.lg, borderWidth: 1, borderColor: COR.borda, padding: 16 },
+  popRot: { fontFamily: FONTE.titulo, fontSize: 10, color: COR.roxoClaro, letterSpacing: 0.6 },
+  popTit: { fontFamily: FONTE.titulo, fontSize: 15, color: COR.texto, marginTop: 2 },
+  estado: { backgroundColor: 'rgba(43,182,115,0.16)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  estadoTxt: { fontFamily: FONTE.titulo, fontSize: 10, color: '#59D499' },
+  gradeInfo: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 },
+  campoK: { fontFamily: FONTE.texto, fontSize: 10, color: COR.mudo },
+  campoV: { fontFamily: FONTE.textoForte, fontSize: 12.5, color: COR.texto },
+  num: { flex: 1, paddingVertical: 7, borderRadius: 10, backgroundColor: COR.superficie2, alignItems: 'center' },
+  numV: { fontFamily: FONTE.titulo, fontSize: 13, color: COR.texto },
+  numT: { fontFamily: FONTE.texto, fontSize: 9.5, color: COR.mudo },
+  trocar: { marginTop: 12, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' },
+  trocarTxt: { fontFamily: FONTE.titulo, fontSize: 12.5, color: '#FFF' },
 });

@@ -92,3 +92,8 @@ export async function cache<T>(chave: string, horas: number, buscar: () => Promi
 
 export async function preferencia<T>(nome: string, padrao: T) { return ler<T>(`pref_${nome}`, padrao); }
 export async function gravarPreferencia(nome: string, v: unknown) { return gravar(`pref_${nome}`, v); }
+
+// ---------- Preferências do app ----------
+export type Prefs = { autoProximo: boolean; ocultarAdulto: boolean };
+export const lerPrefs = () => ler<Prefs>('prefs', { autoProximo: true, ocultarAdulto: true });
+export const gravarPrefs = (p: Prefs) => gravar('prefs', p);

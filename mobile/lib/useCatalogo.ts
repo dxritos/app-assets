@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Item, Tipo } from './armazem';
+import { lerPrefs, type Item, type Tipo } from './armazem';
 import { useApp } from './contexto';
 import { adulto, categorias, itens, type Categoria } from './xtream';
 
@@ -18,11 +18,12 @@ export function useCatalogo(tipo: Tipo) {
     setErro('');
     (async () => {
       try {
-        const c = (await categorias(lista, tipo)).filter((x) => !adulto(x.nome));
+        const ocultar = (await lerPrefs()).ocultarAdulto;
+        const c = (await categorias(lista, tipo)).filter((x) => !ocultar || !adulto(x.nome));
         if (!vivo) return;
         setCats(c);
         const ok = new Set(c.map((x) => x.id));
-        const it = (await itens(lista, tipo)).filter((x) => (!x.cat || ok.has(x.cat)) && !adulto(x.nome));
+        const it = (await itens(lista, tipo)).filter((x) => (!x.cat || ok.has(x.cat)) && (!ocultar || !adulto(x.nome)));
         if (vivo) setTodos(it);
       } catch (e: any) {
         if (vivo) setErro(e.message || 'Não foi possível carregar.');

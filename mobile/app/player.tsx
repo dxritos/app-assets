@@ -1,160 +1,332 @@
-// Player em tela cheia (horizontal): retoma de onde parou, reconecta sozinho, próximo episódio nos créditos.
+// Player com controles próprios (visual do NexoTV): tela cheia de verdade, controles que somem sozinhos,
+// áudio/legendas num painel lateral, lista de canais/episódios por cima do vídeo, próximo episódio nos créditos.
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as NavigationBar from 'expo-navigation-bar';
 import { router } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { guardarPosicao, guardarRecente, marcarVisto, posicoes } from '@/lib/armazem';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Barra from '@/components/Barra';
+import { alternarFavorito, favoritos, guardarPosicao, guardarRecente, lerPrefs, marcarVisto, posicoes } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
-import { atual, avancar, proxima, type Faixa } from '@/lib/fila';
+import { agoraEProximo, epgDe, hm } from '@/lib/epg';
+import { atual, avancar, indice, irPara, proxima, todas, type Faixa } from '@/lib/fila';
 import { status } from '@/lib/site';
-import { COR, ESPACO, FONTE, RAIO } from '@/lib/tema';
+import { COR, FONTE, RAIO } from '@/lib/tema';
 
 const TENTATIVAS = 5;
+const AJUSTES = [{ fit: 'contain', nome: 'Original' }, { fit: 'cover', nome: 'Preencher' }, { fit: 'fill', nome: 'Esticar' }] as const;
+const tempo = (s: number) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+const restamTxt = (s: number) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `Restam ${m} min` : `Restam ${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}min`; };
 
 export default function Player() {
   const { lista } = useApp();
   const [faixa, setFaixa] = useState<Faixa | undefined>(atual());
+  const [ui, setUi] = useState(true);
   const [carregando, setCarregando] = useState(true);
   const [msg, setMsg] = useState('');
-  const [cabecalho, setCabecalho] = useState(true);
+  const [tocando, setTocando] = useState(true);
+  const [pos, setPos] = useState(0);
+  const [dur, setDur] = useState(0);
+  const [arrasto, setArrasto] = useState<number | null>(null);
+  const [ajuste, setAjuste] = useState(0);
+  const [aviso, setAviso] = useState('');
+  const [painel, setPainel] = useState<'' | 'audio' | 'lista'>('');
   const [cardProx, setCardProx] = useState<'' | 'mostrar' | 'fechado'>('');
-  const [restam, setRestam] = useState(0);
+  const [fav, setFav] = useState(false);
+  const [autoProx, setAutoProx] = useState(true);
+  const [, setTick] = useState(0);
   const tentativas = useRef(0);
   const retomar = useRef(0);
+  const esconder = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const player = useVideoPlayer(faixa?.url ?? null, (p) => { p.play(); });
+  const live = faixa?.tipo === 'live';
 
-  // horizontal enquanto o player está aberto
+  // tela cheia de verdade: sem barra de status e sem barra de navegação do Android
   useEffect(() => {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
-    return () => { ScreenOrientation.unlockAsync().catch(() => {}); };
+    if (Platform.OS === 'android') NavigationBar.setVisibilityAsync('hidden').catch(() => {});
+    lerPrefs().then((p) => setAutoProx(p.autoProximo));
   }, []);
 
-  // ao trocar de faixa: posição salva, "continuar assistindo"
+  const mostrarUi = useCallback((manter = false) => {
+    setUi(true);
+    if (esconder.current) clearTimeout(esconder.current);
+    if (!manter) esconder.current = setTimeout(() => setUi(false), 4000);
+  }, []);
+  useEffect(() => { mostrarUi(); return () => { if (esconder.current) clearTimeout(esconder.current); }; }, [mostrarUi]);
+
+  const avisar = (t: string) => { setAviso(t); setTimeout(() => setAviso(''), 1500); };
+
+  // ao trocar de faixa: posição salva, "continuar assistindo", favorito
   useEffect(() => {
     if (!faixa || !lista) return;
     tentativas.current = 0;
-    setCardProx('');
-    setMsg('');
-    setCarregando(true);
+    setCardProx(''); setMsg(''); setCarregando(true); setPos(0); setDur(0);
     (async () => {
       retomar.current = faixa.tipo === 'live' ? 0 : ((await posicoes(lista.id))[faixa.url]?.pos || 0);
       guardarRecente(lista.id, { item: faixa.item, titulo: faixa.titulo, sub: faixa.sub, url: faixa.url, serieId: faixa.serieId, temporada: faixa.temporada, episodio: faixa.episodio, em: Date.now() });
+      if (faixa.tipo === 'live') setFav((await favoritos(lista.id, 'live')).some((x) => x.id === faixa.item.id));
     })();
-    const t = setTimeout(() => setCabecalho(false), 4000);
-    return () => clearTimeout(t);
-  }, [faixa, lista]);
+    player.replace(faixa.url);
+    player.play();
+    mostrarUi();
+  }, [faixa?.url, lista]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const st = player.addListener('statusChange', ({ status: s, error }) => {
       if (s === 'readyToPlay') {
-        setCarregando(false);
-        setMsg('');
-        tentativas.current = 0;
+        setCarregando(false); setMsg(''); tentativas.current = 0;
         if (retomar.current > 0) { player.currentTime = retomar.current; retomar.current = 0; }
       } else if (s === 'loading') setCarregando(true);
       else if (s === 'error') {
         if (tentativas.current < TENTATIVAS) {
           tentativas.current += 1;
           setMsg(`Sinal perdido. Reconectando (tentativa ${tentativas.current} de ${TENTATIVAS})…`);
-          setTimeout(() => { if (faixa) player.replace(faixa.url); player.play(); }, 3000);
+          setTimeout(() => { if (faixa) { player.replace(faixa.url); player.play(); } }, 3000);
         } else {
           setCarregando(false);
-          setMsg(faixa?.tipo === 'live' ? 'Este canal está fora do ar agora. Volte e escolha outro.' : `Não foi possível reproduzir. ${error?.message || ''}`);
+          setMsg(live ? 'Este canal está fora do ar agora. Escolha outro em Canais.' : `Não foi possível reproduzir. ${error?.message || ''}`);
         }
       }
     });
+    const pl = player.addListener('playingChange', ({ isPlaying }) => setTocando(isPlaying));
     const fim = player.addListener('playToEnd', () => {
       if (!lista || !faixa) return;
       marcarVisto(lista.id, faixa.url);
       guardarPosicao(lista.id, faixa.url, 0, 0);
-      if (faixa.tipo === 'episode' && proxima()) setFaixa(avancar(1)); else router.back();
+      if (faixa.tipo === 'episode' && proxima() && autoProx) setFaixa(avancar(1)); else sair();
     });
-    return () => { st.remove(); fim.remove(); };
-  }, [player, faixa, lista]);
+    return () => { st.remove(); pl.remove(); fim.remove(); };
+  }, [player, faixa, lista, autoProx]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { if (faixa) player.replace(faixa.url); }, [faixa?.url]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // a cada 10 s: guarda posição, marca visto nos créditos, mostra o card do próximo episódio
+  // relógio: posição na tela, salvar a cada 10 s, marcar visto, card do próximo episódio, status no painel
   useEffect(() => {
     let ciclo = 0;
     const id = setInterval(() => {
       if (!lista || !faixa) return;
-      const pos = Math.floor(player.currentTime || 0);
-      const dur = Math.floor(player.duration || 0);
+      const p = player.currentTime || 0;
+      const d = player.duration || 0;
+      setPos(p); setDur(d);
       ciclo += 1;
-      if (faixa.tipo !== 'live' && dur > 0) {
-        if (ciclo % 10 === 0) guardarPosicao(lista.id, faixa.url, pos, dur);
-        const creditos = faixa.tipo === 'episode' ? Math.max(90, Math.min(150, dur * 0.06)) : Math.max(180, dur * 0.05);
-        if (dur - pos <= creditos) marcarVisto(lista.id, faixa.url);
-        if (faixa.tipo === 'episode' && proxima() && dur - pos <= creditos && dur > 600) {
-          setRestam(Math.max(0, dur - pos));
-          setCardProx((c) => (c === '' ? 'mostrar' : c));
-        }
+      if (!live && d > 0) {
+        if (ciclo % 10 === 0) guardarPosicao(lista.id, faixa.url, Math.floor(p), Math.floor(d));
+        const cred = faixa.tipo === 'episode' ? Math.max(90, Math.min(150, d * 0.06)) : Math.max(180, d * 0.05);
+        if (d - p <= cred) marcarVisto(lista.id, faixa.url);
+        if (faixa.tipo === 'episode' && proxima() && d - p <= cred && d > 600) setCardProx((c) => (c === '' ? 'mostrar' : c));
       }
-      if (ciclo % 60 === 1) status('player', { k: faixa.tipo, t: faixa.titulo, s: faixa.sub, pos, dur, paused: !player.playing });
+      if (live && ciclo % 30 === 0) setTick((t) => t + 1);
+      if (ciclo % 60 === 1) status('player', { k: faixa.tipo, t: faixa.titulo, s: faixa.sub, pos: Math.floor(p), dur: Math.floor(d), paused: !player.playing });
     }, 1000);
     return () => clearInterval(id);
-  }, [player, faixa, lista]);
+  }, [player, faixa, lista, live]);
 
-  const sair = () => {
-    if (lista && faixa && faixa.tipo !== 'live') guardarPosicao(lista.id, faixa.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0));
+  function sair() {
+    if (lista && faixa && !live) guardarPosicao(lista.id, faixa.url, Math.floor(player.currentTime || 0), Math.floor(player.duration || 0));
     status('home', null);
     router.back();
-  };
+  }
+  const pausar = () => { if (player.playing) player.pause(); else player.play(); mostrarUi(!player.playing ? false : true); };
+  const pular = (s: number) => { player.currentTime = Math.max(0, Math.min((player.duration || 0) - 3, (player.currentTime || 0) + s)); setPos(player.currentTime); mostrarUi(); };
+  const trocarCanal = (d: number) => { const f = avancar(d); if (f) setFaixa(f); };
+  const ir = (i: number) => { setPainel(''); const f = irPara(i); if (f) setFaixa(f); };
+  const trocarAjuste = () => { const n = (ajuste + 1) % AJUSTES.length; setAjuste(n); avisar(AJUSTES[n].nome); mostrarUi(); };
+
+  const epg = live && lista && faixa ? epgDe(lista, faixa.item.id, 4, () => setTick((t) => t + 1)) : null;
+  const { agora, proximo } = agoraEProximo(epg);
+  const frac = dur > 0 ? Math.min(1, pos / dur) : 0;
   const prox = proxima();
+  const audios = (player.availableAudioTracks || []) as any[];
+  const legendas = (player.availableSubtitleTracks || []) as any[];
 
   return (
     <View style={s.tela}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls allowsPictureInPicture onTouchStart={() => setCabecalho(true)} />
+      <StatusBar hidden />
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={AJUSTES[ajuste].fit} nativeControls={false} allowsPictureInPicture />
+      <Pressable style={StyleSheet.absoluteFill} onPress={() => (ui ? setUi(false) : mostrarUi())} />
 
       {carregando && !msg ? <View style={s.centro} pointerEvents="none"><ActivityIndicator size="large" color="#FFF" /></View> : null}
       {msg ? <View style={s.centro} pointerEvents="none"><Text style={s.msg}>{msg}</Text></View> : null}
+      {aviso ? <View style={s.centro} pointerEvents="none"><Text style={s.aviso}>{aviso}</Text></View> : null}
 
-      {cabecalho ? (
-        <View style={s.topo}>
-          <Pressable onPress={sair} hitSlop={14} style={s.voltar}><Ionicons name="chevron-back" size={26} color="#FFF" /></Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={s.titulo} numberOfLines={1}>{faixa?.titulo}</Text>
-            {faixa?.sub ? <Text style={s.sub} numberOfLines={1}>{faixa.sub}</Text> : null}
+      {ui ? (
+        <>
+          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.7)', 'transparent']} style={[s.grad, { top: 0 }]} />
+          <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.85)']} style={[s.grad, { bottom: 0, height: 150 }]} />
+
+          <View style={s.topo}>
+            <Pressable onPress={sair} hitSlop={12} style={s.redondo}><Ionicons name="chevron-back" size={22} color="#FFF" /></Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={s.titulo} numberOfLines={1}>{live && faixa?.item.num ? `${faixa.item.num} · ` : ''}{faixa?.titulo}</Text>
+              {faixa?.sub ? <Text style={s.sub} numberOfLines={1}>{faixa.sub}</Text> : null}
+            </View>
+            {live ? <View style={s.aoVivo}><Text style={s.aoVivoTxt}>AO VIVO</Text></View> : null}
+            {live ? (
+              <Pressable hitSlop={10} onPress={async () => { if (lista && faixa) { const on = await alternarFavorito(lista.id, faixa.item); setFav(on); avisar(on ? 'Favoritado' : 'Removido dos favoritos'); } }}>
+                <Ionicons name={fav ? 'star' : 'star-outline'} size={22} color={fav ? COR.amarelo : '#FFF'} />
+              </Pressable>
+            ) : (
+              <Pressable testID="audio-legendas" accessibilityLabel="Áudio e legendas" hitSlop={10} onPress={() => { setPainel('audio'); mostrarUi(true); }}><Ionicons name="chatbox-ellipses-outline" size={22} color="#FFF" /></Pressable>
+            )}
           </View>
-          {faixa?.tipo === 'live' ? <View style={s.aoVivo}><Text style={s.aoVivoTxt}>AO VIVO</Text></View> : null}
-        </View>
+
+          <View style={s.meio} pointerEvents="box-none">
+            <Pressable hitSlop={14} onPress={() => (live ? trocarCanal(-1) : pular(-10))} style={s.lado}>
+              <Ionicons name={live ? 'play-skip-back' : 'refresh'} size={28} color="#FFF" style={!live ? { transform: [{ scaleX: -1 }] } : undefined} />
+              {!live ? <Text style={s.ladoTxt}>10 s</Text> : null}
+            </Pressable>
+            <Pressable onPress={pausar} style={s.play}><Ionicons name={tocando ? 'pause' : 'play'} size={30} color="#0B0B0C" /></Pressable>
+            <Pressable hitSlop={14} onPress={() => (live ? trocarCanal(1) : pular(10))} style={s.lado}>
+              <Ionicons name={live ? 'play-skip-forward' : 'refresh'} size={28} color="#FFF" />
+              {!live ? <Text style={s.ladoTxt}>10 s</Text> : null}
+            </Pressable>
+          </View>
+
+          <View style={s.base}>
+            {live ? (
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+                <View style={{ flex: 1 }}>
+                  {agora ? <Text style={s.agora} numberOfLines={1}>Agora · {agora.titulo}</Text> : <Text style={s.agora}> </Text>}
+                  {proximo ? <Text style={s.prox} numberOfLines={1}>A seguir · {hm(proximo.inicio)} · {proximo.titulo}</Text> : null}
+                </View>
+                <Pilula icone="list" txt="Canais" onPress={() => { setPainel('lista'); mostrarUi(true); }} />
+                <Pilula icone="expand" txt="Tela" onPress={trocarAjuste} />
+              </View>
+            ) : (
+              <>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={s.tempo}>{tempo(arrasto != null ? arrasto * dur : pos)}</Text>
+                  <Text style={s.restam}>{dur > 0 ? restamTxt(dur - (arrasto != null ? arrasto * dur : pos)) : ''}</Text>
+                </View>
+                <Barra fracao={frac} onArrastando={(f) => { setArrasto(f); mostrarUi(f != null); }} onSoltar={(f) => { if (dur > 0) { player.currentTime = f * dur; setPos(f * dur); } mostrarUi(); }} />
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Pilula icone="expand" txt="Tela" onPress={trocarAjuste} />
+                    {faixa?.tipo === 'episode' ? <Pilula icone="list" txt="Episódios" onPress={() => { setPainel('lista'); mostrarUi(true); }} /> : null}
+                  </View>
+                  {faixa?.tipo === 'episode' && prox ? <Pilula icone="play-skip-forward" txt="Próximo episódio" direita onPress={() => setFaixa(avancar(1))} /> : null}
+                </View>
+              </>
+            )}
+          </View>
+        </>
       ) : null}
 
-      {cardProx === 'mostrar' && prox ? (
+      {cardProx === 'mostrar' && prox && !painel ? (
         <View style={s.card}>
           <Text style={s.cardRot}>PRÓXIMO EPISÓDIO</Text>
           <Text style={s.cardTit} numberOfLines={1}>{prox.sub}</Text>
-          <Text style={s.cardSub}>{restam > 60 ? 'Créditos a seguir' : `Começa em ${Math.ceil(restam)} s`}</Text>
-          <View style={{ flexDirection: 'row', gap: ESPACO.sm, marginTop: ESPACO.md }}>
-            <Pressable style={[s.cardBtn, { backgroundColor: '#FFF' }]} onPress={() => { if (lista && faixa) marcarVisto(lista.id, faixa.url); setFaixa(avancar(1)); }}>
-              <Text style={[s.cardBtnTxt, { color: '#0B0B0C' }]}>Assistir agora</Text>
-            </Pressable>
+          <Text style={s.cardSub}>{dur - pos > 60 ? 'Créditos a seguir' : `Começa em ${Math.ceil(dur - pos)} s`}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+            <Pressable style={[s.cardBtn, { backgroundColor: '#FFF' }]} onPress={() => { if (lista && faixa) marcarVisto(lista.id, faixa.url); setFaixa(avancar(1)); }}><Text style={[s.cardBtnTxt, { color: '#0B0B0C' }]}>Assistir agora</Text></Pressable>
             <Pressable style={s.cardBtn} onPress={() => setCardProx('fechado')}><Text style={s.cardBtnTxt}>Ver créditos</Text></Pressable>
           </View>
         </View>
+      ) : null}
+
+      {painel === 'audio' ? (
+        <Pressable style={s.veu} onPress={() => setPainel('')}>
+          <Pressable style={[s.painel, { right: 0 }]} onPress={() => {}}>
+            <Text style={s.painelTit}>Áudio e legendas</Text>
+            <Text style={s.painelRot}>ÁUDIO</Text>
+            {audios.length ? audios.map((t, i) => <Opcao key={i} txt={t.label || t.language || `Faixa ${i + 1}`} on={player.audioTrack?.id === t.id || player.audioTrack?.label === t.label} onPress={() => { player.audioTrack = t; setTick((x) => x + 1); }} />)
+              : <Text style={s.painelVazio}>Este vídeo tem só uma faixa de áudio.</Text>}
+            <Text style={s.painelRot}>LEGENDAS</Text>
+            <Opcao txt="Desligadas" on={!player.subtitleTrack} onPress={() => { player.subtitleTrack = null; setTick((x) => x + 1); }} />
+            {legendas.map((t, i) => <Opcao key={i} txt={t.label || t.language || `Legenda ${i + 1}`} on={player.subtitleTrack?.id === t.id || player.subtitleTrack?.label === t.label} onPress={() => { player.subtitleTrack = t; setTick((x) => x + 1); }} />)}
+            {!legendas.length ? <Text style={s.painelVazio}>Este vídeo não traz legendas.</Text> : null}
+          </Pressable>
+        </Pressable>
+      ) : null}
+
+      {painel === 'lista' ? (
+        <Pressable style={s.veu} onPress={() => setPainel('')}>
+          <Pressable style={[s.painel, { left: 0, width: 310 }]} onPress={() => {}}>
+            <Text style={s.painelRot}>{live ? `${(faixa?.sub || 'CANAIS').toUpperCase()} · ${todas().length}` : `TEMPORADA ${faixa?.temporada} · ${todas().length} EPISÓDIOS`}</Text>
+            <FlatList
+              data={todas()}
+              keyExtractor={(f, i) => f.url + i}
+              initialScrollIndex={Math.max(0, indice() - 2)}
+              getItemLayout={(_, i) => ({ length: 47, offset: 47 * i, index: i })}
+              contentContainerStyle={{ gap: 5, paddingTop: 10, paddingBottom: 30 }}
+              renderItem={({ item: f, index: i }) => {
+                const on = i === indice();
+                return (
+                  <Pressable onPress={() => ir(i)} style={[s.linha, on && { backgroundColor: COR.roxo }]}>
+                    <Text style={[s.linhaNum, on && { color: '#E6E0FF' }]}>{live ? f.item.num || i + 1 : f.episodio}</Text>
+                    <Text style={s.linhaTxt} numberOfLines={1}>{live ? f.titulo : (f.sub || '').split(' · ').slice(2).join(' · ') || f.sub}</Text>
+                    {on ? <Text style={s.linhaTag}>TOCANDO</Text> : null}
+                  </Pressable>
+                );
+              }}
+            />
+          </Pressable>
+        </Pressable>
       ) : null}
     </View>
   );
 }
 
+function Pilula({ icone, txt, onPress, direita }: { icone: keyof typeof Ionicons.glyphMap; txt: string; onPress: () => void; direita?: boolean }) {
+  return (
+    <Pressable onPress={onPress} style={s.pilula}>
+      {!direita ? <Ionicons name={icone} size={14} color="#FFF" /> : null}
+      <Text style={s.pilulaTxt}>{txt}</Text>
+      {direita ? <Ionicons name={icone} size={14} color="#FFF" /> : null}
+    </Pressable>
+  );
+}
+function Opcao({ txt, on, onPress }: { txt: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[s.opcao, on && { backgroundColor: COR.roxo }]}>
+      <Text style={[s.opcaoTxt, on && { color: '#FFF', fontFamily: FONTE.textoForte }]}>{txt}</Text>
+      {on ? <Ionicons name="checkmark" size={16} color="#FFF" /> : null}
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: '#000' },
-  centro: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: ESPACO.xxl },
-  msg: { fontFamily: FONTE.titulo, fontSize: 18, color: '#FFF', textAlign: 'center', backgroundColor: 'rgba(0,0,0,0.6)', padding: ESPACO.lg, borderRadius: RAIO.md, overflow: 'hidden' },
-  topo: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: ESPACO.md, paddingHorizontal: ESPACO.xl, paddingVertical: ESPACO.lg, backgroundColor: 'rgba(0,0,0,0.45)' },
-  voltar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
-  titulo: { fontFamily: FONTE.titulo, fontSize: 18, color: '#FFF' },
-  sub: { fontFamily: FONTE.texto, fontSize: 13, color: COR.texto2 },
-  aoVivo: { backgroundColor: COR.aoVivo, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
-  aoVivoTxt: { fontFamily: FONTE.titulo, fontSize: 12, color: '#FFF' },
-  card: { position: 'absolute', right: ESPACO.xl, bottom: 80, width: 340, backgroundColor: 'rgba(15,17,24,0.95)', borderRadius: RAIO.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', padding: ESPACO.lg },
-  cardRot: { fontFamily: FONTE.titulo, fontSize: 11, color: COR.roxoClaro, letterSpacing: 0.6 },
-  cardTit: { fontFamily: FONTE.titulo, fontSize: 16, color: '#FFF', marginTop: 4 },
-  cardSub: { fontFamily: FONTE.texto, fontSize: 13, color: COR.mudo, marginTop: 2 },
-  cardBtn: { flex: 1, height: 40, borderRadius: RAIO.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
-  cardBtnTxt: { fontFamily: FONTE.titulo, fontSize: 13, color: '#FFF' },
+  centro: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 30 },
+  msg: { fontFamily: FONTE.titulo, fontSize: 15, color: '#FFF', textAlign: 'center', backgroundColor: 'rgba(0,0,0,0.6)', padding: 14, borderRadius: RAIO.md, overflow: 'hidden' },
+  aviso: { fontFamily: FONTE.titulo, fontSize: 13, color: '#FFF', backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: RAIO.pilula, overflow: 'hidden', marginTop: 120 },
+  grad: { position: 'absolute', left: 0, right: 0, height: 110 },
+  topo: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, paddingTop: 14 },
+  redondo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  titulo: { fontFamily: FONTE.titulo, fontSize: 16, color: '#FFF' },
+  sub: { fontFamily: FONTE.texto, fontSize: 11, color: COR.texto2 },
+  aoVivo: { backgroundColor: COR.aoVivo, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
+  aoVivoTxt: { fontFamily: FONTE.titulo, fontSize: 10, color: '#FFF' },
+  meio: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 56 },
+  lado: { alignItems: 'center', gap: 2 },
+  ladoTxt: { fontFamily: FONTE.textoForte, fontSize: 9, color: '#FFF' },
+  play: { width: 62, height: 62, borderRadius: 31, backgroundColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center' },
+  base: { position: 'absolute', left: 22, right: 22, bottom: 12 },
+  tempo: { fontFamily: FONTE.titulo, fontSize: 12, color: '#FFF' },
+  restam: { fontFamily: FONTE.texto, fontSize: 12, color: COR.texto2 },
+  agora: { fontFamily: FONTE.textoForte, fontSize: 12, color: '#FFF' },
+  prox: { fontFamily: FONTE.texto, fontSize: 11, color: COR.texto2, marginTop: 2 },
+  pilula: { height: 32, borderRadius: RAIO.pilula, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.14)' },
+  pilulaTxt: { fontFamily: FONTE.textoForte, fontSize: 11.5, color: '#FFF' },
+  card: { position: 'absolute', right: 22, bottom: 70, width: 300, backgroundColor: 'rgba(15,17,24,0.96)', borderRadius: RAIO.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', padding: 14 },
+  cardRot: { fontFamily: FONTE.titulo, fontSize: 10, color: COR.roxoClaro, letterSpacing: 0.6 },
+  cardTit: { fontFamily: FONTE.titulo, fontSize: 13.5, color: '#FFF', marginTop: 2 },
+  cardSub: { fontFamily: FONTE.texto, fontSize: 11, color: COR.mudo },
+  cardBtn: { flex: 1, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
+  cardBtnTxt: { fontFamily: FONTE.titulo, fontSize: 12, color: '#FFF' },
+  veu: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
+  painel: { position: 'absolute', top: 0, bottom: 0, width: 300, backgroundColor: 'rgba(15,17,24,0.97)', paddingHorizontal: 16, paddingTop: 16 },
+  painelTit: { fontFamily: FONTE.titulo, fontSize: 16, color: '#FFF' },
+  painelRot: { fontFamily: FONTE.titulo, fontSize: 10, color: COR.roxoClaro, letterSpacing: 0.6, marginTop: 12 },
+  painelVazio: { fontFamily: FONTE.texto, fontSize: 11.5, color: COR.mudo, marginTop: 6 },
+  opcao: { height: 38, borderRadius: 11, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: COR.superficie2, marginTop: 6 },
+  opcaoTxt: { fontFamily: FONTE.texto, fontSize: 12.5, color: '#C9CED9' },
+  linha: { height: 42, borderRadius: 10, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COR.superficie2 },
+  linhaNum: { width: 26, fontFamily: FONTE.titulo, fontSize: 10.5, color: COR.apagado, textAlign: 'center' },
+  linhaTxt: { flex: 1, fontFamily: FONTE.textoForte, fontSize: 12, color: '#FFF' },
+  linhaTag: { fontFamily: FONTE.titulo, fontSize: 8.5, color: '#FFF', backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
 });

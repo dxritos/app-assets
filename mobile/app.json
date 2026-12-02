@@ -2,8 +2,8 @@
   "expo": {
     "name": "NexoTV",
     "slug": "nexotv",
-    "version": "1.0.0",
-    "orientation": "default",
+    "version": "1.1.0",
+    "orientation": "landscape",
     "icon": "./assets/icon.png",
     "scheme": "nexotv",
     "userInterfaceStyle": "dark",
@@ -37,12 +37,6 @@
         }
       ],
       [
-        "expo-screen-orientation",
-        {
-          "initialOrientation": "DEFAULT"
-        }
-      ],
-      [
         "expo-video",
         {
           "supportsBackgroundPlayback": false,
@@ -55,6 +49,12 @@
           "android": {
             "usesCleartextTraffic": true
           }
+        }
+      ],
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "LANDSCAPE"
         }
       ]
     ],

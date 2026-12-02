@@ -5,9 +5,9 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Carregando, Chips, Rotulo, Titulo, Vazio, Vinheta } from '@/components/ui';
+import { Carregando, Vazio, Vinheta } from '@/components/ui';
 import { alternarFavorito, favoritos, posicoes, vistos, type Item, type Posicao } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
@@ -28,6 +28,7 @@ export default function Serie() {
   const [vis, setVis] = useState<Record<string, 1>>({});
   const [fav, setFav] = useState(false);
   const [completados, setCompletados] = useState<Record<string, true>>({});
+  const [gaveta, setGaveta] = useState(false);
 
   useEffect(() => {
     if (!lista) return;
@@ -73,51 +74,88 @@ export default function Serie() {
     router.push('/player');
   }
 
-  const meta1 = [tm.ano || info?.ano, info?.genero || tm.genero, info ? `${info.temporadas.length} ${info.temporadas.length === 1 ? 'temporada' : 'temporadas'}` : ''].filter(Boolean).join('   ·   ');
-
-  const cabecalho = (
-    <View>
-      <View style={{ paddingHorizontal: ESPACO.xl, paddingTop: 110 }}>
-        <Rotulo>Série</Rotulo>
-        <Titulo style={{ marginTop: 4, fontSize: 30, lineHeight: 36 }}>{p.nome}</Titulo>
-        <View style={s.meta}>
-          {tm.nota ? <View style={s.nota}><Ionicons name="star" size={15} color={COR.amarelo} /><Text style={s.notaTxt}>{nota(tm.nota)}</Text></View> : null}
-          <Text style={s.metaTxt}>{meta1}</Text>
-        </View>
-        {info?.sinopse ? <Text style={s.sinopse} numberOfLines={3}>{info.sinopse}</Text> : null}
-        <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={s.favBtn}>
-          <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? COR.amarelo : '#FFF'} />
-          <Text style={s.favTxt}>{fav ? 'Favoritada' : 'Favoritar série'}</Text>
-        </Pressable>
-      </View>
-      {info && info.temporadas.length > 1 ? (
-        <View style={{ marginTop: ESPACO.xl }}>
-          <Chips itens={info.temporadas.map((x) => ({ id: x.num, nome: `Temporada ${x.num}` }))} ativo={temp} onPress={setTemp} />
-        </View>
-      ) : null}
-      <Text style={s.epRot}>EPISÓDIOS{vistosNaTemp ? `  ·  ${vistosNaTemp} de ${t?.eps.length} assistidos` : ''}</Text>
-    </View>
-  );
+  const meta1 = [tm.ano || info?.ano, info?.genero || tm.genero, info ? `${info.temporadas.length} ${info.temporadas.length === 1 ? 'temporada' : 'temporadas'}` : ''].filter(Boolean).join('  ·  ');
+  const alvo = info ? proximoAssistir(info, pos, vis) : null;
+  const alvoEp = alvo && info ? info.temporadas.find((x) => x.num === alvo.temp)?.eps[alvo.idx] : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: COR.fundo }}>
-      {tm.fundo || info?.fundo || p.img ? <Image source={tm.fundo || info?.fundo || p.img} style={s.fundo} contentFit="cover" /> : null}
-      <LinearGradient colors={['rgba(8,9,13,0.35)', COR.fundo]} style={s.fundo} />
-      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-        <Pressable onPress={() => router.back()} style={s.voltar} hitSlop={12}><Ionicons name="chevron-back" size={24} color="#FFF" /></Pressable>
-        {erro ? <Vazio icone="cloud-offline-outline" texto={erro} />
-          : !info ? <Carregando />
-          : (
-            <FlatList
-              data={t?.eps || []}
-              keyExtractor={(e) => e.id}
-              ListHeaderComponent={cabecalho}
-              contentContainerStyle={{ paddingBottom: 60 }}
-              renderItem={({ item: e, index }) => <CardEp ep={e} visto={!!vis[e.url]} pos={pos[e.url]} onPress={() => abrirEp(info, temp, index)} />}
-            />
-          )}
-        <Vinheta altura={80} />
+      {tm.fundo || info?.fundo || p.img ? <Image source={tm.fundo || info?.fundo || p.img} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      <LinearGradient colors={[COR.fundo, 'rgba(8,9,13,0.78)', 'rgba(8,9,13,0.5)']} locations={[0.3, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['transparent', COR.fundo]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
+      <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, flexDirection: 'row' }}>
+        <Pressable onPress={() => router.back()} style={s.voltar} hitSlop={12}><Ionicons name="chevron-back" size={22} color="#FFF" /></Pressable>
+
+        <View style={s.colInfo}>
+          <Text style={s.rot}>SÉRIE</Text>
+          <Text style={s.tit} numberOfLines={2}>{p.nome}</Text>
+          <View style={s.meta}>
+            {tm.nota ? <View style={s.nota}><Ionicons name="star" size={13} color={COR.amarelo} /><Text style={s.notaTxt}>{nota(tm.nota)}</Text></View> : null}
+            <Text style={s.metaTxt} numberOfLines={1}>{meta1}</Text>
+          </View>
+          {info?.sinopse ? <Text style={s.sinopse} numberOfLines={3}>{info.sinopse}</Text> : null}
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            {info && alvo && alvoEp ? (
+              <Pressable onPress={() => abrirEp(info, alvo.temp, alvo.idx)} style={[s.btn, { backgroundColor: '#FFF', borderColor: '#FFF' }]}>
+                <Ionicons name="play" size={13} color="#0B0B0C" /><Text style={[s.btnTxt, { color: '#0B0B0C' }]}>T{alvo.temp} · E{alvoEp.num}</Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={s.btn}>
+              <Ionicons name={fav ? 'star' : 'star-outline'} size={15} color={fav ? COR.amarelo : '#FFF'} /><Text style={s.btnTxt}>{fav ? 'Favoritada' : 'Favoritar'}</Text>
+            </Pressable>
+          </View>
+          {info ? (
+            <Pressable onPress={() => setGaveta(true)} style={s.seletor}>
+              <Text style={s.seletorTxt}>Temporada {temp} <Text style={s.seletorSub}>· {t?.eps.length || 0} episódios</Text></Text>
+              <Ionicons name="chevron-down" size={16} color="#FFF" />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={{ flex: 1 }}>
+          {erro ? <Vazio icone="cloud-offline-outline" texto={erro} />
+            : !info ? <Carregando />
+            : (
+              <FlatList
+                data={t?.eps || []}
+                keyExtractor={(e) => e.id}
+                ListHeaderComponent={<Text style={s.epRot}>EPISÓDIOS{vistosNaTemp ? `  ·  ${vistosNaTemp} de ${t?.eps.length} assistidos` : ''}</Text>}
+                contentContainerStyle={{ paddingTop: 14, paddingBottom: 50, paddingRight: 12 }}
+                renderItem={({ item: e, index }) => <CardEp ep={e} visto={!!vis[e.url]} pos={pos[e.url]} onPress={() => abrirEp(info, temp, index)} />}
+              />
+            )}
+          <Vinheta altura={60} />
+        </View>
       </SafeAreaView>
+
+      <Modal visible={gaveta} transparent animationType="fade" onRequestClose={() => setGaveta(false)} supportedOrientations={['landscape']}>
+        <Pressable style={s.veu} onPress={() => setGaveta(false)}>
+          <Pressable style={s.gaveta} onPress={() => {}}>
+            <Text style={s.gavTit}>Temporadas</Text>
+            <Text style={s.gavSub} numberOfLines={1}>{p.nome} · {info?.temporadas.length} temporadas</Text>
+            <FlatList
+              data={info?.temporadas || []}
+              keyExtractor={(x) => x.num}
+              contentContainerStyle={{ gap: 5, paddingTop: 12, paddingBottom: 30 }}
+              renderItem={({ item: tp }) => {
+                const v = tp.eps.filter((e) => vis[e.url]).length;
+                const on = tp.num === temp;
+                const conteudo = (
+                  <>
+                    <Text style={s.gavItemTxt}>Temporada {tp.num}</Text>
+                    <Text style={[s.gavItemSub, { color: on ? '#E6E0FF' : v === tp.eps.length ? '#59D499' : COR.mudo }]}>{v === tp.eps.length ? 'Assistida' : v ? `${v} de ${tp.eps.length}` : `${tp.eps.length} episódios`}</Text>
+                  </>
+                );
+                return (
+                  <Pressable onPress={() => { setTemp(tp.num); setGaveta(false); }}>
+                    {on ? <LinearGradient colors={['#8F73FF', '#5E3FE6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.gavItem}>{conteudo}</LinearGradient> : <View style={[s.gavItem, { backgroundColor: COR.superficie2 }]}>{conteudo}</View>}
+                  </Pressable>
+                );
+              }}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -159,24 +197,36 @@ function proximoAssistir(x: InfoSerie, po: Record<string, Posicao>, vi: Record<s
 }
 
 const s = StyleSheet.create({
-  fundo: { position: 'absolute', top: 0, left: 0, right: 0, height: 360 },
-  voltar: { position: 'absolute', top: 50, left: ESPACO.lg, zIndex: 2, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: ESPACO.lg, marginTop: ESPACO.md },
-  nota: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  notaTxt: { fontFamily: FONTE.titulo, fontSize: 15, color: COR.amarelo },
-  metaTxt: { fontFamily: FONTE.texto, fontSize: 14, color: COR.texto2 },
-  sinopse: { fontFamily: FONTE.texto, fontSize: 14, color: '#C9CED9', lineHeight: 21, marginTop: ESPACO.md },
-  favBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginTop: ESPACO.lg, height: 38, paddingHorizontal: ESPACO.lg, borderRadius: RAIO.pilula, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
-  favTxt: { fontFamily: FONTE.titulo, fontSize: 13, color: '#FFF' },
-  epRot: { fontFamily: FONTE.titulo, fontSize: 12, color: COR.apagado, letterSpacing: 0.6, marginTop: ESPACO.xl, marginBottom: ESPACO.sm, paddingHorizontal: ESPACO.xl },
-  ep: { flexDirection: 'row', gap: ESPACO.md, paddingHorizontal: ESPACO.xl, paddingVertical: ESPACO.md, borderRadius: RAIO.md },
-  thumb: { width: 140, height: 79, borderRadius: RAIO.sm, overflow: 'hidden', backgroundColor: COR.superficie2, alignItems: 'center', justifyContent: 'center' },
+  voltar: { position: 'absolute', top: 12, left: 16, zIndex: 2, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  colInfo: { width: 370, paddingLeft: 70, paddingTop: 18, paddingRight: 16 },
+  rot: { fontFamily: FONTE.titulo, fontSize: 11, color: COR.roxoClaro, letterSpacing: 0.6 },
+  tit: { fontFamily: FONTE.titulo, fontSize: 21, color: COR.texto, lineHeight: 26, marginTop: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
+  nota: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  notaTxt: { fontFamily: FONTE.titulo, fontSize: 12.5, color: COR.amarelo },
+  metaTxt: { flex: 1, fontFamily: FONTE.texto, fontSize: 11, color: COR.texto2 },
+  sinopse: { fontFamily: FONTE.texto, fontSize: 11.5, color: '#C9CED9', lineHeight: 17, marginTop: 8 },
+  btn: { height: 34, borderRadius: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  btnTxt: { fontFamily: FONTE.titulo, fontSize: 12, color: '#FFF' },
+  seletor: { marginTop: 14, height: 38, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: COR.superficie, borderWidth: 1, borderColor: COR.borda },
+  seletorTxt: { fontFamily: FONTE.titulo, fontSize: 13, color: '#FFF' },
+  seletorSub: { fontFamily: FONTE.texto, fontSize: 10.5, color: COR.mudo },
+  epRot: { fontFamily: FONTE.titulo, fontSize: 10, color: COR.apagado, letterSpacing: 0.6, marginBottom: 6, marginLeft: 8 },
+  ep: { flexDirection: 'row', gap: 12, padding: 7, borderRadius: 12 },
+  thumb: { width: 118, height: 66, borderRadius: 10, overflow: 'hidden', backgroundColor: COR.superficie2, alignItems: 'center', justifyContent: 'center' },
   vistoMask: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
-  vistoTxt: { fontFamily: FONTE.titulo, color: '#FFF', fontSize: 13 },
+  vistoTxt: { fontFamily: FONTE.titulo, color: '#FFF', fontSize: 11 },
   trilho: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(255,255,255,0.25)' },
   barra: { height: 4, backgroundColor: COR.vermelho },
-  epTit: { flex: 1, fontFamily: FONTE.titulo, fontSize: 14, color: COR.texto, lineHeight: 19 },
-  epDur: { fontFamily: FONTE.texto, fontSize: 12, color: COR.mudo },
-  epSin: { fontFamily: FONTE.texto, fontSize: 12, color: COR.mudo, lineHeight: 17, marginTop: 4 },
-  epRestam: { fontFamily: FONTE.titulo, fontSize: 12, color: '#FFF', marginTop: 4 },
+  epTit: { flex: 1, fontFamily: FONTE.titulo, fontSize: 12.5, color: COR.texto, lineHeight: 17 },
+  epDur: { fontFamily: FONTE.texto, fontSize: 10.5, color: COR.mudo },
+  epSin: { fontFamily: FONTE.texto, fontSize: 10.5, color: COR.mudo, lineHeight: 15, marginTop: 2 },
+  epRestam: { fontFamily: FONTE.titulo, fontSize: 10.5, color: '#FFF', marginTop: 2 },
+  veu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  gaveta: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 300, backgroundColor: '#0F1118', borderTopRightRadius: 18, borderBottomRightRadius: 18, borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.08)', paddingHorizontal: 14, paddingTop: 18 },
+  gavTit: { fontFamily: FONTE.titulo, fontSize: 16, color: '#FFF' },
+  gavSub: { fontFamily: FONTE.texto, fontSize: 10.5, color: COR.mudo },
+  gavItem: { height: 40, borderRadius: 11, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  gavItemTxt: { fontFamily: FONTE.textoForte, fontSize: 12.5, color: '#FFF' },
+  gavItemSub: { fontFamily: FONTE.texto, fontSize: 10.5 },
 });

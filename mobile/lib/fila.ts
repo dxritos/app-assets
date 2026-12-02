@@ -6,7 +6,7 @@ export type Faixa = {
   titulo: string;   // nome do filme/série/canal
   sub?: string;     // "T1 · E2 · Nome do episódio" ou categoria do canal
   tipo: 'live' | 'vod' | 'episode';
-  item: Item;       // para "Continuar assistindo" e favoritos
+  item: Item;
   serieId?: string;
   temporada?: string;
   episodio?: string;
@@ -18,4 +18,7 @@ export function tocar(faixas: Faixa[], indice: number) { fila = faixas; pos = in
 export const atual = () => fila[pos];
 export const proxima = () => fila[pos + 1];
 export const anterior = () => fila[pos - 1];
+export const todas = () => fila;
+export const indice = () => pos;
 export function avancar(d: number) { pos = Math.max(0, Math.min(fila.length - 1, pos + d)); return fila[pos]; }
+export function irPara(i: number) { pos = Math.max(0, Math.min(fila.length - 1, i)); return fila[pos]; }
