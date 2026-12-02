@@ -9,6 +9,7 @@ export async function onRequestGet({ request, env }) {
   const a = await deviceAuth(env, request, q.get('mac'), q.get('key') || '');
   if (a.error) return a.error;
   if (!env.TMDB_KEY) return fail('TMDB não configurado.', 503);
+  if (q.get('lista')) return listaTmdb(env, q.get('lista'));
   const type = q.get('type') === 'tv' ? 'tv' : 'movie';
   const { title, year } = cleanTitle(q.get('title') || '');
   if (title.length < 2) return fail('Título inválido.');
@@ -132,4 +133,30 @@ async function lookupSeason(env, title, year, season) {
     still: e.still_path ? `https://image.tmdb.org/t/p/w300${e.still_path}` : '',
   }));
   return { found: true, season, episodes };
+}
+
+// Listas prontas do TMDB (para as fileiras da Início quando o servidor da lista não traz nota/data):
+// ?lista=top_movie | top_tv | novos_movie | novos_tv  → { titles: [[título, original], ...] } (guardado 1 dia)
+const LISTAS = {
+  top_movie: '/movie/top_rated', top_tv: '/tv/top_rated',
+  novos_movie: '/movie/now_playing', novos_tv: '/tv/on_the_air',
+};
+async function listaTmdb(env, nome) {
+  const path = LISTAS[nome];
+  if (!path) return fail('Lista inválida.');
+  const d = await db(env);
+  await d.prepare('CREATE TABLE IF NOT EXISTS meta_cache (k TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)').run();
+  const k = `lista|${nome}`;
+  const c = await d.prepare('SELECT at, data FROM meta_cache WHERE k = ?').bind(k).first();
+  if (c && now() - c.at < 86400) return json(JSON.parse(c.data));
+  const titles = [];
+  try {
+    for (const page of [1, 2, 3, 4]) {
+      const r = await tmdb(env, path, { language: 'pt-BR', region: 'BR', page: String(page) });
+      for (const x of r.results || []) titles.push([x.title || x.name, x.original_title || x.original_name].filter(Boolean));
+    }
+  } catch (e) { console.error(e); if (!titles.length) return fail('TMDB indisponível.', 502); }
+  const data = { titles };
+  await d.prepare('INSERT INTO meta_cache (k, at, data) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET at = excluded.at, data = excluded.data').bind(k, now(), JSON.stringify(data)).run();
+  return json(data);
 }

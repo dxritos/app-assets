@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import * as Network from 'expo-network';
-import { Alert, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cartaz } from '@/components/ui';
 import { depois, posicoes, recentes, removerRecente, type Item, type Posicao, type Recente } from '@/lib/armazem';
@@ -45,7 +45,7 @@ export default function Inicio() {
   const [offline, setOffline] = useState(false);
   const { itens: downs } = useDownloads();
   const prontos = downs.filter((d) => d.estado === 'pronto').length;
-  const fileiras = useVitrine(lista, rec);
+  const { fileiras, estado: estadoVitrine } = useVitrine(lista, rec);
   // títulos vistos em outra lista: acha o mesmo na lista atual (ou mostra como indisponível)
   const achados = useDisponiveis(lista, rec);
   const daqui = (r: RecenteG) => r.origem === lista?.id;
@@ -200,6 +200,11 @@ export default function Inicio() {
 
       {dep.length ? <Fileira titulo="Assistir depois" itens={dep} onPress={abrirItem} /> : null}
       {fileiras.map((f) => <Fileira key={f.id} titulo={f.titulo} itens={f.itens} onPress={abrirItem} />)}
+      {estadoVitrine === 'montando' ? (
+        <View style={s.dica}><ActivityIndicator size="small" color={COR.roxoClaro} /><Text style={s.dicaTxt}>Montando sugestões para você… na primeira vez leva alguns minutos.</Text></View>
+      ) : estadoVitrine === 'semWifi' && !fileiras.length ? (
+        <View style={s.dica}><Ionicons name="wifi" size={14} color={COR.mudo} /><Text style={s.dicaTxt}>Conecte no Wi-Fi para ver sugestões (lançamentos e mais bem avaliados).</Text></View>
+      ) : null}
       </ScrollView>
       {/* esmaece o topo ao rolar (sem corte seco embaixo do cabeçalho) */}
       <LinearGradient pointerEvents="none" colors={['rgba(8,9,13,0.95)', 'rgba(8,9,13,0)']} style={s.esmaece} />
@@ -250,7 +255,7 @@ function CardSecao({ img, titulo, sub, w, grande, onPress }: { img: any; titulo:
       <Image source={img} style={StyleSheet.absoluteFill} contentFit="cover" />
       <LinearGradient colors={['transparent', 'rgba(8,9,13,0.88)']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
       <View style={{ position: 'absolute', left: 16, bottom: 12 }}>
-        <Text style={[s.cardTit, grande && { fontSize: 19 }]}>{titulo}</Text>
+        <Text style={[s.cardTit, grande && { fontSize: 17 }]}>{titulo}</Text>
         <Text style={s.cardSub}>{sub}</Text>
       </View>
     </Pressable>
@@ -269,6 +274,8 @@ function Fileira({ titulo, itens, onPress }: { titulo: string; itens: Item[]; on
 }
 
 const s = StyleSheet.create({
+  dica: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, marginTop: 16 },
+  dicaTxt: { fontFamily: FONTE.texto, fontSize: 11.5, color: COR.mudo },
   esmaece: { position: 'absolute', top: 0, left: 0, right: 0, height: 16 },
   secaoSub: { fontFamily: FONTE.texto, fontSize: 11, color: COR.mudo },
   indispCapa: { width: 92, height: 138, borderRadius: 10, overflow: 'hidden', backgroundColor: COR.superficie2, alignItems: 'center', justifyContent: 'center' },
@@ -286,8 +293,8 @@ const s = StyleSheet.create({
   pilulaTxt: { fontFamily: FONTE.texto, fontSize: 12.5, color: COR.mudo },
   hora: { fontFamily: FONTE.titulo, fontSize: 14, color: COR.texto },
   info: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  cards: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 16, height: 158 },
-  card: { height: 158, borderRadius: 18, overflow: 'hidden', backgroundColor: COR.superficie },
+  cards: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 14, height: 112 },
+  card: { height: 112, borderRadius: 18, overflow: 'hidden', backgroundColor: COR.superficie },
   cardTit: { fontFamily: FONTE.titulo, fontSize: 16, color: '#FFF' },
   cardSub: { fontFamily: FONTE.texto, fontSize: 11, color: COR.texto2 },
   secao: { fontFamily: FONTE.titulo, fontSize: 13.5, color: COR.texto, paddingHorizontal: 20, marginTop: 16, marginBottom: 8 },

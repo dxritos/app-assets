@@ -31,6 +31,12 @@ export async function meta(tipo: 'movie' | 'tv', titulo: string): Promise<Meta> 
   try { return await getJson(`/api/meta?mac=${encodeURIComponent(a.mac)}&key=${a.key}&type=${tipo}&title=${encodeURIComponent(titulo)}`); }
   catch { return { found: false }; }
 }
+/** listas prontas do TMDB (mais bem avaliados / lançamentos) — títulos para procurar na lista */
+export async function listaTmdb(nome: 'top_movie' | 'top_tv' | 'novos_movie' | 'novos_tv'): Promise<string[][]> {
+  const a = await aparelho();
+  try { return (await getJson(`/api/meta?mac=${encodeURIComponent(a.mac)}&key=${a.key}&lista=${nome}`)).titles || []; }
+  catch { return []; }
+}
 export async function metaTemporada(titulo: string, temporada: string): Promise<Temporada> {
   const a = await aparelho();
   try { return await getJson(`/api/meta?mac=${encodeURIComponent(a.mac)}&key=${a.key}&type=tv&season=${temporada}&title=${encodeURIComponent(titulo)}`); }

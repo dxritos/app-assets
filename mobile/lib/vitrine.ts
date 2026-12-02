@@ -5,7 +5,7 @@ import * as Network from 'expo-network';
 import { useEffect, useState } from 'react';
 import { InteractionManager, Platform } from 'react-native';
 import { lerPrefs, type Item, type Lista, type Recente } from './armazem';
-import { meta } from './site';
+import { listaTmdb, meta } from './site';
 import { adulto, catalogoCompleto, categorias, completoNaMemoria } from './xtream';
 
 export type Fileira = { id: string; titulo: string; itens: Item[] };
@@ -16,8 +16,10 @@ async function podeBaixar() {
   try { const n = await Network.getNetworkStateAsync(); return n.type === Network.NetworkStateType.WIFI || n.type === Network.NetworkStateType.ETHERNET; } catch { return false; }
 }
 
+export type EstadoVitrine = '' | 'montando' | 'pronto' | 'semWifi';
 export function useVitrine(lista: Lista | null, rec: Recente[]) {
   const [fileiras, setFileiras] = useState<Fileira[]>([]);
+  const [estado, setEstado] = useState<EstadoVitrine>('');
   const ultimo = rec.find((r) => r.item.tipo === 'vod' || r.item.tipo === 'series');
   const chaveUltimo = ultimo ? `${ultimo.item.tipo}:${ultimo.serieId || ultimo.item.id}` : '';
 
@@ -27,10 +29,12 @@ export function useVitrine(lista: Lista | null, rec: Recente[]) {
     const t = setTimeout(() => InteractionManager.runAfterInteractions(async () => {
       try {
         const oc = await esconderAdulto();
+        const temNaMemoria = !!(completoNaMemoria(lista, 'vod') && completoNaMemoria(lista, 'series'));
+        if (!temNaMemoria && !(await podeBaixar())) { if (vivo) setEstado('semWifi'); return; }
+        if (vivo && !temNaMemoria) setEstado('montando');
         const pegar = async (tipo: 'vod' | 'series') => {
           const m = completoNaMemoria(lista, tipo);
           if (m) return m;
-          if (!(await podeBaixar())) return [];
           const cs = (await categorias(lista, tipo)).filter((c) => !oc || !adulto(c.nome));
           return catalogoCompleto(lista, tipo, cs);
         };
@@ -41,9 +45,26 @@ export function useVitrine(lista: Lista | null, rec: Recente[]) {
         const ok = (x: Item) => !!x.img && (!oc || !adulto(x.nome));
         const todos = [...vod, ...series].filter(ok);
         const out: Fileira[] = [];
-        const novos = todos.filter((x) => x.adicionado).sort((a, b) => (b.adicionado || 0) - (a.adicionado || 0)).slice(0, 20);
+        // índice por nome: para achar na lista os títulos das listas do TMDB
+        const porNome = new Map<string, Item>();
+        for (const x of todos) { const k = norm(x.nome); if (k && !porNome.has(k)) porNome.set(k, x); }
+        const doTmdb = async (nomes: ('top_movie' | 'top_tv' | 'novos_movie' | 'novos_tv')[]) => {
+          const listas = await Promise.all(nomes.map((n) => listaTmdb(n)));
+          const achados: Item[] = [];
+          // intercala filmes e séries, na ordem do TMDB
+          for (let i = 0; i < Math.max(...listas.map((l) => l.length), 0); i++) for (const l of listas) {
+            const t = l[i]; if (!t) continue;
+            const hit = t.map((n) => porNome.get(norm(n))).find(Boolean);
+            if (hit && !achados.some((a) => a.id === hit.id && a.tipo === hit.tipo)) achados.push(hit);
+          }
+          return achados.slice(0, 20);
+        };
+        // o servidor da lista traz data/nota? usa; senão, as listas do TMDB
+        let novos = todos.filter((x) => x.adicionado).sort((a, b) => (b.adicionado || 0) - (a.adicionado || 0)).slice(0, 20);
+        if (novos.length < 5) novos = await doTmdb(['novos_movie', 'novos_tv']);
         if (novos.length >= 5) out.push({ id: 'novos', titulo: 'Adicionados recentemente', itens: novos });
-        const melhores = todos.filter((x) => (x.nota || 0) >= 7 && (x.nota || 0) <= 10).sort((a, b) => (b.nota || 0) - (a.nota || 0)).slice(0, 20);
+        let melhores = todos.filter((x) => (x.nota || 0) >= 7 && (x.nota || 0) <= 10).sort((a, b) => (b.nota || 0) - (a.nota || 0)).slice(0, 20);
+        if (melhores.length < 5) melhores = await doTmdb(['top_movie', 'top_tv']);
         if (melhores.length >= 5) out.push({ id: 'melhores', titulo: 'Mais bem avaliados', itens: melhores });
         if (ultimo) {
           const m = await meta(ultimo.item.tipo === 'vod' ? 'movie' : 'tv', ultimo.titulo);
@@ -59,11 +80,11 @@ export function useVitrine(lista: Lista | null, rec: Recente[]) {
             if (achados.length >= 3) out.push({ id: 'porque', titulo: `Porque você assistiu ${ultimo.titulo.replace(/\s*\(\d{4}\)\s*$/, '')}`, itens: achados.slice(0, 15) });
           }
         }
-        if (vivo) setFileiras(out);
-      } catch { /* sem catálogo: sem fileiras */ }
+        if (vivo) { setFileiras(out); setEstado('pronto'); }
+      } catch { if (vivo) setEstado('pronto'); }
     }), 1500);
     return () => { vivo = false; clearTimeout(t); };
   }, [lista, chaveUltimo]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return fileiras;
+  return { fileiras, estado };
 }
