@@ -8,9 +8,9 @@ Usa o mesmo site/painel da TV (`nexotv.farias.app.br`) para listas, TMDB e statu
 ```bash
 cd mobile
 npm install
-npx eas login            # mesma conta do Expo do Devocional
-npx eas init             # 1ª vez: cria o projeto "nexotv" na sua conta
-npm run apk              # eas build -p android --profile preview
+npx eas-cli login        # mesma conta do Expo do Devocional
+npx eas-cli init         # 1ª vez: cria o projeto "nexotv" na sua conta
+npm run apk              # npx eas-cli build -p android --profile preview
 ```
 
 No fim o EAS mostra um link/QR para baixar o `.apk`. Abra no celular e instale
