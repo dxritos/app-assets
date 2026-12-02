@@ -1,0 +1,56 @@
+# Manda a atualização pelo ar (EAS Update) para os celulares com o APK atual — sem precisar do notebook.
+# Rodar: aba Actions → "Atualizar app" → Run workflow (dá para fazer pelo navegador do celular).
+# Os celulares baixam na próxima vez que abrirem o app ("Nova versão pronta · Reiniciar").
+#
+# Precisa (uma vez) do segredo EXPO_TOKEN em Settings → Secrets and variables → Actions
+# (criado em expo.dev → Account settings → Access tokens).
+# Mudança nativa (biblioteca nova, permissão, ícone) não vai por aqui: precisa de APK novo ("APK Android").
+name: Atualizar app
+
+on:
+  workflow_dispatch:
+    inputs:
+      mensagem:
+        description: 'O que mudou (aparece no painel do Expo)'
+        required: false
+        default: 'Atualização'
+
+concurrency:
+  group: atualizar-app
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Conferir o token do Expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Falta o segredo EXPO_TOKEN (veja o topo deste arquivo)."; exit 1
+          fi
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Publicar a atualização
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MSG: ${{ github.event.inputs.mensagem }}
+          EXPO_NO_TELEMETRY: 1
+        run: |
+          echo "Versão do app (só recebe quem tem este APK): $(node -p "require('./app.json').expo.version")"
+          npx --yes eas-cli@latest update --channel preview --platform android --message "${MSG:-Atualização}" --non-interactive
