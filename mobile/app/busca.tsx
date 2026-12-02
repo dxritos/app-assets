@@ -9,7 +9,7 @@ import { Cartaz } from '@/components/ui';
 import { lerPrefs, type Item } from '@/lib/armazem';
 import { useApp } from '@/lib/contexto';
 import { tocar } from '@/lib/fila';
-import { adulto, categorias, itens, urlDe } from '@/lib/xtream';
+import { adulto, catalogoCompleto, categorias, itens, urlDe } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
 type Aba = 'tudo' | 'vod' | 'series' | 'live';
@@ -29,8 +29,11 @@ export default function Busca() {
       const ocultar = (await lerPrefs()).ocultarAdulto;
       for (const k of ['live', 'vod', 'series'] as const) {
         try {
-          const ruins = ocultar ? new Set((await categorias(lista, k)).filter((c) => adulto(c.nome)).map((c) => c.id)) : new Set<string>();
-          const x = (await itens(lista, k)).filter((i) => !ocultar || (!adulto(i.nome) && !(i.cat && ruins.has(i.cat))));
+          const cs = await categorias(lista, k);
+          const ruins = ocultar ? new Set(cs.filter((c) => adulto(c.nome)).map((c) => c.id)) : new Set<string>();
+          // filmes/séries montados por categoria (não trava); canais vêm numa lista só (menor)
+          const todosK = k === 'live' ? await itens(lista, k) : await catalogoCompleto(lista, k, cs.filter((c) => !ruins.has(c.id)));
+          const x = todosK.filter((i) => !ocultar || (!adulto(i.nome) && !(i.cat && ruins.has(i.cat))));
           setBase((b) => ({ ...b, [k]: x.map((i) => ({ ...i, n: norm(i.nome) }) as any) }));
         } catch { /* sem catálogo */ }
       }

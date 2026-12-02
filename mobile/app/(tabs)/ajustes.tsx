@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { gravarPrefs, lerPrefs, limparCatalogo, type Prefs } from '@/lib/armazem';
+import { esquecerCompletos } from '@/lib/xtream';
 import { useApp } from '@/lib/contexto';
 import { SITE } from '@/lib/site';
 import { COR, FONTE, RAIO } from '@/lib/tema';
@@ -18,7 +19,7 @@ export default function Ajustes() {
   useEffect(() => { lerPrefs().then(setPrefs); }, []);
   const aviso = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
   const mudar = (k: keyof Prefs) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); gravarPrefs(n); aviso('Preferência salva.'); };
-  const limparCache = async () => { await limparCatalogo(); aviso('O catálogo será baixado de novo.'); };
+  const limparCache = async () => { esquecerCompletos(); await limparCatalogo(); aviso('O catálogo será baixado de novo.'); };
   const [buscando, setBuscando] = useState(false);
   const procurarAtualizacao = async () => {
     if (Platform.OS === 'web' || !Updates.isEnabled) return aviso('Atualizações só funcionam no app instalado.');

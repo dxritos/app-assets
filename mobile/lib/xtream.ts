@@ -1,5 +1,5 @@
 // Catálogo da lista: API Xtream direto do celular (sem passar pelo site). M3U simples vira "ao vivo".
-import { cache, guardado, type Item, type Lista, type Tipo } from './armazem';
+import { cache, type Item, type Lista, type Tipo } from './armazem';
 
 export type Conta = { base: string; user: string; pass: string } | null;
 export type Categoria = { id: string; nome: string };
@@ -76,16 +76,47 @@ export async function itens(l: Lista, tipo: Tipo): Promise<Item[]> {
   });
 }
 
-/** só uma categoria (como o Smarters): resposta pequena e rápida; usa o catálogo inteiro se já estiver guardado */
+/** só uma categoria (como o Smarters): resposta pequena; fica guardada por categoria (arquivo pequeno) */
 export async function itensDaCategoria(l: Lista, tipo: Tipo, cat: string): Promise<Item[]> {
   const c = contaDa(l);
-  const todos = await guardado<Item[]>(chaveItens(l, tipo));
-  if (todos || !c) return (todos || (await itens(l, tipo))).filter((x) => x.cat === cat);
+  if (!c) return (await itens(l, tipo)).filter((x) => x.cat === cat); // M3U: lista única
   return cache(`${chaveItens(l, tipo)}_c${cat}`, 6, async () => {
     const j = await json(api(c, ACAO_ITENS[tipo]) + `&category_id=${encodeURIComponent(cat)}`, 45000);
     return (Array.isArray(j) ? j : []).map(paraItem(tipo)).map((x) => ({ ...x, cat: x.cat || cat }));
   });
 }
+
+// Catálogo completo montado categoria por categoria, com pausa entre elas: nunca processa um bloco
+// gigante de uma vez, então a tela continua respondendo ao toque enquanto carrega (como o Smarters).
+const completos = new Map<string, { ids: string; itens: Item[] }>();
+const montando = new Map<string, Promise<Item[]>>();
+const folga = () => new Promise<void>((r) => setTimeout(r, 0));
+export const completoNaMemoria = (l: Lista, tipo: Tipo) => completos.get(chaveItens(l, tipo))?.itens || null;
+export function catalogoCompleto(l: Lista, tipo: Tipo, cats: Categoria[], aoAvancar?: (feitas: number, total: number) => void): Promise<Item[]> {
+  const k = chaveItens(l, tipo);
+  const ids = cats.map((c) => c.id).join(','); // mudou o conjunto de categorias (ex.: mostrar adulto): monta de novo
+  const pronto = completos.get(k);
+  if (pronto && pronto.ids === ids) return Promise.resolve(pronto.itens);
+  const mk = k + '|' + ids.length + '|' + cats.length;
+  if (montando.has(mk)) return montando.get(mk)!;
+  const p = (async () => {
+    try {
+      if (!contaDa(l)) return itens(l, tipo);
+      const todos: Item[] = [];
+      let feitas = 0;
+      // 3 pedidos por vez na rede; o processamento de cada um é pequeno e intercalado com pausas
+      for (let i = 0; i < cats.length; i += 3) {
+        const lote = await Promise.all(cats.slice(i, i + 3).map((c) => itensDaCategoria(l, tipo, c.id).catch(() => [] as Item[])));
+        for (const it of lote) { for (const x of it) todos.push(x); feitas += 1; aoAvancar?.(feitas, cats.length); await folga(); }
+      }
+      completos.set(k, { ids, itens: todos });
+      return todos;
+    } finally { montando.delete(mk); }
+  })();
+  montando.set(mk, p);
+  return p;
+}
+export const esquecerCompletos = () => completos.clear();
 
 export function urlDe(l: Lista, it: Item): string {
   const c = contaDa(l);

@@ -20,7 +20,7 @@ const normCache = new Map<string, string>();
 const norm = (t: string) => { let n = normCache.get(t); if (n == null) { n = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); normCache.set(t, n); } return n; };
 
 export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
-  const { lista, cats, todos, carregando, carregandoTodos, erro, pedirTodos, daCategoria } = useCatalogoLeve(tipo);
+  const { lista, cats, todos, carregando, carregandoTodos, progresso, erro, pedirTodos, daCategoria } = useCatalogoLeve(tipo);
   const [area, setArea] = useState(0); // largura real da grade (medida na tela: desconta câmera/bordas)
   // categoria marcada na hora; a grade troca logo em seguida sem travar o toque
   const [catSel, setCatSel] = useState('');
@@ -126,7 +126,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
           </Pressable>
         </View>
         {erro && !itensVis.length ? <Vazio icone="cloud-offline-outline" texto={erro} />
-          : esperando ? <Carregando texto={cat === 'todos' && (carregandoTodos || !todos) ? `Baixando o catálogo completo (${unidade})… só na primeira vez; depois abre na hora.` : `Carregando ${unidade}…`} />
+          : esperando ? <Carregando texto={cat === 'todos' && (carregandoTodos || !todos) ? `Juntando todas as ${unidade}${progresso ? ` · ${progresso.feitas} de ${progresso.total} categorias` : '…'}\nPode trocar de categoria ou de aba enquanto isso.` : `Carregando ${unidade}…`} />
           : !area ? null
           : !itensVis.length ? <Vazio texto={q ? `Nada encontrado para "${q}".` : cat === 'fav' ? 'Nenhum favorito ainda. Toque na estrela de um título.' : cat === 'cont' ? 'O que você começar a assistir aparece aqui.' : 'Nada nesta categoria.'} />
           : (
