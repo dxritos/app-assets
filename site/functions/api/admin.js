@@ -125,7 +125,7 @@ export async function onRequestPost({ request, env }) {
 
   if (body.action === 'login') {
     if (await adminLocked(env, request)) return fail('Muitas tentativas erradas. Login bloqueado por alguns minutos.', 429);
-    if (!adminPasswordOk(env)) return fail('Configure no Cloudflare o segredo ADMIN_PASSWORD com pelo menos 12 caracteres.', 503);
+    if (!adminPasswordOk(env)) return fail('Configure no Cloudflare o segredo ADMIN_PASSWORD com pelo menos 8 caracteres.', 503);
     if (!(await checkAdmin(env, String(body.user ?? '').trim(), String(body.pass ?? '')))) {
       await logAdmin(env, request, false);
       await sleep(900); // atrasa quem tenta adivinhar

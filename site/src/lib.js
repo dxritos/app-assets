@@ -149,7 +149,7 @@ export const adminUser = (env) => env.ADMIN_USER || 'mario.farias';
 async function sha(s) {
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 }
-export const adminPasswordOk = (env) => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= 12;
+export const adminPasswordOk = (env) => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= 8;
 export async function checkAdmin(env, user, pass) {
   if (!adminPasswordOk(env)) return false;
   // compara os resumos (tempo constante na prática)
