@@ -1,52 +1,110 @@
-// Downloads offline de filmes e episódios: um por vez (cada download usa uma conexão da lista),
-// com fila, pausar/retomar, "só no Wi-Fi" e retomada depois que o app fecha (continua de onde parou).
+// Downloads offline (filmes e episódios) pelo gerenciador de downloads do Android:
+// notificação com barra de progresso, continua com o app minimizado/fechado, retoma sozinho quando a rede volta.
+// Fila: um por vez (cada download usa uma conexão da lista). Quando um termina, o próximo começa sozinho;
+// se o app estava fechado nessa hora, a fila anda assim que ele abre. Falhas tentam de novo automaticamente.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FS from 'expo-file-system/legacy';
 import * as Network from 'expo-network';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 import type { Faixa } from './fila';
 
 export type Estado = 'fila' | 'baixando' | 'pausado' | 'pronto' | 'erro';
 export type Download = Faixa & {
   id: string;
   lista: number;
-  arquivo: string;
+  arquivo: string; // caminho no celular (sem file://)
   estado: Estado;
   bytes: number;
   total: number;
   erro?: string;
+  tentativas?: number;
   criado: number;
-  semRange?: boolean; // servidor não aceita continuar de onde parou: recomeça do zero
 };
 
 const CHAVE = 'downloads';
 const CHAVE_WIFI = 'downloads_wifi';
-const PASTA = (FS.documentDirectory || '') + 'downloads/';
-const suportado = Platform.OS !== 'web';
+const MAX_TENTATIVAS = 3;
+const suportado = Platform.OS === 'android' || Platform.OS === 'ios';
+// biblioteca nativa só existe no app instalado (no navegador a tela funciona como prévia)
+const BD: typeof import('@kesha-antonov/react-native-background-downloader') | null = suportado ? require('@kesha-antonov/react-native-background-downloader') : null;
+type Tarefa = ReturnType<NonNullable<typeof BD>['createDownloadTask']>;
 
 let itens: Download[] = [];
 let carregado = false;
 let soWifi = true;
-let esperandoWifi = false;
-let tarefa: { id: string; t: FS.DownloadResumable } | null = null;
+let semWifi = false;
+const tarefas = new Map<string, Tarefa>();
 const ouvintes = new Set<() => void>();
 let ultimoAviso = 0;
 let ultimoSalvo = 0;
 
 const avisar = (forcar = true) => {
   const agora = Date.now();
-  if (!forcar && agora - ultimoAviso < 500) return;
+  if (!forcar && agora - ultimoAviso < 400) return;
   ultimoAviso = agora;
   ouvintes.forEach((f) => f());
 };
 const salvar = async () => { ultimoSalvo = Date.now(); try { await AsyncStorage.setItem(CHAVE, JSON.stringify(itens)); } catch { /* sem espaço */ } };
-const idDe = (url: string) => { let h = 0; for (let i = 0; i < url.length; i++) h = (h * 31 + url.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(36) + url.length.toString(36); };
+const idDe = (url: string) => { let h = 0; for (let i = 0; i < url.length; i++) h = (h * 31 + url.charCodeAt(i)) | 0; return 'nx' + (h >>> 0).toString(36) + url.length.toString(36); };
 const extDe = (f: Faixa) => {
   const e = (f.item.ext || f.url.split('?')[0].split('.').pop() || '').toLowerCase();
   return /^(mp4|mkv|avi|mov|m4v|ts|webm)$/.test(e) ? e : 'mp4';
 };
-const atualizar = (id: string, mud: Partial<Download>) => { itens = itens.map((d) => (d.id === id ? { ...d, ...mud } : d)); };
+const mudar = (id: string, m: Partial<Download>) => { itens = itens.map((d) => (d.id === id ? { ...d, ...m } : d)); };
+const achar = (id: string) => itens.find((d) => d.id === id);
+const apagarArquivo = (d?: Download) => d && FS.deleteAsync('file://' + d.arquivo, { idempotent: true }).catch(() => {});
+
+function configurar() {
+  BD?.setConfig({
+    allowsCellularAccess: !soWifi,
+    maxParallelDownloads: 1,
+    progressInterval: 1000,
+    showNotificationsEnabled: true,
+    showCompletionNotification: true,
+    notificationsGrouping: {
+      enabled: true,
+      mode: 'individual',
+      texts: {
+        downloadTitle: 'Baixando', downloadStarting: 'Começando…', downloadProgress: 'Baixando… {progress}%',
+        downloadPaused: 'Pausado', downloadFinished: 'Pronto para assistir sem internet',
+        groupTitle: 'Downloads do NexoTV', groupText: (n: number) => (n === 1 ? '1 download' : `${n} downloads`),
+      },
+    },
+  });
+}
+
+// liga os eventos de uma tarefa (nova ou reencontrada depois que o app reabriu)
+function ligar(id: string, t: Tarefa) {
+  tarefas.set(id, t);
+  t.begin(({ expectedBytes }) => { if (expectedBytes > 0) mudar(id, { total: expectedBytes }); avisar(); })
+    .progress(({ bytesDownloaded, bytesTotal }) => {
+      mudar(id, { estado: 'baixando', bytes: bytesDownloaded, total: bytesTotal > 0 ? bytesTotal : achar(id)?.total || 0 });
+      avisar(false);
+      if (Date.now() - ultimoSalvo > 5000) salvar();
+    })
+    .done(({ bytesDownloaded }) => {
+      BD?.completeHandler(id);
+      tarefas.delete(id);
+      mudar(id, { estado: 'pronto', bytes: bytesDownloaded, total: bytesDownloaded, erro: undefined, tentativas: 0 });
+      avisar(); salvar(); processar();
+    })
+    .error(({ error }) => {
+      BD?.completeHandler(id);
+      tarefas.delete(id);
+      const d = achar(id);
+      if (!d) return processar();
+      const n = (d.tentativas || 0) + 1;
+      if (n < MAX_TENTATIVAS) {
+        // tenta de novo sozinho daqui a pouco (servidor ocupado, conexão caiu…)
+        mudar(id, { estado: 'fila', tentativas: n, bytes: 0 });
+        setTimeout(processar, 8000);
+      } else {
+        mudar(id, { estado: 'erro', tentativas: 0, erro: /40[13]|429|forbidden|limit/i.test(error || '') ? 'O servidor recusou. Pode ser o limite de conexões da lista (feche-a em outro aparelho).' : 'Não deu para baixar. Toque para tentar de novo.' });
+      }
+      avisar(); salvar(); processar();
+    });
+}
 
 export async function iniciarDownloads() {
   if (carregado) return;
@@ -55,136 +113,158 @@ export async function iniciarDownloads() {
     itens = JSON.parse((await AsyncStorage.getItem(CHAVE)) || '[]');
     soWifi = JSON.parse((await AsyncStorage.getItem(CHAVE_WIFI)) || 'true');
   } catch { itens = []; }
-  if (!suportado) { avisar(); return; } // navegador (prévia): só mostra a lista
-  await FS.makeDirectoryAsync(PASTA, { intermediates: true }).catch(() => {});
-  // o que estava baixando quando o app fechou volta pra fila e continua de onde parou
-  itens = itens.map((d) => (d.estado === 'baixando' ? { ...d, estado: 'fila' as Estado } : d));
-  avisar();
-  Network.addNetworkStateListener(() => processar());
+  if (!BD) { avisar(); return; } // navegador (prévia): só mostra a lista
+  configurar();
+  // reencontra o que o Android continuou baixando enquanto o app estava fechado
+  try {
+    const vivas = await BD.getExistingDownloadTasks();
+    for (const t of vivas) {
+      const d = achar(t.id);
+      if (!d) { t.stop().catch(() => {}); continue; }
+      if (t.state === 'DONE') { BD.completeHandler(t.id); mudar(t.id, { estado: 'pronto', bytes: t.bytesTotal || t.bytesDownloaded, total: t.bytesTotal || t.bytesDownloaded }); continue; }
+      ligar(t.id, t);
+      mudar(t.id, { estado: t.state === 'PAUSED' ? (d.estado === 'fila' ? 'fila' : 'pausado') : 'baixando', bytes: t.bytesDownloaded, total: t.bytesTotal || d.total });
+    }
+  } catch { /* sem tarefas */ }
+  // o que estava "baixando" mas o Android perdeu volta pra fila
+  itens = itens.map((d) => (d.estado === 'baixando' && !tarefas.has(d.id) ? { ...d, estado: 'fila' as Estado } : d));
+  avisar(); salvar();
+  Network.addNetworkStateListener(() => { verificarWifi(); processar(); });
+  verificarWifi();
   processar();
 }
 
-async function wifiOk() {
-  if (!soWifi) return true;
+async function verificarWifi() {
   try {
     const n = await Network.getNetworkStateAsync();
-    return n.type === Network.NetworkStateType.WIFI || n.type === Network.NetworkStateType.ETHERNET;
-  } catch { return true; }
+    semWifi = soWifi && !(n.type === Network.NetworkStateType.WIFI || n.type === Network.NetworkStateType.ETHERNET);
+  } catch { semWifi = false; }
+  avisar();
 }
 
-async function processar() {
-  if (!suportado || tarefa) return;
-  const prox = itens.find((d) => d.estado === 'fila');
-  if (!prox) { esperandoWifi = false; avisar(); return; }
-  if (!(await wifiOk())) { esperandoWifi = true; avisar(); return; }
-  if (tarefa) return;
-  esperandoWifi = false;
-
-  // continua de onde parou: no Android o "resumeData" é a quantidade de bytes já gravada
-  let resume: string | undefined;
-  const info = await FS.getInfoAsync(prox.arquivo).catch(() => null);
-  if (info?.exists && !info.isDirectory && info.size > 0) {
-    if (prox.semRange) await FS.deleteAsync(prox.arquivo, { idempotent: true }).catch(() => {});
-    else resume = String(info.size);
-  }
-  let recusouRange = false;
-
-  const t = FS.createDownloadResumable(prox.url, prox.arquivo, {}, ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
-    // pediu "a partir do byte X" mas o servidor mandou o arquivo inteiro: para e recomeça do zero
-    if (resume && prox.total > 0 && totalBytesExpectedToWrite > prox.total * 1.02 && !recusouRange) {
-      recusouRange = true;
-      t.pauseAsync().catch(() => {});
-      return;
-    }
-    atualizar(prox.id, { bytes: totalBytesWritten, total: totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : prox.total });
-    avisar(false);
-    if (Date.now() - ultimoSalvo > 5000) salvar();
-  }, resume);
-  tarefa = { id: prox.id, t };
-  atualizar(prox.id, { estado: 'baixando', erro: undefined });
+// anda a fila: se nada está baixando, começa (ou retoma) o próximo
+function processar() {
+  if (!BD) return;
+  if (itens.some((d) => d.estado === 'baixando')) return;
+  const prox = itens.filter((d) => d.estado === 'fila').sort((a, b) => a.criado - b.criado)[0];
+  if (!prox) return;
+  const existente = tarefas.get(prox.id);
+  mudar(prox.id, { estado: 'baixando', erro: undefined });
   avisar(); salvar();
-  try {
-    const r = resume ? await t.resumeAsync() : await t.downloadAsync();
-    if (recusouRange) throw new Error('range');
-    if (tarefa?.t !== t) return; // pausado/removido no meio
-    if (r && r.status >= 200 && r.status < 300) {
-      const fim = await FS.getInfoAsync(prox.arquivo).catch(() => null);
-      const tam = fim?.exists && !fim.isDirectory ? fim.size : 0;
-      atualizar(prox.id, { estado: 'pronto', bytes: tam, total: tam });
-    } else if (r) {
-      atualizar(prox.id, { estado: 'erro', erro: r.status === 416 ? 'Arquivo mudou no servidor. Baixe de novo.' : `O servidor recusou (${r.status}). Pode ser o limite de conexões da lista.` });
-      if (r.status === 416) await FS.deleteAsync(prox.arquivo, { idempotent: true }).catch(() => {});
-    }
-  } catch (e: any) {
-    if (recusouRange && tarefa?.t === t) {
-      tarefa = null;
-      await FS.deleteAsync(prox.arquivo, { idempotent: true }).catch(() => {});
-      atualizar(prox.id, { estado: 'fila', semRange: true, bytes: 0 });
-      avisar(); await salvar(); processar();
-      return;
-    }
-    if (tarefa?.t === t) atualizar(prox.id, { estado: 'erro', erro: 'A conexão caiu. Toque para tentar de novo.' });
+  if (existente && existente.state === 'PAUSED') {
+    existente.resume().catch(() => { tarefas.delete(prox.id); mudar(prox.id, { estado: 'fila' }); processar(); });
+    return;
   }
-  if (tarefa?.t === t) tarefa = null;
-  avisar(); await salvar();
-  processar();
+  try {
+    const t = BD.createDownloadTask({
+      id: prox.id,
+      url: prox.url,
+      destination: prox.arquivo,
+      metadata: { nx: 1 },
+      notificationTitle: prox.sub ? `${prox.titulo} · ${prox.sub.split(' · ').slice(0, 2).join('')}` : prox.titulo,
+      groupId: prox.serieId ? `s${prox.serieId}` : 'filmes',
+      groupName: prox.serieId ? prox.titulo : 'Filmes',
+      maxRedirects: 5,
+    });
+    ligar(prox.id, t);
+    t.start();
+  } catch {
+    mudar(prox.id, { estado: 'erro', erro: 'Não deu para começar o download.' });
+    avisar(); salvar();
+  }
+}
+
+// Android 13+: pede uma vez para mostrar a notificação com o progresso
+let pediuAviso = false;
+function pedirNotificacao() {
+  if (pediuAviso || Platform.OS !== 'android' || Number(Platform.Version) < 33) return;
+  pediuAviso = true;
+  PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS' as any).catch(() => {});
 }
 
 export function baixar(faixas: Faixa[], lista: number) {
-  if (!suportado) return;
-  let novos = 0;
+  pedirNotificacao();
+  let n = 0;
   for (const f of faixas) {
     if (f.tipo === 'live') continue;
     const id = idDe(f.url);
-    const ja = itens.find((d) => d.id === id);
-    if (ja) { if (ja.estado === 'erro') atualizar(id, { estado: 'fila' }); continue; }
-    itens.push({ ...f, id, lista, arquivo: `${PASTA}${id}.${extDe(f)}`, estado: 'fila', bytes: 0, total: 0, criado: Date.now() + novos++ });
+    const ja = achar(id);
+    if (ja) { if (ja.estado === 'erro') mudar(id, { estado: 'fila', tentativas: 0 }); continue; }
+    const pasta = BD ? BD.directories.documents : '';
+    itens.push({ ...f, id, lista, arquivo: `${pasta}/${id}.${extDe(f)}`, estado: 'fila', bytes: 0, total: 0, criado: Date.now() + n++ });
   }
   avisar(); salvar(); processar();
 }
 
 export async function pausar(id: string) {
-  if (tarefa?.id === id) {
-    const t = tarefa.t;
-    tarefa = null;
-    await t.pauseAsync().catch(() => {});
-  }
-  atualizar(id, { estado: 'pausado' });
-  avisar(); await salvar(); processar();
+  const t = tarefas.get(id);
+  mudar(id, { estado: 'pausado' });
+  avisar(); salvar();
+  if (t) await t.pause().catch(() => {});
+  processar(); // libera a vez para o próximo da fila
 }
-export function retomar(id: string) { atualizar(id, { estado: 'fila', erro: undefined }); avisar(); salvar(); processar(); }
+const frente = () => Math.min(...itens.filter((d) => d.estado === 'fila').map((d) => d.criado), Date.now());
+export function retomar(id: string) {
+  // volta pra fila na frente dos que ainda não começaram
+  mudar(id, { estado: 'fila', erro: undefined, tentativas: 0, criado: frente() - 1 });
+  avisar(); salvar(); processar();
+}
+/** passa um item da fila para a frente (o atual é pausado e continua logo depois) */
+export async function baixarAgora(id: string) {
+  const atual = itens.find((d) => d.estado === 'baixando');
+  const f = frente();
+  mudar(id, { estado: 'fila', criado: f - 2, erro: undefined, tentativas: 0 });
+  if (atual && atual.id !== id) {
+    const t = tarefas.get(atual.id);
+    mudar(atual.id, { estado: 'fila', criado: f - 1 });
+    if (t) await t.pause().catch(() => {});
+  }
+  avisar(); salvar(); processar();
+}
 
 export async function remover(id: string) {
-  const d = itens.find((x) => x.id === id);
-  if (tarefa?.id === id) { const t = tarefa.t; tarefa = null; await t.pauseAsync().catch(() => {}); }
+  const d = achar(id);
+  const t = tarefas.get(id);
+  tarefas.delete(id);
   itens = itens.filter((x) => x.id !== id);
-  if (d) await FS.deleteAsync(d.arquivo, { idempotent: true }).catch(() => {});
-  avisar(); await salvar(); processar();
+  avisar(); salvar();
+  if (t) await t.stop().catch(() => {});
+  await apagarArquivo(d);
+  processar();
 }
-export async function removerTodos() { for (const d of [...itens]) await remover(d.id); }
+export async function removerVarios(ids: string[]) { for (const id of ids) await remover(id); }
+export async function removerTodos() { await removerVarios(itens.map((d) => d.id)); }
 
 export async function definirSoWifi(v: boolean) {
   soWifi = v;
   await AsyncStorage.setItem(CHAVE_WIFI, JSON.stringify(v)).catch(() => {});
-  avisar(); processar();
+  configurar();
+  verificarWifi();
+  avisar();
 }
 
 /** arquivo local de uma URL já baixada (o player toca daqui, sem internet) */
 export function arquivoDe(url: string) {
   const d = itens.find((x) => x.url === url && x.estado === 'pronto');
-  return d?.arquivo;
+  return d ? 'file://' + d.arquivo : undefined;
 }
-export const espacoLivre = () => (suportado ? FS.getFreeDiskStorageAsync().catch(() => 0) : Promise.resolve(0));
+export async function espaco() {
+  if (!suportado) return { livre: 0, total: 0 };
+  const [livre, total] = await Promise.all([FS.getFreeDiskStorageAsync().catch(() => 0), FS.getTotalDiskCapacityAsync().catch(() => 0)]);
+  return { livre, total };
+}
 
 export function useDownloads() {
   const [, set] = useState(0);
   useEffect(() => { const f = () => set((x) => x + 1); ouvintes.add(f); return () => { ouvintes.delete(f); }; }, []);
-  return { itens, soWifi, esperandoWifi, suportado, usado: itens.reduce((s, d) => s + (d.bytes || 0), 0) };
+  const fila = itens.filter((d) => d.estado === 'fila').sort((a, b) => a.criado - b.criado);
+  return { itens, soWifi, semWifi, suportado, fila, usado: itens.reduce((s, d) => s + (d.bytes || 0), 0) };
 }
 export function useDownload(url: string) {
-  const { itens: todos, esperandoWifi: ew } = useDownloads();
+  const { itens: todos, semWifi: sw, fila } = useDownloads();
   const d = todos.find((x) => x.url === url);
-  return { d, esperandoWifi: ew && d?.estado === 'fila' };
+  const posFila = d?.estado === 'fila' ? fila.findIndex((x) => x.id === d.id) + 1 : 0;
+  return { d, semWifi: sw, posFila };
 }
 
 export const tamanho = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(0, Math.round(b / 1e6))} MB`);

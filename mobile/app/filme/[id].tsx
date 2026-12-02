@@ -74,7 +74,7 @@ export default function Filme() {
               <Text style={[s.btnTxt, { color: '#0B0B0C' }]}>{pos.pos > 0 ? `Continuar · ${restam(pos.pos, pos.dur)}` : 'Assistir'}</Text>
             </Pressable>
             {pos.pos > 0 ? <Pressable onPress={() => assistir(true)} style={s.btn}><Text style={s.btnTxt}>Do início</Text></Pressable> : null}
-            {lista && url ? <BotaoBaixar lista={lista.id} faixa={{ url, titulo: p.nome, tipo: 'vod', item, img: p.img || info.capa }} /> : null}
+            {lista && url ? <BotaoBaixar lista={lista.id} faixa={{ url, titulo: p.nome, tipo: 'vod', item, img: p.img || info.capa }} onAssistir={() => assistir(false)} /> : null}
             <Pressable onPress={async () => lista && setFav(await alternarFavorito(lista.id, item))} style={[s.btn, { width: 42, paddingHorizontal: 0 }]}>
               <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? COR.amarelo : '#FFF'} />
             </Pressable>

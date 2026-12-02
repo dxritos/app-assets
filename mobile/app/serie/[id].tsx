@@ -136,7 +136,7 @@ export default function Serie() {
                 keyExtractor={(e) => e.id}
                 ListHeaderComponent={<Text style={s.epRot}>EPISÓDIOS{vistosNaTemp ? `  ·  ${vistosNaTemp} de ${t?.eps.length} assistidos` : ''}</Text>}
                 contentContainerStyle={{ paddingTop: 14, paddingBottom: 50, paddingRight: 12 }}
-                renderItem={({ item: e, index }) => <CardEp ep={e} visto={!!vis[e.url]} pos={pos[e.url]} onPress={() => abrirEp(info, temp, index)} baixar={lista ? <IconeBaixar lista={lista.id} faixa={faixaEp(temp, e)} /> : null} />}
+                renderItem={({ item: e, index }) => <CardEp ep={e} visto={!!vis[e.url]} pos={pos[e.url]} onPress={() => abrirEp(info, temp, index)} baixar={lista ? <IconeBaixar lista={lista.id} faixa={faixaEp(temp, e)} onAssistir={() => abrirEp(info, temp, index)} /> : null} />}
               />
             )}
           <Vinheta altura={60} />

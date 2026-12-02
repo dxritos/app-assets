@@ -12,13 +12,13 @@
     "android": {
       "package": "com.dxritosk.nexotv",
       "permissions": [
-        "INTERNET"
+        "INTERNET",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
         "backgroundColor": "#08090D"
-      },
-      "edgeToEdgeEnabled": true
+      }
     },
     "web": {
       "output": "single",
@@ -56,7 +56,8 @@
         {
           "initialOrientation": "LANDSCAPE"
         }
-      ]
+      ],
+      "@kesha-antonov/react-native-background-downloader"
     ],
     "experiments": {
       "typedRoutes": false
