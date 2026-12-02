@@ -32,7 +32,7 @@ type Tarefa = ReturnType<NonNullable<typeof BD>['createDownloadTask']>;
 
 let itens: Download[] = [];
 let carregado = false;
-let soWifi = true;
+let soWifi = false; // padrão: baixa também nos dados móveis (dá pra limitar ao Wi-Fi na tela de Downloads)
 let semWifi = false;
 const tarefas = new Map<string, Tarefa>();
 const ouvintes = new Set<() => void>();
@@ -111,7 +111,7 @@ export async function iniciarDownloads() {
   carregado = true;
   try {
     itens = JSON.parse((await AsyncStorage.getItem(CHAVE)) || '[]');
-    soWifi = JSON.parse((await AsyncStorage.getItem(CHAVE_WIFI)) || 'true');
+    soWifi = JSON.parse((await AsyncStorage.getItem(CHAVE_WIFI)) || 'false');
   } catch { itens = []; }
   if (!BD) { avisar(); return; } // navegador (prévia): só mostra a lista
   configurar();
@@ -236,11 +236,23 @@ export async function removerVarios(ids: string[]) { for (const id of ids) await
 export async function removerTodos() { await removerVarios(itens.map((d) => d.id)); }
 
 export async function definirSoWifi(v: boolean) {
+  const estavaEsperando = semWifi;
   soWifi = v;
   await AsyncStorage.setItem(CHAVE_WIFI, JSON.stringify(v)).catch(() => {});
   configurar();
-  verificarWifi();
+  // liberou os dados móveis: o download parado esperando Wi-Fi recomeça já com a regra nova
+  if (!v && estavaEsperando) {
+    for (const d of itens.filter((x) => x.estado === 'baixando' || x.estado === 'pausado')) {
+      const t = tarefas.get(d.id);
+      tarefas.delete(d.id);
+      if (t) await t.stop().catch(() => {});
+      if (d.estado === 'baixando') mudar(d.id, { estado: 'fila', bytes: 0 });
+    }
+    salvar();
+  }
+  await verificarWifi();
   avisar();
+  processar();
 }
 
 /** arquivo local de uma URL já baixada (o player toca daqui, sem internet) */

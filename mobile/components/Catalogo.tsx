@@ -2,7 +2,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Categorias from '@/components/Categorias';
 import { Carregando, Cartaz, Vazio, Vinheta } from '@/components/ui';
@@ -31,7 +32,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   const [cont, setCont] = useState<string[]>([]);
   const [pos, setPos] = useState<Record<string, Posicao>>({});
   const [vis, setVis] = useState<Record<string, 1>>({});
-  const grade = useRef<FlatList<Item>>(null);
+  const grade = useRef<FlashListRef<Item>>(null);
   const unidade = tipo === 'vod' ? 'filmes' : 'séries';
 
   useFocusEffect(useCallback(() => {
@@ -50,21 +51,23 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
     ...cats.map((c) => ({ id: c.id, nome: c.nome, total: contagem.get(c.id) || 0 })),
   ], [cats, todos.length, favs.size, cont.length, contagem, tipo]);
 
+  // índice por categoria (montado uma vez): trocar de categoria não percorre o catálogo inteiro
+  const porCat = useMemo(() => { const m = new Map<string, Item[]>(); for (const x of todos) { const k = x.cat || ''; const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); } return m; }, [todos]);
   const itensVis = useMemo(() => {
     let r = todos;
     if (cat === 'fav') r = r.filter((x) => favs.has(x.id));
     else if (cat === 'cont') { const m = new Map(todos.map((x) => [x.id, x])); r = cont.map((id) => m.get(id)).filter(Boolean) as Item[]; }
-    else if (cat !== 'todos') r = r.filter((x) => x.cat === cat);
+    else if (cat !== 'todos') r = porCat.get(cat) || [];
     const t = norm(qBusca.trim());
     if (t) r = r.filter((x) => norm(x.nome).includes(t));
     if (ordem === 'az') r = [...r].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     if (ordem === 'novos') r = [...r].sort((a, b) => (b.adicionado || 0) - (a.adicionado || 0));
     if (ordem === 'nota') r = [...r].sort((a, b) => (b.nota || 0) - (a.nota || 0));
     return r;
-  }, [todos, cat, qBusca, ordem, favs, cont]);
+  }, [todos, porCat, cat, qBusca, ordem, favs, cont]);
 
   const colunas = Math.max(3, Math.floor((area + 10) / 96));
-  const largura = area ? Math.floor((area - 10 * (colunas - 1)) / colunas) : 0;
+  const largura = area ? Math.floor((area + 10) / colunas) - 10 : 0; // cada célula = pôster + 10 de espaço
 
   const trocarOrdem = () => {
     const nova = ORDENS[(ORDENS.findIndex((o) => o.id === ordem) + 1) % ORDENS.length].id;
@@ -78,7 +81,7 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
   const renderItem = useCallback(({ item }: { item: Item }) => {
     const u = tipo === 'vod' && lista ? urlDe(lista, item) : '';
     const p = u ? pos[u] : undefined;
-    return <Cartaz img={item.img} nome={item.nome} largura={largura} onPress={() => abrir(item)} favorito={favs.has(item.id)} visto={!!(u && vis[u])} progresso={p && p.dur ? p.pos / p.dur : 0} />;
+    return <View style={{ flex: 1, paddingRight: 10, paddingBottom: 12 }}><Cartaz img={item.img} nome={item.nome} largura={largura} onPress={() => abrir(item)} favorito={favs.has(item.id)} visto={!!(u && vis[u])} progresso={p && p.dur ? p.pos / p.dur : 0} /></View>;
   }, [tipo, lista, pos, vis, favs, largura]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -103,21 +106,18 @@ export default function Catalogo({ tipo }: { tipo: 'vod' | 'series' }) {
           : !area ? null
           : !itensVis.length ? <Vazio texto={q ? `Nada encontrado para "${q}".` : cat === 'fav' ? 'Nenhum favorito ainda. Toque na estrela de um título.' : cat === 'cont' ? 'O que você começar a assistir aparece aqui.' : 'Nada nesta categoria.'} />
           : (
-            <FlatList
+            <View style={{ flex: 1, marginRight: -10 }}>
+            <FlashList
               ref={grade}
               key={colunas}
               data={itensVis}
               numColumns={colunas}
               keyExtractor={(x, i) => `${x.id}_${i}`}
-              contentContainerStyle={{ paddingBottom: 40, gap: 12 }}
-              columnWrapperStyle={{ gap: 10 }}
-              initialNumToRender={colunas * 2}
-              windowSize={5}
-              maxToRenderPerBatch={colunas * 2}
-              updateCellsBatchingPeriod={40}
-              removeClippedSubviews
+              contentContainerStyle={{ paddingBottom: 40 }}
+              drawDistance={largura * 3}
               renderItem={renderItem}
             />
+            </View>
           )}
         <Vinheta altura={60} />
       </View>

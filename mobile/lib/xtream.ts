@@ -80,6 +80,13 @@ export function urlDe(l: Lista, it: Item): string {
   return `${c.base}/movie/${u}/${it.id}.${it.ext || 'mp4'}`;
 }
 
+// Muitos servidores mandam "Sem sinopse", "N/A", "..." no lugar da sinopse: trata como vazio (aí o TMDB completa)
+export function sinopseDe(v: unknown) {
+  const t = String(v ?? '').trim();
+  if (t.length < 12 || /^(sem\s+(sinopse|descri)|sinopse\s+(n[aã]o\s+)?dispon|n\/?a$|null$|undefined$|no\s+(plot|overview|description)|em\s+breve|[-.\s]+$)/i.test(t)) return '';
+  return t;
+}
+
 export type Episodio = { id: string; num: string; nome: string; sinopse: string; img: string; dur: number; url: string };
 export type InfoSerie = { sinopse: string; ano: string; genero: string; capa: string; fundo: string; temporadas: { num: string; eps: Episodio[] }[] };
 
@@ -96,14 +103,14 @@ export async function serie(l: Lista, id: string): Promise<InfoSerie> {
       id: String(e.id),
       num: String(e.episode_num),
       nome: String(e.title || '').replace(/^.*S\d+\s*E\d+\s*-\s*/i, '').trim() || `Episódio ${e.episode_num}`,
-      sinopse: String(e.info?.plot || ''),
+      sinopse: sinopseDe(e.info?.plot),
       img: String(e.info?.movie_image || ''),
       dur: Number(e.info?.duration_secs) || 0,
       url: `${c.base}/series/${u}/${e.id}.${e.container_extension || 'mp4'}`,
     })),
   })).filter((t) => t.eps.length);
   const fundo = Array.isArray(info.backdrop_path) ? String(info.backdrop_path[0] || '') : '';
-  return { sinopse: String(info.plot || ''), ano: String(info.releaseDate || info.release_date || '').slice(0, 4), genero: String(info.genre || ''), capa: String(info.cover || ''), fundo, temporadas };
+  return { sinopse: sinopseDe(info.plot || info.description), ano: String(info.releaseDate || info.release_date || '').slice(0, 4), genero: String(info.genre || ''), capa: String(info.cover || ''), fundo, temporadas };
 }
 
 export type InfoFilme = { sinopse: string; ano: string; duracao: number; nota: number; genero: string; direcao: string; elenco: string; capa: string; fundo: string };
@@ -114,7 +121,7 @@ export async function filme(l: Lista, id: string): Promise<InfoFilme | null> {
     const j = await json(api(c, 'get_vod_info') + `&vod_id=${id}`, 20000);
     const i = j?.info || {};
     return {
-      sinopse: String(i.plot || ''), ano: String(i.releasedate || '').slice(0, 4), duracao: Number(i.duration_secs) || hms(String(i.duration || '')),
+      sinopse: sinopseDe(i.plot || i.description), ano: String(i.releasedate || '').slice(0, 4), duracao: Number(i.duration_secs) || hms(String(i.duration || '')),
       nota: Number(i.rating) || 0, genero: String(i.genre || ''), direcao: String(i.director || ''), elenco: String(i.cast || ''),
       capa: String(i.movie_image || ''), fundo: Array.isArray(i.backdrop_path) ? String(i.backdrop_path[0] || '') : '',
     };

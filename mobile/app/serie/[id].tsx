@@ -26,7 +26,7 @@ export default function Serie() {
   const [info, setInfo] = useState<InfoSerie | null>(null);
   const [erro, setErro] = useState('');
   const [temp, setTemp] = useState('');
-  const [tm, setTm] = useState<{ nota?: number; fundo?: string; ano?: string; genero?: string }>({});
+  const [tm, setTm] = useState<{ nota?: number; fundo?: string; ano?: string; genero?: string; sinopse?: string }>({});
   const [pos, setPos] = useState<Record<string, Posicao>>({});
   const [vis, setVis] = useState<Record<string, 1>>({});
   const [fav, setFav] = useState(false);
@@ -42,7 +42,7 @@ export default function Serie() {
       setTemp(alvo.temp);
       if (p.tocar === '1') abrirEp(x, alvo.temp, alvo.idx);
     }).catch((e) => setErro(e.message));
-    meta('tv', p.nome).then((t) => t.found && setTm({ nota: t.rating, fundo: t.backdrop, ano: t.year, genero: t.genres }));
+    meta('tv', p.nome).then((t) => t.found && setTm({ nota: t.rating, fundo: t.backdrop, ano: t.year, genero: t.genres, sinopse: t.overview }));
   }, [lista, p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFocusEffect(useCallback(() => {
@@ -103,7 +103,7 @@ export default function Serie() {
             {tm.nota ? <View style={s.nota}><Ionicons name="star" size={13} color={COR.amarelo} /><Text style={s.notaTxt}>{nota(tm.nota)}</Text></View> : null}
             <Text style={s.metaTxt} numberOfLines={1}>{meta1}</Text>
           </View>
-          {info?.sinopse ? <Text style={s.sinopse} numberOfLines={3}>{info.sinopse}</Text> : null}
+          {info?.sinopse || tm.sinopse ? <Text style={s.sinopse} numberOfLines={3}>{info?.sinopse || tm.sinopse}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
             {info && alvo && alvoEp ? (
               <Pressable onPress={() => abrirEp(info, alvo.temp, alvo.idx)} style={[s.btn, { backgroundColor: '#FFF', borderColor: '#FFF' }]}>

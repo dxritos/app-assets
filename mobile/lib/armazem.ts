@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FS from 'expo-file-system/legacy';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { InteractionManager, Platform } from 'react-native';
 
 async function ler<T>(k: string, padrao: T): Promise<T> {
   try {
@@ -118,21 +118,25 @@ async function gravarCache<T>(chave: string, g: Guardado<T>) {
 
 export async function cache<T>(chave: string, horas: number, buscar: () => Promise<T>): Promise<T> {
   const c = await lerCache<T>(chave);
-  if (c && Date.now() - c.em < horas * 3600e3) return c.v;
-  // várias telas pedindo a mesma coisa ao mesmo tempo: busca uma vez só
-  if (buscando.has(chave)) return buscando.get(chave)!;
-  const p = (async () => {
-    try {
-      const v = await buscar();
-      await gravarCache(chave, { em: Date.now(), v });
-      return v;
-    } catch (e) {
-      if (c) return c.v; // sem internet: usa o catálogo antigo
-      throw e;
-    } finally { buscando.delete(chave); }
-  })();
-  buscando.set(chave, p);
-  return p;
+  const baixar = () => {
+    // várias telas pedindo a mesma coisa ao mesmo tempo: busca uma vez só
+    if (buscando.has(chave)) return buscando.get(chave)! as Promise<T>;
+    const p = (async () => {
+      try {
+        const v = await buscar();
+        await gravarCache(chave, { em: Date.now(), v });
+        return v;
+      } finally { buscando.delete(chave); }
+    })();
+    buscando.set(chave, p);
+    return p;
+  };
+  if (!c) return baixar();
+  // vencido: mostra o que já tem na hora e atualiza quieto, depois que a tela terminar de abrir
+  if (Date.now() - c.em >= horas * 3600e3 && !buscando.has(chave)) {
+    InteractionManager.runAfterInteractions(() => { baixar().catch(() => {}); });
+  }
+  return c.v;
 }
 
 export async function limparCatalogo() {
