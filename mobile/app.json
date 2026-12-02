@@ -62,10 +62,30 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/notification-icon.png",
           "color": "#7C5CFF"
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-quick-actions",
+        {
+          "androidIcons": {
+            "atalho_continuar": {
+              "foregroundImage": "./assets/atalho-continuar.png",
+              "backgroundColor": "#7C5CFF"
+            },
+            "atalho_aovivo": {
+              "foregroundImage": "./assets/atalho-aovivo.png",
+              "backgroundColor": "#FF4D6D"
+            },
+            "atalho_downloads": {
+              "foregroundImage": "./assets/atalho-downloads.png",
+              "backgroundColor": "#2BB673"
+            }
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

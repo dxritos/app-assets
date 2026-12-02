@@ -15,6 +15,8 @@ import { AppProvider } from '@/lib/contexto';
 import { iniciarDownloads } from '@/lib/downloads';
 import { prepararNotificacoes } from '@/lib/lembretes';
 import { registrarNovidades } from '@/lib/novidades';
+import * as QuickActions from 'expo-quick-actions';
+import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { COR } from '@/lib/tema';
@@ -22,6 +24,20 @@ import { COR } from '@/lib/tema';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const tema = { ...DarkTheme, colors: { ...DarkTheme.colors, background: COR.fundo, card: COR.fundo, primary: COR.roxo, text: COR.texto, border: COR.borda } };
+
+// atalhos ao segurar o ícone do app (Android)
+function Atalhos() {
+  useQuickActionRouting();
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    QuickActions.setItems<RouterAction>([
+      { id: 'continuar', title: 'Continuar assistindo', icon: 'atalho_continuar', params: { href: '/continuar' } },
+      { id: 'aovivo', title: 'TV ao vivo', icon: 'atalho_aovivo', params: { href: '/(tabs)/aovivo' } },
+      { id: 'downloads', title: 'Downloads', icon: 'atalho_downloads', params: { href: '/(tabs)/downloads' } },
+    ]).catch(() => {});
+  }, []);
+  return null;
+}
 
 export default function Raiz() {
   const [ok] = useFonts({ Inter_400Regular, Inter_600SemiBold, Poppins_600SemiBold });
@@ -54,6 +70,7 @@ export default function Raiz() {
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COR.fundo }, animation: 'fade' }}>
               <Stack.Screen name="player" options={{ animation: 'fade' }} />
             </Stack>
+            {Platform.OS === 'android' ? <Atalhos /> : null}
             <MiniPlayer />
             <AvisoAtualizacao />
           </ThemeProvider>
