@@ -86,7 +86,9 @@ sub ShowInfo(d as Object)
 end sub
 
 sub BuildButtons()
-    m.resume = LoadResume(m.item.url)
+    tk = ""
+    if m.top.params.adult <> true then tk = TitleKeyVod(TitleOf(m.item.description))
+    m.resume = LoadResume(m.item.url, tk)
     m.btns = []
     if m.resume > 0
         m.btns.Push({ id: "resume", t: "Continuar " + FormatTime(m.resume) })

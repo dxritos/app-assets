@@ -41,6 +41,18 @@ sub UpdateNewEpisodes(list as Object)
         f = it.Split(Chr(1))
         if f.Count() > 5 and f[5] <> "" then favIds[f[5]] = true
     end for
+    ' favoritas salvas em outra lista: acha pelo nome nesta
+    cur = ListId()
+    other = {}
+    for each e in LoadGList("fav_series")
+        if e[0] <> cur then other[NormT(TitleOf(e[1]))] = true
+    end for
+    if other.Count() > 0
+        for each it in list
+            f = it.Split(Chr(1))
+            if f.Count() > 5 and favIds[f[5]] <> true and other[NormT(f[0])] = true then favIds[f[5]] = true
+        end for
+    end if
     if favIds.Count() = 0 then return
     seen = LoadEpSeen()
     news = {}

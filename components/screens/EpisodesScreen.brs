@@ -101,12 +101,17 @@ sub ApplyWatched()
     if m.root = invalid then return
     seen = WatchedSet()
     m.seenCount = 0
+    sname = S(m.top.params.title)
+    if m.compact <> invalid and m.compact <> "" then sname = TitleOf(m.compact)
+    useTk = (m.top.params.adult <> true)
     for each season in m.root.getChildren(-1, 0)
         for each ep in season.getChildren(-1, 0)
             if not ep.hasField("epLeft") then ep.addFields({ epState: "", epPct: 0.0, epLeft: "" })
             st = "" : pct = 0.0 : right = ""
-            ri = LoadResumeInfo(ep.url)
-            if seen[WatchedKey(ep.url)] = true
+            tk = ""
+            if useTk and ep.hasField("epNum") then tk = TitleKeyEp(sname, season.id, S(ep.epNum))
+            ri = LoadResumeInfo(ep.url, tk)
+            if IsWatched(seen, ep.url, tk)
                 st = "w"
             else if ri.pos > 0
                 st = "p"

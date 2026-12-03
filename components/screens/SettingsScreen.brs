@@ -111,18 +111,24 @@ sub ShowPanel()
             { id: "autoopen", t: "Abrir a última lista ao ligar", v: OnOff(GetPref("autoopen", "1") = "1") },
             { id: "autonext", t: "Tocar o próximo episódio automaticamente", v: OnOff(GetPref("autonext", "1") = "1") },
             { id: "clock24", t: "Formato do relógio", v: clock },
-            { id: "favs", t: "Limpar favoritos desta lista", v: "" },
+            { id: "showcw", t: "Mostrar ""Continuar assistindo"" no início", v: OnOff(GetPref("show_cw", "1") = "1") },
+            { id: "favs", t: "Limpar favoritos", v: "" },
             { id: "resume", t: "Limpar histórico (continuar assistindo)", v: "" }
         ]
     else if id = "parental"
-        desc = "Oculte ou proteja com PIN as categorias adultas. Para desligar, é preciso o PIN (padrão 0000)."
-        pinState = "Padrão (0000)"
-        if GetPref("pin", "") <> "" then pinState = "Personalizado"
-        m.optList = [
-            { id: "adult_hide", t: "Ocultar categorias adultas", v: OnOff(ParentalHide()) },
-            { id: "adult_pin", t: "Pedir PIN para abrir categorias adultas", v: OnOff(GetPref("adult_pin", "0") = "1") },
-            { id: "pin", t: "PIN de 4 dígitos", v: pinState }
-        ]
+        if PanelAdult()
+            desc = "O conteúdo adulto foi bloqueado neste aparelho pelo administrador. Só o painel pode liberar."
+            rows.Push(["Conteúdo adulto", "Bloqueado"])
+        else
+            desc = "Oculte ou proteja com PIN as categorias adultas. Para desligar, é preciso digitar o PIN."
+            pinState = "Criar"
+            if HasPin() then pinState = "Alterar"
+            m.optList = [
+                { id: "adult_hide", t: "Ocultar categorias adultas", v: OnOff(ParentalHide()) },
+                { id: "adult_pin", t: "Pedir PIN para abrir categorias adultas", v: OnOff(GetPref("adult_pin", "0") = "1") },
+                { id: "pin", t: "PIN de 4 dígitos", v: pinState }
+            ]
+        end if
     else if id = "lists"
         desc = "Escolha a lista para abrir. Para adicionar ou editar listas, use o celular em nexotv.farias.app.br."
         if m.playlists = invalid
@@ -279,21 +285,29 @@ sub OnOptSelect()
     page = PageId()
     ' Desligar proteções ou trocar o PIN exige o PIN atual; ligar não exige
     needPin = (o.id = "pin") or (o.id = "adult_hide" and ParentalHide()) or (o.id = "adult_pin" and ParentalPin())
-    if page = "parental" and needPin and not m.parentalUnlocked
+    if page = "parental" and needPin and not m.parentalUnlocked and HasPin()
         m.pendingOpt = o.id
-        AskPin("Digite o PIN", "PIN do controle parental (padrão: 0000).", "unlock")
+        AskPin("Digite o PIN", "PIN do controle parental.", "unlock")
+        return
+    end if
+    ' ligar uma proteção sem PIN: cria o PIN primeiro
+    if page = "parental" and o.id <> "pin" and not HasPin()
+        m.pendingOpt = o.id
+        AskPin("Crie um PIN", "Escolha 4 dígitos. Ele será pedido para desligar a proteção.", "new")
         return
     end if
     RunOpt(o.id)
 end sub
 
 sub RunOpt(id as String)
-    if id = "autoopen" or id = "autonext"
+    if id = "showcw"
+        TogglePref("show_cw", "1")
+    else if id = "autoopen" or id = "autonext"
         TogglePref(id, "1")
     else if id = "clock24"
         TogglePref("clock24", "1")
     else if id = "favs"
-        Confirm("Limpar favoritos?", "Os favoritos desta lista serão removidos.", "favs")
+        Confirm("Limpar favoritos?", "Os favoritos de todas as listas serão removidos.", "favs")
     else if id = "resume"
         Confirm("Limpar histórico?", "As posições de filmes e episódios serão apagadas.", "resume")
     else if id = "adult_hide"
@@ -374,16 +388,24 @@ sub OnPinButton()
     if m.pinMode = "unlock"
         if pin = ParentalPinCode()
             m.parentalUnlocked = true
-            RunOpt(m.pendingOpt)
+            po = m.pendingOpt
+            m.pendingOpt = invalid
+            RunOpt(po)
         else
             Feedback("PIN incorreto.")
         end if
     else
         SetPref("pin", pin)
         m.parentalUnlocked = true
-        m.afterPinSet = ""
-        ShowPanel()
-        Feedback("PIN salvo.")
+        po = m.pendingOpt
+        m.pendingOpt = invalid
+        if po <> invalid and po <> "pin" and po <> ""
+            RunOpt(po)
+            Feedback("PIN criado e preferência salva.")
+        else
+            ShowPanel()
+            Feedback("PIN salvo.")
+        end if
     end if
 end sub
 

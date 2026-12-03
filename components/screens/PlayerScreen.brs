@@ -93,8 +93,9 @@ sub PlayIndex(i as Integer, startAt as Integer)
     m.index = i
     m.item = item
     SetNowPlaying(0, 0, false)
+    m.tk = ItemTitleKey(item)
     if type(m.cw) = "roAssociativeArray" then RecordRecent(item, i)
-    if startAt < 0 then startAt = LoadResume(item.url)
+    if startAt < 0 then startAt = LoadResume(item.url, m.tk)
     m.pendingSeek = startAt
     c = CreateObject("roSGNode", "ContentNode")
     c.setFields({ title: item.title, url: MediaUrl(item.url), streamFormat: item.streamFormat, HDPosterUrl: item.HDPosterUrl })
@@ -151,7 +152,8 @@ sub OnState()
         m.top.findNode("spinner").visible = false
     else if st = "finished"
         SaveResume(m.item.url, 0, 0)
-        if m.item.shortDescriptionLine2 = "episode" or m.item.shortDescriptionLine2 = "vod" then MarkWatched(m.item.url)
+        SaveTitlePos(m.tk, 0, 0)
+        if m.item.shortDescriptionLine2 = "episode" or m.item.shortDescriptionLine2 = "vod" then MarkWatched(m.item.url, m.tk)
         if type(m.cw) = "roAssociativeArray" and m.cw.kind = "vod" then RemoveCw("vod", m.cw.compact)
         if HasNext() and GetPref("autonext", "1") = "1" then PlayIndex(m.index + 1, 0) else Navigate({ action: "back" })
     end if
@@ -206,19 +208,20 @@ sub SavePos()
     curPos = Int(m.video.position)
     dur = Int(m.video.duration)
     SaveResume(m.item.url, curPos, dur)
+    SaveTitlePos(m.tk, curPos, dur)
     SetNowPlaying(curPos, dur, m.userPaused = true)
     ' episódio visto: chegou nos créditos (ou nos últimos 90 s)
     if m.item.shortDescriptionLine2 = "episode" and dur > 300 and curPos > dur * 0.5
         tail = 90
         if dur >= 600 then tail = CreditsOffset(dur).s
         if tail < 90 then tail = 90
-        if dur - curPos <= tail then MarkWatched(m.item.url)
+        if dur - curPos <= tail then MarkWatched(m.item.url, m.tk)
     end if
     ' filme visto: últimos 5% (mínimo 3 min de créditos)
     if m.item.shortDescriptionLine2 = "vod" and dur > 600
         tailV = Int(dur * 0.05)
         if tailV < 180 then tailV = 180
-        if dur - curPos <= tailV then MarkWatched(m.item.url)
+        if dur - curPos <= tailV then MarkWatched(m.item.url, m.tk)
     end if
 end sub
 
@@ -338,9 +341,7 @@ sub BuildButtons()
         { id: "rew", icon: "pl_rew", t: "Voltar 10 s" },
         { id: "play", icon: playIcon, t: playText },
         { id: "fwd", icon: "pl_fwd", t: "Avançar 10 s" },
-        { id: "restart", icon: "pl_restart", t: "Do início" },
-        { id: "sub", icon: "pl_sub", t: "Legendas" + TrackCount(m.video.availableSubtitleTracks) },
-        { id: "audio", icon: "pl_audio", t: "Áudio / dublagem" + TrackCount(m.video.availableAudioTracks) }
+        { id: "restart", icon: "pl_restart", t: "Do início" }
     ])
     if HasNext() then m.btns.Push({ id: "next", icon: "pl_next", t: "Próximo episódio" })
     ' mantém o foco no mesmo botão quando a lista muda (ex.: aparece "anterior")
@@ -441,8 +442,6 @@ sub OpenMenu()
     items = []
     if HasNext() then items.Push(["next", "Próximo episódio"])
     if HasPrev() then items.Push(["prev", "Episódio anterior"])
-    items.Push(["sub", "Legendas" + TrackCount(m.video.availableSubtitleTracks)])
-    items.Push(["audio", "Áudio / dublagem" + TrackCount(m.video.availableAudioTracks)])
     items.Push(["restart", "Assistir do início"])
     items.Push(["tech", "Informações técnicas"])
     for each it in items
@@ -965,10 +964,21 @@ sub ToggleTech()
     t.open = not t.open
 end sub
 
+' Chave do progresso que vale em qualquer lista (sem histórico para conteúdo adulto)
+function ItemTitleKey(item as Object) as String
+    if type(m.cw) <> "roAssociativeArray" or m.cw.compact = invalid then return ""
+    if item.shortDescriptionLine2 = "episode" and item.hasField("epNum")
+        season = ""
+        if m.list <> invalid then season = m.list.id
+        return TitleKeyEp(TitleOf(m.cw.compact), season, S(item.epNum))
+    end if
+    return TitleKeyVod(TitleOf(m.cw.compact))
+end function
+
 ' Guarda o que está tocando para a fileira "Continuar assistindo" da Home
 sub RecordRecent(item as Object, i as Integer)
     if m.cw.kind = "vod"
-        PushRecent({ k: "vod", c: m.cw.compact, t: item.title, img: item.HDPosterUrl, u: item.url })
+        PushRecent({ k: "vod", c: m.cw.compact, t: item.title, img: item.HDPosterUrl, u: item.url, tk: m.tk })
     else if m.cw.kind = "series"
         f = m.cw.compact.Split(Chr(1))
         st = item.title
@@ -980,7 +990,7 @@ sub RecordRecent(item as Object, i as Integer)
             e = "E" + item.epNum
             if m.list.id <> "" then e = "T" + m.list.id + " · " + e
         end if
-        PushRecent({ k: "series", c: m.cw.compact, t: st, img: img, u: item.url, e: e })
+        PushRecent({ k: "series", c: m.cw.compact, t: st, img: img, u: item.url, e: e, tk: m.tk })
     end if
 end sub
 

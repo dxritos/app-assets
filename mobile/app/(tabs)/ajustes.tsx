@@ -92,11 +92,6 @@ export default function Ajustes() {
               </View>}
               <Chave txt="Avisar episódio novo das séries favoritas" on={prefs.avisarEpisodios} onPress={() => { if (!prefs.avisarEpisodios) garantirPermissao(); mudar('avisarEpisodios'); }} div />
             </View>
-            <Text style={s.secao}>ÁUDIO E LEGENDA PADRÃO</Text>
-            <View style={s.grupo}>
-              <Escolha txt="Áudio" valor={prefs.audio} opcoes={[['pt', 'Português'], ['original', 'Original'], ['auto', 'Do vídeo']]} onPress={(v) => definir('audio', v as Prefs['audio'])} />
-              <Escolha txt="Legenda" valor={prefs.legenda} opcoes={[['off', 'Desligada'], ['pt', 'Português'], ['auto', 'Se o áudio não for PT']]} onPress={(v) => definir('legenda', v as Prefs['legenda'])} div />
-            </View>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={s.secao}>ESTE APARELHO</Text>

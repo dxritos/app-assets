@@ -1,6 +1,7 @@
 ' Gerencia a pilha de telas. Raiz: DeviceScreen (QR/MAC/senha + listas do servidor).
 sub init()
     MigrateRegistry()
+    MigrateGlobal()
     m.screens = m.top.findNode("screens")
     m.loading = m.top.findNode("loading")
     m.spinner = m.top.findNode("spinner")
@@ -12,6 +13,10 @@ sub init()
     m.global.addField("diag", "array", true)
     m.global.addField("backupState", "string", true)
     m.global.addField("nowPlaying", "assocarray", false)
+    m.global.addField("resVer", "integer", false)
+    m.global.addField("homeData", "assocarray", false)
+    m.global.addField("resolveNow", "boolean", true)
+    m.global.observeField("resolveNow", "RunHomeTask")
     m.loginTimer = m.top.findNode("loginTimer")
     m.loginTimer.observeField("fire", "OnLoginTimeout")
     m.remTimer = CreateObject("roSGNode", "Timer")
@@ -74,6 +79,7 @@ sub OnLoginResponse(ev as Object)
     if res.ok
         m.global.creds = c
         StartBgRefresh()
+        RunHomeTask()
         PopToRoot()
         Push("HomeScreen", { userInfo: res.data, name: c.name })
         SetPref("opening", "0")
@@ -287,7 +293,33 @@ sub NextBgRefresh()
 end sub
 
 sub OnBgState()
-    if m.bgTask <> invalid and m.bgTask.state = "stop" then NextBgRefresh()
+    if m.bgTask <> invalid and m.bgTask.state = "stop"
+        NextBgRefresh()
+        if m.bgTask = invalid then RunHomeTask()
+    end if
+end sub
+
+' ---------- Home em segundo plano (títulos de outras listas + sugestões) ----------
+sub RunHomeTask()
+    c = m.global.creds
+    if c = invalid or c.id = invalid then return
+    if m.homeTask <> invalid
+        m.homeAgain = true
+        return
+    end if
+    m.homeAgain = false
+    t = CreateObject("roSGNode", "HomeTask")
+    t.creds = c
+    t.observeField("done", "OnHomeTaskDone")
+    m.homeTask = t
+    t.control = "RUN"
+end sub
+
+sub OnHomeTaskDone()
+    if m.homeTask.result <> invalid and m.homeTask.result.id <> invalid then m.global.homeData = m.homeTask.result
+    m.homeTask = invalid
+    m.global.resVer = m.global.resVer + 1
+    if m.homeAgain = true then RunHomeTask()
 end sub
 
 ' ---------- Lembretes do guia ----------
@@ -394,6 +426,12 @@ sub StartBackupSync()
     m.bkClock = CreateObject("roTimespan")
     m.bkLastSend = -999999
     m.bkGet = RunTask({ cmd: "backup_get", mac: GetDeviceMac(), key: GetDeviceKey() }, "OnBackupGet")
+    ' bloqueios do painel (adulto / categorias): o ApiTask grava nas preferências
+    m.flagsTask = RunTask({ cmd: "device", mac: GetDeviceMac(), key: GetDeviceKey() }, "OnFlags")
+end sub
+
+sub OnFlags(ev as Object)
+    m.flagsTask = invalid
 end sub
 
 sub OnBackupGet(ev as Object)
@@ -401,6 +439,8 @@ sub OnBackupGet(ev as Object)
     m.bkGet = invalid
     if r.ok and type(r.data) = "roAssociativeArray"
         RegistryApply(r.data)
+        MigrateGlobal()
+        m.global.resVer = m.global.resVer + 1
         print "[backup] restauração aplicada"
     end if
     t = CreateObject("roSGNode", "Timer")

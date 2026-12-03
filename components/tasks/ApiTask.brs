@@ -16,6 +16,7 @@ sub ExecRequest()
         if m.lastCode = 200 and type(j) = "roAssociativeArray" and type(j.playlists) = "roArray"
             res.ok = true
             res.data = j.playlists
+            SavePanelFlags(j)
         else if type(j) = "roAssociativeArray" and j.error <> invalid
             res.error = S(j.error)
         else
@@ -233,3 +234,22 @@ function SliceArr(a as Object, start as Integer, count as Integer) as Object
     end for
     return out
 end function
+
+' Bloqueios definidos no painel do site: conteúdo adulto (aparelho) e categorias de canais (por lista)
+sub SavePanelFlags(j as Object)
+    adult = "0"
+    if j.bloqueioAdulto = true then adult = "1"
+    if GetPref("panel_adult", "0") <> adult then SetPref("panel_adult", adult)
+    mp = {}
+    for each p in j.playlists
+        if type(p.bloqueios) = "roArray" and p.bloqueios.Count() > 0
+            ids = []
+            for each b in p.bloqueios
+                ids.Push(S(b))
+            end for
+            mp[S(p.id)] = ids.Join(",")
+        end if
+    end for
+    txt = FormatJson(mp)
+    if GetPref("catblock", "{}") <> txt then SetPref("catblock", txt)
+end sub

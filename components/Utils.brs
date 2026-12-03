@@ -217,9 +217,11 @@ function BuildNodesRange(list as Object, kind as String, start as Integer, count
     if kind = "live" or kind = "m3u" then bad = ChFailMap()
     seenSet = {}
     resMap = {}
+    titleMap = {}
     if kind = "vod"
         seenSet = WatchedSet()
         resMap = LoadResumeMap()
+        titleMap = LoadTitlePosMap()
     end if
     i = start
     last = start + count - 1
@@ -236,11 +238,13 @@ function BuildNodesRange(list as Object, kind as String, start as Integer, count
         if news.Count() > 0 and news[f[5]] <> invalid then flags = flags + ",new"
         bpos = 0 : bdur = 0
         if kind = "vod" and f[2] <> ""
-            if seenSet.Count() > 0 and seenSet[WatchedKey(f[2])] = true then flags = flags + ",seen"
-            if resMap.Count() > 0
-                e = resMap[ResumeKey(f[2])]
-                if type(e) = "roArray" and e.Count() > 2 then bpos = e[0] : bdur = e[2]
-            end if
+            tk = ""
+            if titleMap.Count() > 0 or seenSet.Count() > 0 then tk = TitleKeyVod(f[0])
+            if seenSet.Count() > 0 and IsWatched(seenSet, f[2], tk) then flags = flags + ",seen"
+            e = invalid
+            if resMap.Count() > 0 then e = resMap[ResumeKey(f[2])]
+            if e = invalid and titleMap.Count() > 0 then e = titleMap[Left(ResumeKey(tk), 12)]
+            if type(e) = "roArray" and e.Count() > 2 then bpos = e[0] : bdur = e[2]
         end if
         if bad.Count() > 0
             bk = f[5]
@@ -379,7 +383,7 @@ end sub
 ' ---------- Backup na conta da TV (site) ----------
 ' Chaves que são deste aparelho e não vão para o backup
 function BackupSkip() as Object
-    return { last: true, last_data: true, pref_opening: true, pref_build: true }
+    return { last: true, last_data: true, pref_opening: true, pref_build: true, pref_panel_adult: true, pref_catblock: true }
 end function
 
 function RegistryDump() as Object
@@ -508,13 +512,9 @@ function FavKey(kind as String) as String
     return "fav_" + id + "_" + kind
 end function
 
+' Favoritos valem para todas as listas (g_fav_<seção>): os de outra lista aparecem quando o título existe na aberta
 function LoadFavs(kind as String) as Object
-    sec = CreateObject("roRegistrySection", "nexotv")
-    k = FavKey(kind)
-    if not sec.Exists(k) then return []
-    j = ParseJson(sec.Read(k))
-    if type(j) = "roArray" then return j
-    return []
+    return ResolveList("fav_" + kind, kind)
 end function
 
 function FavIdOf(compact as String) as String
@@ -534,22 +534,21 @@ end function
 
 ' Retorna o novo estado (true = favoritado). Máximo 40 por seção (o mais antigo sai).
 function ToggleFav(kind as String, compact as String) as Boolean
-    favs = LoadFavs(kind)
+    cur = ListId()
     id = FavIdOf(compact)
+    t = NormT(TitleOf(compact))
     out = []
     removed = false
-    for each it in favs
-        if FavIdOf(it) = id then removed = true else out.Push(it)
+    for each e in LoadGList("fav_" + kind)
+        if (e[0] = cur and FavIdOf(e[1]) = id) or NormT(TitleOf(e[1])) = t then removed = true else out.Push(e)
     end for
     if not removed
-        out.Push(compact)
+        out.Push([cur, compact])
         while out.Count() > 40
             out.Shift()
         end while
     end if
-    sec = CreateObject("roRegistrySection", "nexotv")
-    sec.Write(FavKey(kind), FormatJson(out))
-    sec.Flush()
+    SaveGList("fav_" + kind, out)
     return not removed
 end function
 
@@ -571,14 +570,64 @@ function LoadResumeMap() as Object
 end function
 
 ' { pos, dur } da última vez (dur = 0 se não souber)
-function LoadResumeInfo(url as String) as Object
+' tk = chave do título (TitleKey): se esta lista ainda não tem posição, usa a de outra lista
+function LoadResumeInfo(url as String, tk = "" as String) as Object
     e = LoadResumeMap()[ResumeKey(url)]
     if type(e) = "roArray" and e.Count() > 0
         d = 0
         if e.Count() > 2 then d = e[2]
         return { pos: e[0], dur: d }
     end if
+    if tk <> ""
+        e = LoadTitlePosMap()[Left(ResumeKey(tk), 12)]
+        if type(e) = "roArray" and e.Count() > 2 then return { pos: e[0], dur: e[2] }
+    end if
     return { pos: 0, dur: 0 }
+end function
+
+' Chave do progresso que vale em qualquer lista: f|filme  ou  e|série|temporada|episódio
+function TitleKeyVod(title as String) as String
+    return "f|" + NormT(title)
+end function
+
+function TitleKeyEp(series as String, season as String, ep as String) as String
+    return "e|" + NormT(series) + "|" + season + "|" + ep
+end function
+
+function LoadTitlePosMap() as Object
+    sec = CreateObject("roRegistrySection", "nexotv")
+    if not sec.Exists("g_pos") then return {}
+    j = ParseJson(sec.Read("g_pos"))
+    if type(j) = "roAssociativeArray" then return j
+    return {}
+end function
+
+sub SaveTitlePos(tk as String, position as Integer, duration as Integer)
+    if tk = "" then return
+    mp = LoadTitlePosMap()
+    k = Left(ResumeKey(tk), 12)
+    if position < 30 or (duration > 0 and duration - position < 90)
+        if mp[k] = invalid then return
+        mp.Delete(k)
+    else
+        mp[k] = [position, CreateObject("roDateTime").AsSeconds(), duration]
+    end if
+    while mp.Count() > 40
+        oldK = "" : oldT = 2147483647
+        for each kk in mp
+            if mp[kk][1] < oldT then oldT = mp[kk][1] : oldK = kk
+        end for
+        mp.Delete(oldK)
+    end while
+    sec = CreateObject("roRegistrySection", "nexotv")
+    sec.Write("g_pos", FormatJson(mp))
+    sec.Flush()
+end sub
+
+' Visto nesta lista (url) ou em outra (título)
+function IsWatched(seen as Object, url as String, tk = "" as String) as Boolean
+    if seen[WatchedKey(url)] = true then return true
+    return tk <> "" and seen[WatchedKey("t|" + tk)] = true
 end function
 
 ' ---------- Episódios assistidos (chaves curtas, mais recentes no fim) ----------
@@ -594,23 +643,24 @@ function WatchedSet() as Object
     return out
 end function
 
-sub MarkWatched(url as String)
+sub MarkWatched(url as String, tk = "" as String)
     k = WatchedKey(url)
+    k2 = ""
+    if tk <> "" then k2 = WatchedKey("t|" + tk)
     parts = []
     for each x in GetPref("watched", "").Split(",")
-        if x <> "" and x <> k then parts.Push(x)
+        if x <> "" and x <> k and x <> k2 then parts.Push(x)
     end for
     parts.Push(k)
+    if k2 <> "" then parts.Push(k2)
     while parts.Count() > 250
         parts.Shift()
     end while
     SetPref("watched", parts.Join(","))
 end sub
 
-function LoadResume(url as String) as Integer
-    e = LoadResumeMap()[ResumeKey(url)]
-    if type(e) = "roArray" and e.Count() > 0 then return e[0]
-    return 0
+function LoadResume(url as String, tk = "" as String) as Integer
+    return LoadResumeInfo(url, tk).pos
 end function
 
 sub SaveResume(url as String, position as Integer, duration as Integer)
@@ -668,7 +718,7 @@ end sub
 sub ClearFavs()
     sec = CreateObject("roRegistrySection", "nexotv")
     for each kind in ["live", "vod", "series", "m3u"]
-        sec.Delete(FavKey(kind))
+        sec.Delete("g_fav_" + kind)
     end for
     sec.Flush()
 end sub
@@ -676,8 +726,10 @@ end sub
 sub ClearResume()
     sec = CreateObject("roRegistrySection", "nexotv")
     sec.Delete("resume")
+    sec.Delete("g_pos")
+    sec.Delete("g_recent")
     for each kind in ["live", "vod", "series", "m3u"]
-        sec.Delete(CwKey(kind))
+        sec.Delete("g_cw_" + kind)
     end for
     sec.Flush()
 end sub
@@ -692,11 +744,39 @@ function IsAdultName(name as String) as Boolean
 end function
 
 function ParentalHide() as Boolean
+    if PanelAdult() then return true
     return GetPref("adult_hide", "0") = "1"
 end function
 
 function ParentalPin() as Boolean
+    if PanelAdult() then return false
     return GetPref("adult_pin", "0") = "1"
+end function
+
+' Bloqueio de conteúdo adulto ligado no painel do site (some tudo e as opções)
+function PanelAdult() as Boolean
+    return GetPref("panel_adult", "0") = "1"
+end function
+
+' Categorias de canais bloqueadas no painel para a lista aberta (ids)
+function BlockedCats() as Object
+    out = {}
+    c = m.global.creds
+    if c = invalid or c.id = invalid then return out
+    j = ParseJson(GetPref("catblock", "{}"))
+    if type(j) <> "roAssociativeArray" then return out
+    v = j[S(c.id)]
+    if v = invalid then return out
+    for each x in S(v).Split(",")
+        if x <> "" then out[x] = true
+    end for
+    return out
+end function
+
+' O usuário já criou um PIN? (quem ligou proteção antes desta versão usa o antigo 0000)
+function HasPin() as Boolean
+    if GetPref("pin", "") <> "" then return true
+    return GetPref("adult_hide", "0") = "1" or GetPref("adult_pin", "0") = "1"
 end function
 
 ' ---------- EPG ----------
@@ -717,73 +797,258 @@ function HourText(secs as Integer) as String
 end function
 
 ' ---------- Continuar assistindo (nunca recebe conteúdo adulto) ----------
-function CwKey(kind as String) as String
-    id = "0"
-    c = m.global.creds
-    if c <> invalid and c.id <> invalid then id = S(c.id)
-    return "cw_" + id + "_" + kind
-end function
-
+' Vale para todas as listas (g_cw_<seção>), como os favoritos
 function LoadCw(kind as String) as Object
-    sec = CreateObject("roRegistrySection", "nexotv")
-    k = CwKey(kind)
-    if not sec.Exists(k) then return []
-    j = ParseJson(sec.Read(k))
-    if type(j) = "roArray" then return j
-    return []
+    return ResolveList("cw_" + kind, kind)
 end function
 
-sub SaveCwList(kind as String, list as Object)
-    sec = CreateObject("roRegistrySection", "nexotv")
-    sec.Write(CwKey(kind), FormatJson(list))
-    sec.Flush()
-end sub
-
-' ---------- Recentes da Home (canais, filmes e episódios juntos) ----------
+' ---------- Recentes da Home (canais, filmes e episódios juntos, de todas as listas) ----------
 function LoadRecent() as Object
     sec = CreateObject("roRegistrySection", "nexotv")
-    k = FavKey("recent")
-    if sec.Exists(k)
-        j = ParseJson(sec.Read(k))
+    if sec.Exists("g_recent")
+        j = ParseJson(sec.Read("g_recent"))
         if type(j) = "roArray" then return j
     end if
     return []
 end function
 
-' r = { k: live|vod|series, c: compacto, t: título, img, u: url do vídeo, e: "S1 · E4" }
+' r = { k: live|vod|series, c: compacto, t: título, img, u: url do vídeo, e: "T1 · E4", tk: chave do progresso }
 sub PushRecent(r as Object)
-    if r.c = invalid or r.c = "" or IsAdultName(r.c) then return
-    id = r.k + "|" + FavIdOf(r.c)
+    if r.c = invalid or r.c = "" or IsAdultName(r.c) or IsAdultName(S(r.t)) then return
+    r.l = ListId()
+    id = r.k + "|" + NormT(S(r.t))
     out = [r]
     for each x in LoadRecent()
-        if x.k + "|" + FavIdOf(x.c) <> id and out.Count() < 12 then out.Push(x)
+        if x.k + "|" + NormT(S(x.t)) <> id and out.Count() < 12 then out.Push(x)
     end for
     sec = CreateObject("roRegistrySection", "nexotv")
-    sec.Write(FavKey("recent"), FormatJson(out))
+    sec.Write("g_recent", FormatJson(out))
     sec.Flush()
 end sub
+
+sub RemoveRecent(k as String, title as String)
+    id = k + "|" + NormT(title)
+    out = []
+    for each x in LoadRecent()
+        if x.k + "|" + NormT(S(x.t)) <> id then out.Push(x)
+    end for
+    sec = CreateObject("roRegistrySection", "nexotv")
+    sec.Write("g_recent", FormatJson(out))
+    sec.Flush()
+end sub
+
+' Recentes prontos para a lista aberta: { ok: [...], miss: [...] } (miss = não existe nesta lista)
+function ResolvedRecent() as Object
+    cur = ListId()
+    rm = LoadResMap()
+    ok = [] : miss = []
+    for each r in LoadRecent()
+        if S(r.l) = cur or r.l = invalid
+            ok.Push(r)
+        else
+            v = rm[r.k + "|" + NormT(S(r.t))]
+            if v <> invalid and v <> ""
+                r2 = {}
+                r2.Append(r)
+                r2.c = v
+                r2.l = cur
+                f = v.Split(Chr(1))
+                if r.k = "vod" and f.Count() > 2 then r2.u = f[2]
+                if S(r2.img) = "" and f.Count() > 1 then r2.img = f[1]
+                ok.Push(r2)
+            else if v <> invalid
+                miss.Push(r)
+            end if
+        end if
+    end for
+    return { ok: ok, miss: miss }
+end function
 
 ' Coloca no topo (mais recente primeiro); máximo 20
 sub PushCw(kind as String, compact as String)
     if compact = "" or IsAdultName(compact) then return
-    id = FavIdOf(compact)
-    out = [compact]
-    for each it in LoadCw(kind)
-        if FavIdOf(it) <> id and out.Count() < 20 then out.Push(it)
+    t = NormT(TitleOf(compact))
+    out = [[ListId(), compact]]
+    for each e in LoadGList("cw_" + kind)
+        if NormT(TitleOf(e[1])) <> t and out.Count() < 20 then out.Push(e)
     end for
-    SaveCwList(kind, out)
+    SaveGList("cw_" + kind, out)
 end sub
 
 sub RemoveCw(kind as String, compact as String)
-    id = FavIdOf(compact)
+    t = NormT(TitleOf(compact))
     out = []
-    for each it in LoadCw(kind)
-        if FavIdOf(it) <> id then out.Push(it)
+    for each e in LoadGList("cw_" + kind)
+        if NormT(TitleOf(e[1])) <> t then out.Push(e)
     end for
-    SaveCwList(kind, out)
+    SaveGList("cw_" + kind, out)
 end sub
 
-' PIN do controle parental (padrão 0000)
+' ---------- Listas globais (valem para todas as listas IPTV) ----------
+function ListId() as String
+    c = m.global.creds
+    if c = invalid or c.id = invalid then return "0"
+    return S(c.id)
+end function
+
+function TitleOf(compact as String) as String
+    i = Instr(1, compact, Chr(1))
+    if i = 0 then return compact
+    return Left(compact, i - 1)
+end function
+
+' Título normalizado (sem acento, pontuação, "(2020)", "[4K]"): acha o mesmo filme/série em outra lista
+function NormT(t as String) as String
+    if m.ntRx = invalid
+        m.ntRx = {
+            par: CreateObject("roRegex", "\([^)]*\)|\[[^\]]*\]", ""),
+            na: CreateObject("roRegex", "[^\x00-\x7F]", ""),
+            a: CreateObject("roRegex", "[áàâãäÁÀÂÃÄ]", ""), e: CreateObject("roRegex", "[éèêëÉÈÊË]", ""),
+            i: CreateObject("roRegex", "[íìîïÍÌÎÏ]", ""), o: CreateObject("roRegex", "[óòôõöÓÒÔÕÖ]", ""),
+            u: CreateObject("roRegex", "[úùûüÚÙÛÜ]", ""), c: CreateObject("roRegex", "[çÇ]", ""), n: CreateObject("roRegex", "[ñÑ]", ""),
+            sp: CreateObject("roRegex", "[^a-z0-9]+", "")
+        }
+    end if
+    r = m.ntRx
+    x = LCase(t)
+    if Instr(1, x, "(") > 0 or Instr(1, x, "[") > 0 then x = r.par.ReplaceAll(x, " ")
+    if r.na.IsMatch(x)
+        for each k in ["a", "e", "i", "o", "u", "c", "n"]
+            x = r[k].ReplaceAll(x, k)
+        end for
+    end if
+    return r.sp.ReplaceAll(x, " ").Trim()
+end function
+
+' [[idDaLista, compacto], ...]
+function LoadGList(name as String) as Object
+    sec = CreateObject("roRegistrySection", "nexotv")
+    if not sec.Exists("g_" + name) then return []
+    j = ParseJson(sec.Read("g_" + name))
+    if type(j) <> "roArray" then return []
+    out = []
+    for each e in j
+        if type(e) = "roArray" and e.Count() = 2 then out.Push(e)
+    end for
+    return out
+end function
+
+sub SaveGList(name as String, list as Object)
+    sec = CreateObject("roRegistrySection", "nexotv")
+    sec.Write("g_" + name, FormatJson(list))
+    sec.Flush()
+end sub
+
+' Títulos de outras listas achados na lista aberta (ResolveTask): "seção|título" -> compacto ("" = não tem)
+function LoadResMap() as Object
+    ver = 0
+    if m.global.hasField("resVer") then ver = m.global.resVer
+    id = ListId()
+    if m.resMap <> invalid and m.resMapVer = ver and m.resMapId = id then return m.resMap
+    j = HomeData("res", "tmp:/res_" + id + ".json")
+    m.resMap = j : m.resMapVer = ver : m.resMapId = id
+    return j
+end function
+
+' Resultado do HomeTask da lista aberta (memória; se o app acabou de abrir, o arquivo da última vez)
+function HomeData(key as String, path as String) as Object
+    hd = m.global.homeData
+    if type(hd) = "roAssociativeArray" and S(hd.id) = ListId() and hd[key] <> invalid then return hd[key]
+    j = ParseJson(ReadAsciiFile(path))
+    if type(j) = "roAssociativeArray" then return j
+    return {}
+end function
+
+' Itens desta lista + os de outras listas que existem nela (sem repetir)
+function ResolveList(name as String, kind as String) as Object
+    cur = ListId()
+    rm = LoadResMap()
+    out = []
+    seen = {}
+    for each e in LoadGList(name)
+        c = invalid
+        if e[0] = cur
+            c = e[1]
+        else
+            v = rm[kind + "|" + NormT(TitleOf(e[1]))]
+            if v <> invalid and v <> "" then c = v
+        end if
+        if c <> invalid
+            id = FavIdOf(c)
+            if seen[id] <> true
+                seen[id] = true
+                out.Push(c)
+            end if
+        end if
+    end for
+    return out
+end function
+
+' Favoritos de outras listas que não existem na aberta
+function MissingIn(name as String, kind as String) as Object
+    cur = ListId()
+    rm = LoadResMap()
+    out = []
+    for each e in LoadGList(name)
+        if e[0] <> cur and rm[kind + "|" + NormT(TitleOf(e[1]))] = "" then out.Push(e[1])
+    end for
+    return out
+end function
+
+' Uma vez (e depois de restaurar backup antigo): junta favoritos/continuar/recentes de cada lista nas listas globais
+sub MigrateGlobal()
+    sec = CreateObject("roRegistrySection", "nexotv")
+    keys = sec.GetKeyList()
+    changed = false
+    for each k in keys
+        p = k.Split("_")
+        if p.Count() = 3 and (p[0] = "fav" or p[0] = "cw")
+            kind = p[2]
+            j = ParseJson(sec.Read(k))
+            if kind = "recent" and p[0] = "fav"
+                cur = LoadRecent()
+                if type(j) = "roArray"
+                    for each r in j
+                        if type(r) = "roAssociativeArray" and cur.Count() < 12
+                            r.l = p[1]
+                            cur.Push(r)
+                        end if
+                    end for
+                end if
+                sec.Write("g_recent", FormatJson(cur))
+                sec.Delete(k)
+                changed = true
+            else if kind = "live" or kind = "vod" or kind = "series" or kind = "m3u"
+                name = p[0] + "_" + kind
+                g = LoadGList(name)
+                have = {}
+                for each e in g
+                    have[NormT(TitleOf(e[1]))] = true
+                end for
+                if type(j) = "roArray"
+                    for each c in j
+                        t = NormT(TitleOf(S(c)))
+                        if have[t] <> true
+                            have[t] = true
+                            g.Push([p[1], S(c)])
+                        end if
+                    end for
+                end if
+                max = 40
+                if p[0] = "cw" then max = 20
+                while g.Count() > max
+                    if p[0] = "cw" then g.Pop() else g.Shift()
+                end while
+                SaveGList(name, g)
+                sec.Delete(k)
+                changed = true
+            end if
+        end if
+    end for
+    if changed then sec.Flush()
+end sub
+
+' PIN do controle parental (quem nunca criou um usa o antigo 0000)
 function ParentalPinCode() as String
     return GetPref("pin", "0000")
 end function

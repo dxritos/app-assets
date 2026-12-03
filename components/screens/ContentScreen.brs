@@ -125,10 +125,11 @@ sub OnActive()
                 if it <> invalid then SetFlag(it, "fav", FavSet(m.kind)[FavIdOf(it.description)] = true)
                 if it <> invalid and m.kind = "series" then SetFlag(it, "new", LoadEpNew()[it.id] <> invalid)
                 if it <> invalid and m.kind = "vod" and it.url <> ""
-                    ri = LoadResumeInfo(it.url)
+                    tk = TitleKeyVod(it.title)
+                    ri = LoadResumeInfo(it.url, tk)
                     it.Length = ri.dur
                     it.BookmarkPosition = ri.pos
-                    SetFlag(it, "seen", WatchedSet()[WatchedKey(it.url)] = true)
+                    SetFlag(it, "seen", IsWatched(WatchedSet(), it.url, tk))
                 end if
             end if
         end if
@@ -186,6 +187,10 @@ sub OnGroups()
     m.catFilter = ""
     m.totalItems = 0
     hide = ParentalHide()
+    ' categorias bloqueadas no painel (canais) somem de tudo: lista, "Todos" e busca
+    blocked = {}
+    if m.isLive then blocked = BlockedCats()
+    m.hiddenCats = {}
     gi = -1
     for each g in groups.getChildren(-1, 0)
         gi = gi + 1
@@ -194,8 +199,9 @@ sub OnGroups()
             m.adultIdx.Push(gi)
             m.adultKeys[g.id] = true
         end if
-        if adult and hide
+        if (adult and hide) or blocked[g.id] = true
             m.excluded.Push(gi)
+            m.hiddenCats[g.id] = true
         else
             m.allCats.Push({ t: g.title, d: g.description, gi: gi, adult: adult })
             m.totalItems = m.totalItems + g.description.ToInt()
@@ -268,6 +274,17 @@ sub PlayPending()
     PlayChannel(lst, idx)
     EnterFullscreen()
 end sub
+
+' Tira itens de categorias escondidas (adulto oculto / bloqueadas no painel)
+function Visible(list as Object) as Object
+    if m.hiddenCats = invalid or m.hiddenCats.Count() = 0 then return list
+    out = []
+    for each it in list
+        f = it.Split(Chr(1))
+        if not (f.Count() > 6 and m.hiddenCats[f[6]] = true) then out.Push(it)
+    end for
+    return out
+end function
 
 sub UpdateCatInfo()
     total = m.allCats.Count()
@@ -417,9 +434,9 @@ sub SelectCategory(i as Integer)
     m.top.findNode("count").text = ""
     m.seq = m.seq + 1
     if i = 2
-        SetItems(BuildNodesFrom(LoadFavs(m.kind), m.kind), "Nenhum favorito ainda." + Chr(10) + "Aperte a tecla de asterisco (*) em um item para favoritar.")
+        SetItems(BuildNodesFrom(Visible(LoadFavs(m.kind)), m.kind), "Nenhum favorito ainda." + Chr(10) + "Aperte a tecla de asterisco (*) em um item para favoritar.")
     else if i = 3
-        SetItems(BuildNodesFrom(LoadCw(m.kind), m.kind), "Nada por aqui ainda." + Chr(10) + "O que você assistir aparece aqui.")
+        SetItems(BuildNodesFrom(Visible(LoadCw(m.kind)), m.kind), "Nada por aqui ainda." + Chr(10) + "O que você assistir aparece aqui.")
     else if i = 1
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando " + LCase(AllLabel()) + "...", true)
@@ -493,6 +510,7 @@ sub OnPrefetchStatus()
 end sub
 
 sub OnPrefetchDone()
+    m.global.resolveNow = true
     m.prefetchDone = true
     if m.pendingReq <> invalid
         req = m.pendingReq

@@ -46,7 +46,7 @@ Sem TV por perto? `cd tools/simulador && npm install && npm start` → http://lo
 - **Busca** na seção inteira ou só na categoria (barra no topo)
 - **TV ao vivo**: lista + miniplayer; OK de novo (ou OK no miniplayer) = tela cheia; ▲▼ troca canal
 - **Filmes**: tela de detalhes (sinopse, elenco, nota) + continuar de onde parou
-- **Player**: barra de progresso, ±10 s (◀▶) / ±30 s (⏪⏩), pausar, do início, legendas, áudio/dublagem, próximo episódio automático
+- **Player**: barra de progresso, ±10 s (◀▶) / ±30 s (⏪⏩), pausar, do início, próximo episódio automático
 
 ## Controles
 - Tela inicial: ▲ ▼ escolhe lista · OK abre

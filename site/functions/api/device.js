@@ -46,5 +46,7 @@ export async function onRequestGet({ request, env }) {
     const { results } = await d.prepare(`SELECT sig, tipo, cat_id, cat FROM cat_block WHERE sig IN (${sigs.map(() => '?').join(',')})`).bind(...sigs).all();
     categoriasBloqueadas = results;
   }
-  return json({ mac, playlists: pls, bloqueioAdulto: !!f?.adult_block, categoriasBloqueadas });
+  // a TV recebe junto de cada lista os ids das categorias de canais bloqueadas nela
+  const playlists = pls.map((p) => ({ ...p, bloqueios: categoriasBloqueadas.filter((b) => b.sig === assinaturaLista(p) && b.tipo === 'live').map((b) => String(b.cat_id)) }));
+  return json({ mac, playlists, bloqueioAdulto: !!f?.adult_block, categoriasBloqueadas });
 }
