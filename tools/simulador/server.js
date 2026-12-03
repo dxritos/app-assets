@@ -211,7 +211,7 @@ const server = http.createServer(async (req, res) => {
     // DEMO_BLOCK=1: simula bloqueios do painel (adulto no aparelho + categoria "Esportes" na lista 1)
     const blk = !!process.env.DEMO_BLOCK;
     return json(res, { mac: '00:00:00:00:00:00', bloqueioAdulto: blk, playlists: [
-      { id: 1, name: 'Demo Xtream (canais, filmes e séries)', type: 'xtream', url: '', dns: `${ORIGIN}/demo/xt`, user: 'demo', pass: 'demo', updatedAt: 0, bloqueios: blk ? ['2'] : [] },
+      { id: 1, name: 'Demo Xtream (canais, filmes e séries)', type: 'xtream', url: '', dns: `${ORIGIN}/demo/xt`, user: 'demo', pass: 'demo', updatedAt: 0, bloqueios: blk ? ['2'] : [], ocultos: (process.env.DEMO_HIDE || '').split(',').filter(Boolean) },
       { id: 4, name: 'Demo Xtream 2 (parte dos títulos)', type: 'xtream', url: '', dns: `${ORIGIN}/demo/xt`, user: 'demo2', pass: 'demo', updatedAt: 0 },
       { id: 2, name: 'Demo lista M3U', type: 'm3u', url: `${ORIGIN}/demo/lista.m3u`, dns: '', user: '', pass: '', updatedAt: 0 },
       { id: 3, name: 'Demo M3U via get.php (vira Xtream)', type: 'm3u', url: `${ORIGIN}/demo/xt/get.php?username=demo&password=demo&type=m3u_plus`, dns: '', user: '', pass: '', updatedAt: 0 },

@@ -1,7 +1,8 @@
 // Conversa com o site do NexoTV (mesmo servidor da TV e do painel).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { aparelho, avisarPrefs, type Lista } from './armazem';
-import { gravarBloqueios } from './bloqueios';
+import { gravarBloqueios, gravarOcultos } from './bloqueios';
+import { esquecerCompletos } from './xtream';
 
 export const SITE = 'https://nexotv.farias.app.br';
 
@@ -28,6 +29,8 @@ export async function buscarListas(): Promise<Lista[]> {
   if ((await AsyncStorage.getItem('bloqueio_adulto')) !== novo) { await AsyncStorage.setItem('bloqueio_adulto', novo); mudou = true; }
   // categorias bloqueadas no painel
   if (await gravarBloqueios(j.categoriasBloqueadas || [])) mudou = true;
+  // canais ocultados no painel (fora do ar)
+  if (await gravarOcultos(j.playlists || [])) { mudou = true; esquecerCompletos(); }
   if (mudou) avisarPrefs();
   return j.playlists || [];
 }

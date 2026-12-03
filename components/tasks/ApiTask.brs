@@ -261,4 +261,20 @@ sub SavePanelFlags(j as Object)
     end for
     txt = FormatJson(mp)
     if GetPref("catblock", "{}") <> txt then SetPref("catblock", txt)
+    ' canais ocultados no painel (fora do ar): podem ser muitos, então vão para arquivo (não cabem no registro)
+    oc = {}
+    for each p in j.playlists
+        if type(p.ocultos) = "roArray" and p.ocultos.Count() > 0
+            ids = []
+            for each x in p.ocultos
+                ids.Push(S(x))
+            end for
+            oc[S(p.id)] = ids
+        end if
+    end for
+    otxt = FormatJson(oc)
+    if ReadAsciiFile(OCULTOS_PATH()) <> otxt
+        DeleteFile(OCULTOS_PATH())
+        WriteAsciiFile(OCULTOS_PATH(), otxt)
+    end if
 end sub

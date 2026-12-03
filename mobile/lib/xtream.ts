@@ -1,6 +1,6 @@
 // Catálogo da lista: API Xtream direto do celular (sem passar pelo site). M3U simples vira "ao vivo".
 import { cache, type Item, type Lista, type Tipo } from './armazem';
-import { bloqueadasDa } from './bloqueios';
+import { bloqueadasDa, ocultosDa } from './bloqueios';
 
 export type Conta = { base: string; user: string; pass: string } | null;
 export type Categoria = { id: string; nome: string };
@@ -85,6 +85,15 @@ export const chaveItens = (l: Lista, tipo: Tipo) => `${l.id}_itens_${tipo}`;
 
 /** catálogo inteiro da seção (pesado em listas grandes: milhares de títulos) */
 export async function itens(l: Lista, tipo: Tipo): Promise<Item[]> {
+  return semOcultos(l, tipo, await itensTodos(l, tipo));
+}
+// tira os canais ocultados no painel
+async function semOcultos(l: Lista, tipo: Tipo, lista: Item[]) {
+  if (tipo !== 'live') return lista;
+  const oc = await ocultosDa(l);
+  return oc.size ? lista.filter((x) => !oc.has(String(x.id))) : lista;
+}
+async function itensTodos(l: Lista, tipo: Tipo): Promise<Item[]> {
   const c = contaDa(l);
   if (!c) return tipo === 'live' ? (await m3u(l)).itens : [];
   return cache(chaveItens(l, tipo), 6, async () => {
@@ -97,10 +106,10 @@ export async function itens(l: Lista, tipo: Tipo): Promise<Item[]> {
 export async function itensDaCategoria(l: Lista, tipo: Tipo, cat: string): Promise<Item[]> {
   const c = contaDa(l);
   if (!c) return (await itens(l, tipo)).filter((x) => x.cat === cat); // M3U: lista única
-  return cache(`${chaveItens(l, tipo)}_c${cat}`, 6, async () => {
+  return semOcultos(l, tipo, await cache(`${chaveItens(l, tipo)}_c${cat}`, 6, async () => {
     const j = await json(api(c, ACAO_ITENS[tipo]) + `&category_id=${encodeURIComponent(cat)}`, 45000);
     return (Array.isArray(j) ? j : []).map(paraItem(tipo)).map((x) => ({ ...x, cat: x.cat || cat }));
-  });
+  }));
 }
 
 // Catálogo completo montado categoria por categoria, com pausa entre elas: nunca processa um bloco

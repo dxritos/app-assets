@@ -773,6 +773,39 @@ function BlockedCats() as Object
     return out
 end function
 
+function OCULTOS_PATH() as String
+    return "cachefs:/nexo_ocultos.json"
+end function
+
+' Canais ocultados no painel para a lista aberta: id do canal (Xtream) ou link (M3U) -> true
+function HiddenChans() as Object
+    out = {}
+    c = m.global.creds
+    if c = invalid or c.id = invalid then return out
+    j = ParseJson(ReadAsciiFile(OCULTOS_PATH()))
+    if type(j) <> "roAssociativeArray" then return out
+    v = j[S(c.id)]
+    if type(v) <> "roArray" then return out
+    for each x in v
+        out[S(x)] = true
+    end for
+    return out
+end function
+
+' Tira da lista (itens compactos) os canais ocultados no painel
+function WithoutHiddenChans(list as Object, oc as Object) as Object
+    if oc = invalid or oc.Count() = 0 or list = invalid then return list
+    out = []
+    for each it in list
+        f = it.Split(Chr(1))
+        hid = false
+        if f.Count() > 5 and f[5] <> "" then hid = (oc[f[5]] = true)
+        if not hid and f.Count() > 2 then hid = (oc[f[2]] = true)
+        if not hid then out.Push(it)
+    end for
+    return out
+end function
+
 ' O usuário já criou um PIN? (quem ligou proteção antes desta versão usa o antigo 0000)
 function HasPin() as Boolean
     if GetPref("pin", "") <> "" then return true

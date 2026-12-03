@@ -65,6 +65,10 @@ sub HandleList(req as Object)
                 else
                     list = CategoryItems(req.index)
                 end if
+                if list <> invalid and (m.kind = "live" or m.kind = "m3u")
+                    if m.ocultos = invalid then m.ocultos = HiddenChans()
+                    list = WithoutHiddenChans(list, m.ocultos)
+                end if
                 if list <> invalid and S(req.sort) <> "" then list = SortList(list, S(req.sort))
                 if list = invalid
                     m.top.response = { seq: req.seq, ok: false, error: "Falha ao carregar. Tente novamente." }

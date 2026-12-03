@@ -277,6 +277,10 @@ end sub
 
 ' Tira itens de categorias escondidas (adulto oculto / bloqueadas no painel)
 function Visible(list as Object) as Object
+    if m.isLive
+        if m.ocultos = invalid then m.ocultos = HiddenChans()
+        list = WithoutHiddenChans(list, m.ocultos)
+    end if
     if m.hiddenCats = invalid or m.hiddenCats.Count() = 0 then return list
     out = []
     for each it in list
