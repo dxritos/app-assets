@@ -516,8 +516,14 @@ function canaisFiltrados() {
 }
 function resultadoCh(c) {
   const t = ch.testes[c.id];
+  if (!t && ch.recusas && ch.recusas[c.id]) return `<span class="badge warn">Não deu para testar</span><span class="sub">${esc(ch.recusas[c.id])}</span>`;
   if (!t) return '<span class="muted">—</span>';
   return `<span class="badge ${t.ok ? 'ok' : 'bad'}">${t.ok ? 'No ar' : 'Fora do ar'}</span><span class="sub">${t.ok && t.ms ? t.ms + ' ms · ' : ''}${esc(t.detalhe || '')} · ${ago(t.at)}</span>`;
+}
+function chAviso(t) {
+  let el = $('#ch-aviso');
+  if (!el) { el = document.createElement('p'); el.id = 'ch-aviso'; el.className = 'ch-aviso'; $('#ch-list').before(el); }
+  el.textContent = t || ''; el.hidden = !t;
 }
 function desenharCanais() {
   const tot = ch.canais.length, ok = ch.canais.filter((c) => estadoCh(c) === 'ok').length, fora = ch.canais.filter((c) => estadoCh(c) === 'fora').length;
@@ -564,7 +570,7 @@ async function testarUm(c) {
   try {
     const r = await api('POST', null, { action: 'chantest', pid: ch.pid, chave: c.id });
     if (r.estado === 'ok' || r.estado === 'fora') ch.testes[c.id] = { ok: r.estado === 'ok' ? 1 : 0, ms: r.ms || 0, detalhe: r.detalhe || '', at: Math.round(srvNow()) };
-    else if (tr) { tr.innerHTML = `<span class="badge warn">Não deu para testar</span><span class="sub">${esc(r.detalhe || '')}</span>`; return r; }
+    else { delete ch.testes[c.id]; (ch.recusas = ch.recusas || {})[c.id] = r.detalhe || ''; if (tr) tr.innerHTML = resultadoCh(c); return r; }
   } catch (err) { if (tr) tr.innerHTML = `<span class="sub err-txt">${esc(err.message)}</span>`; return { estado: 'erro' }; }
   if (tr) tr.innerHTML = resultadoCh(c);
   return { estado: 'ok' };
@@ -573,7 +579,7 @@ $('#ch-testar').addEventListener('click', async () => {
   const fila = canaisFiltrados();
   if (!fila.length) return;
   if (fila.length > 50 && !confirm(`Testar ${fila.length} canais? Leva uns ${Math.ceil(fila.length * 3 / 60)} min. Dá para parar a qualquer momento.`)) return;
-  testando = true; parar = false;
+  testando = true; parar = false; chAviso("");
   $('#ch-testar').hidden = true; $('#ch-parar').hidden = false; $('#ch-prog').hidden = false;
   let feitos = 0, semConexao = 0;
   for (const c of fila) {
@@ -583,7 +589,7 @@ $('#ch-testar').addEventListener('click', async () => {
     const r = await testarUm(c);
     feitos++;
     // sem tela livre na conta: para em vez de marcar tudo como fora do ar
-    if (r && r.estado === 'indisponivel') { if (++semConexao >= 3) { aviso('Parei: o servidor da lista recusou os testes. Costuma ser bloqueio do provedor a servidores de site ou todas as telas da conta em uso. Isso não quer dizer que os canais estão fora.', 'err'); break; } }
+    if (r && r.estado === 'indisponivel') { if (++semConexao >= 3) { chAviso('Parei: o servidor da lista recusou os testes (bloqueia pedidos vindos do servidor do site, ou todas as telas estão em uso). Isso não quer dizer que os canais estão fora.'); break; } }
     else semConexao = 0;
   }
   testando = false;

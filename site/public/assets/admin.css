@@ -273,3 +273,5 @@ select.inp { padding-right: 30px; }
   .tbl-log td[data-l="Aparelho"], .tbl-log td[data-l="IP"] { font-size: 12.5px; }
   .tbl-log td[data-l="Origem"] { justify-self: end; }
 }
+.tbl-ch td.res { white-space: normal; min-width: 240px; max-width: 360px; }
+.ch-aviso { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: rgba(255, 197, 51, .1); box-shadow: 0 0 0 1px rgba(255, 197, 51, .3); color: #ffd56b; font-size: 14px; }
