@@ -200,6 +200,12 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true, copied: n });
   }
 
+  if (body.action === 'clearlog') {
+    // apaga o histórico; só guarda as senhas erradas da última hora (o bloqueio contra tentativas depende delas)
+    await d.prepare('DELETE FROM admin_log WHERE ok = 1 OR at <= ?').bind(now() - 3600).run();
+    return json({ ok: true });
+  }
+
   if (body.action === 'logoutall') {
     await destroyAllAdminSessions(env);
     return json({ ok: true }, 200, { 'set-cookie': await destroyAdminSession(env, request) });

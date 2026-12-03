@@ -18,6 +18,7 @@ import { alternarLembrete, useLembretes } from '@/lib/lembretes';
 import { tocar } from '@/lib/fila';
 import { useCatalogo } from '@/lib/useCatalogo';
 import { avisoLimite, urlDe } from '@/lib/xtream';
+import { semAdulto } from '@/lib/semAdulto';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
 export default function AoVivo() {
@@ -49,7 +50,7 @@ export default function AoVivo() {
     foco.current = true;
     if (!lista) return;
     favoritos(lista.id, 'live').then((f) => marcasDaLista(lista, 'g_favs', f, ['live'], (it) => setFavs(new Set(it.map((x) => x.id)))));
-    recentes(lista.id).then((r) => setVistos(r.filter((x) => x.item.tipo === 'live').map((x) => x.item.id)));
+    recentes(lista.id).then((r) => semAdulto(r.filter((x) => x.item.tipo === 'live'), [lista], (x) => ({ item: x.item, titulo: x.titulo, lista: lista.id }))).then((r) => setVistos(r.map((x) => x.item.id)));
     if (sel) { player.replace(urlDe(lista, sel)); player.play(); }
     return () => { foco.current = false; player.pause(); player.replace(null); };
   }, [lista, sel?.id])); // eslint-disable-line react-hooks/exhaustive-deps

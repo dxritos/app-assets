@@ -8,13 +8,14 @@ import { tocar } from '@/lib/fila';
 import { chaveCanal, chaveFilme, chaveSerie, recentesG } from '@/lib/historico';
 import { completoNaMemoria, urlDe } from '@/lib/xtream';
 import { COR } from '@/lib/tema';
+import { semAdulto } from '@/lib/semAdulto';
 
 export default function Continuar() {
-  const { pronto, lista } = useApp();
+  const { pronto, lista, listas } = useApp();
   useEffect(() => {
     if (!pronto) return;
     (async () => {
-      const rec = await recentesG();
+      const rec = await semAdulto(await recentesG(), listas, (x) => ({ item: x.item, titulo: x.titulo, lista: x.origem }));
       const r = rec.find((x) => x.origem === lista?.id) || rec[0];
       if (!r || !lista) return router.replace('/(tabs)');
       if (r.origem !== lista.id) {

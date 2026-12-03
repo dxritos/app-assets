@@ -12,6 +12,7 @@ import { Cartaz } from '@/components/ui';
 import { depois, posicoes, recentes, removerRecente, type Item, type Posicao, type Recente } from '@/lib/armazem';
 import { useDownloads } from '@/lib/downloads';
 import { useVitrine } from '@/lib/vitrine';
+import { semAdulto } from '@/lib/semAdulto';
 import { chaveEp, chaveFilme, migrarHistorico, posicoesG, recentesG, removerRecenteG, type RecenteG } from '@/lib/historico';
 import { marcasDaLista, useDisponiveis } from '@/lib/disponivel';
 import { migrarMarcas } from '@/lib/historico';
@@ -58,15 +59,15 @@ export default function Inicio() {
     status('home', null);
     setTxt(frase());
     if (!lista) return;
-    migrarHistorico(listas).then(() => { recentesG().then(setRec); posicoesG().then(setPosG); });
+    migrarHistorico(listas).then(() => { recentesG().then((r) => semAdulto(r, listas, (x) => ({ item: x.item, titulo: x.titulo, lista: x.origem }))).then(setRec); posicoesG().then(setPosG); });
     posicoes(lista.id).then(setPos);
-    migrarMarcas(listas).then(() => depois(lista.id)).then((d) => marcasDaLista(lista, 'g_depois', d, ['vod', 'series'], setDep));
+    migrarMarcas(listas).then(() => depois(lista.id)).then((d) => marcasDaLista(lista, 'g_depois', d, ['vod', 'series'], (it) => semAdulto(it, listas, (x) => ({ item: x, lista: lista.id })).then(setDep)));
     conta(lista).then((c) => { setCt(c); setCtErro(false); }).catch(() => { setCt(null); setCtErro(true); });
     if (Platform.OS !== 'web') Network.getNetworkStateAsync().then((n) => setOffline(n.isConnected === false || n.isInternetReachable === false)).catch(() => {});
   }, [lista, listas]));
 
   const remover = (r: RecenteG) => {
-    const ir = async () => { if (lista) await removerRecente(lista.id, r); setRec(await removerRecenteG(r.base)); };
+    const ir = async () => { if (lista) await removerRecente(lista.id, r); setRec(await semAdulto(await removerRecenteG(r.base), listas, (x) => ({ item: x.item, titulo: x.titulo, lista: x.origem }))); };
     if (Platform.OS === 'web') return ir();
     Alert.alert('Tirar do "Continuar assistindo"?', r.titulo, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Tirar', style: 'destructive', onPress: ir }]);
   };

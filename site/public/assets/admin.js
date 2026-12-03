@@ -88,7 +88,7 @@ async function openDev(d) {
   $('#n-listas').textContent = d.lists || ''; $('#n-backups').textContent = d.backups || ''; $('#n-diag').textContent = d.errors24 || '';
   abaDlg('geral');
   $('#lbl').value = d.label || ''; $('#kind').value = d.kind || 'tv';
-  $('#adult-wrap').hidden = d.kind !== 'celular'; $('#adult-block').checked = !!d.adult_block;
+  $('#adult-block').checked = !!d.adult_block;
   $('#pending').hidden = !d.pending;
   const others = devices.filter((x) => x.mac !== d.mac);
   const opts = others.map((x) => `<option value="${esc(x.mac)}">${esc(nameOf(x))} — ${x.last_backup ? 'backup ' + ago(x.last_backup) : 'sem backup'}</option>`).join('');
@@ -331,6 +331,11 @@ function browserOf(ua) {
   const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Navegador';
   return os ? `${br} · ${os}` : br;
 }
+$('#clear-log').addEventListener('click', async () => {
+  if (!confirm('Apagar o histórico de acessos ao painel?')) return;
+  await api('POST', null, { action: 'clearlog' }).catch((e) => alert(e.message));
+  loadLog();
+});
 $('#logout-all').addEventListener('click', async () => {
   if (!confirm('Encerrar o acesso ao painel em todos os aparelhos (inclusive este)?')) return;
   await api('POST', null, { action: 'logoutall' }).catch(() => {});
@@ -339,7 +344,7 @@ $('#logout-all').addEventListener('click', async () => {
 
 boot();
 
-// bloqueio de conteúdo adulto (só celular): vale na próxima vez que o app abrir
+// bloqueio de conteúdo adulto (TV e celular): vale na próxima vez que o app abrir
 $('#adult-block').addEventListener('change', async (e) => {
   if (!cur) return;
   const on = e.target.checked;

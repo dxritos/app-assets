@@ -85,7 +85,7 @@ sub OnParams()
             { k: "blue", t: "Guia de programação" },
             { k: "back", t: "Voltar" }
         ]
-        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Canais" }, { k: "ok", t: "Programação" }, { k: "blue", t: "Guia" }, { k: "yellow", t: "Favoritar" }, { k: "green", t: "Info" }]
+        m.top.findNode("osdHints").hints = [{ k: "ud", t: "Canais" }, { k: "lr", t: "Lista" }, { k: "ok", t: "Programação" }, { k: "blue", t: "Guia" }, { k: "yellow", t: "Favoritar" }, { k: "green", t: "Info" }]
         m.statusPos = [790, 560]
     else
         m.grid.visible = true
@@ -286,6 +286,15 @@ function Visible(list as Object) as Object
     return out
 end function
 
+' "Continuar assistindo" nunca mostra adulto, nem com o conteúdo liberado (e o que entrou antes sai de vez)
+function NoAdult(list as Object) as Object
+    out = []
+    for each it in list
+        if ItemIsAdult(it) then RemoveCw(m.kind, it) else out.Push(it)
+    end for
+    return out
+end function
+
 sub UpdateCatInfo()
     total = m.allCats.Count()
     if m.catFilter <> ""
@@ -436,7 +445,7 @@ sub SelectCategory(i as Integer)
     if i = 2
         SetItems(BuildNodesFrom(Visible(LoadFavs(m.kind)), m.kind), "Nenhum favorito ainda." + Chr(10) + "Aperte a tecla de asterisco (*) em um item para favoritar.")
     else if i = 3
-        SetItems(BuildNodesFrom(Visible(LoadCw(m.kind)), m.kind), "Nada por aqui ainda." + Chr(10) + "O que você assistir aparece aqui.")
+        SetItems(BuildNodesFrom(NoAdult(Visible(LoadCw(m.kind))), m.kind), "Nada por aqui ainda." + Chr(10) + "O que você assistir aparece aqui.")
     else if i = 1
         SetItems(CreateObject("roSGNode", "ContentNode"), "")
         ShowStatus("Carregando " + LCase(AllLabel()) + "...", true)
@@ -1218,15 +1227,20 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             OpenGuide()
             return true
         end if
-        if key = "back" or key = "left" or key = "right"
-            if key = "back" then ExitFullscreen()
+        if key = "back"
+            ExitFullscreen()
+            return true
+        else if key = "left" or key = "right"
+            ' lista de canais só quando pedir
+            OpenZap(0)
             return true
         else if key = "channelUp"
             Zap(1)
         else if key = "channelDown"
             Zap(-1)
         else if key = "up" or key = "down"
-            if key = "up" then OpenZap(-1) else OpenZap(1)
+            ' troca direto de canal (antes abria a lista de canais a cada seta)
+            if key = "up" then Zap(-1) else Zap(1)
         else if key = "options"
             ToggleFavorite(m.playList.getChild(m.playIdx))
         else

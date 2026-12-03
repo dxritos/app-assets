@@ -179,3 +179,4 @@
 .cat-nome { color: var(--ink); }
 .carregando-cat { font-size: 13px; }
 @media (max-width: 640px) { .tbl-falhas td.acoes-falha { grid-column: 1 / -1; width: auto; } .acoes-in { justify-content: flex-start; } }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

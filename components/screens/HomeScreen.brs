@@ -152,7 +152,8 @@ sub BuildRows()
     if GetPref("show_cw", "1") = "1"
         items = []
         for each r in rr.ok
-            if not HiddenItem(r.k, r.c) then items.Push(r)
+            ' adulto/bloqueado nunca aparece aqui; o que entrou antes (versões antigas) sai do histórico de vez
+            if HiddenItem(r.k, r.c) or IsAdultName(S(r.t)) then RemoveRecent(r.k, S(r.t)) else items.Push(r)
         end for
         AddRow("cw", "Continuar assistindo", "cw", items)
     end if
