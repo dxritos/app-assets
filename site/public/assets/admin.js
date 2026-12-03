@@ -583,7 +583,7 @@ $('#ch-testar').addEventListener('click', async () => {
     const r = await testarUm(c);
     feitos++;
     // sem tela livre na conta: para em vez de marcar tudo como fora do ar
-    if (r && r.estado === 'indisponivel') { if (++semConexao >= 3) { aviso('Parei: a conta está sem tela livre ou o servidor não deixa testar agora.', 'err'); break; } }
+    if (r && r.estado === 'indisponivel') { if (++semConexao >= 3) { aviso('Parei: o servidor da lista recusou os testes. Costuma ser bloqueio do provedor a servidores de site ou todas as telas da conta em uso. Isso não quer dizer que os canais estão fora.', 'err'); break; } }
     else semConexao = 0;
   }
   testando = false;

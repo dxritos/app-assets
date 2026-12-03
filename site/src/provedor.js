@@ -66,25 +66,48 @@ export async function categoriasDosCanais(p, chaves) {
 }
 
 /** testa se o canal abre agora: { estado: 'ok' | 'fora' | 'indisponivel', detalhe, ms } */
+// Testa como os apps abrem: primeiro o .m3u8 (e o 1º pedaço de vídeo dele), depois o .ts.
+// 401/403/458/509/429 = o servidor recusou o teste (bloqueio a servidores, telas em uso, formato não liberado):
+// isso não prova que o canal caiu, então volta "indisponivel" e não marca como fora do ar.
+const UA_PLAYER = 'VLC/3.0.20 LibVLC/3.0.20';
+const RECUSA = new Set([401, 403, 405, 429, 451, 458, 509, 512]);
+async function pedaco(url, ms) {
+  const r = await fetch(url, { signal: TEMPO(ms), redirect: 'follow', headers: { 'user-agent': UA_PLAYER, range: 'bytes=0-8191' } });
+  const ct = r.headers.get('content-type') || '';
+  let buf = new Uint8Array(0);
+  if (r.body) { const rd = r.body.getReader(); const { value } = await rd.read(); buf = value || buf; rd.cancel().catch(() => {}); }
+  return { status: r.status, ct, buf, url: r.url || url };
+}
 export async function testarCanal(p, chave) {
   const c = contaDe(p);
   const id = idDoCanal(chave);
-  const url = /^https?:\/\//i.test(String(chave)) ? String(chave) : c && id ? `${c.base}/live/${encodeURIComponent(c.user)}/${encodeURIComponent(c.pass)}/${id}.ts` : '';
-  if (!url) return { estado: 'indisponivel', detalhe: 'Não deu para montar o endereço do canal.' };
+  const m3u = /^https?:\/\//i.test(String(chave));
+  const base = !m3u && c && id ? `${c.base}/live/${encodeURIComponent(c.user)}/${encodeURIComponent(c.pass)}/${id}` : '';
+  const urls = m3u ? [String(chave)] : base ? [base + '.m3u8', base + '.ts'] : [];
+  if (!urls.length) return { estado: 'indisponivel', detalhe: 'Não deu para montar o endereço do canal.' };
   const t0 = Date.now();
-  try {
-    const r = await fetch(url, { signal: TEMPO(9000), redirect: 'follow', headers: { 'user-agent': 'NexoTV-Painel', range: 'bytes=0-4095' } });
-    const ct = r.headers.get('content-type') || '';
-    let n = 0;
-    if (r.body) { const rd = r.body.getReader(); const { value } = await rd.read(); n = value ? value.length : 0; rd.cancel().catch(() => {}); }
-    const ms = Date.now() - t0;
-    if ((r.status === 200 || r.status === 206) && n > 0 && !/text\/html/i.test(ct)) return { estado: 'ok', detalhe: `Respondeu em ${(ms / 1000).toFixed(1)} s`, ms };
-    return { estado: 'fora', detalhe: r.status === 200 ? 'Respondeu, mas sem vídeo.' : `O servidor respondeu ${r.status}.`, ms };
-  } catch (e) {
-    const msg = String(e && e.message || e);
-    if (/port|disallowed|not permitted/i.test(msg)) return { estado: 'indisponivel', detalhe: 'O servidor usa uma porta que o site não consegue acessar. Teste pela TV.' };
-    return { estado: 'fora', detalhe: /timeout|abort/i.test(msg) ? 'Não respondeu em 9 s.' : 'Não conectou.' };
+  let ultimo = null, recusou = 0;
+  for (const url of urls) {
+    try {
+      let r = await pedaco(url, 9000);
+      const txt = new TextDecoder().decode(r.buf.slice(0, 4096));
+      // playlist HLS: confere se o 1º pedaço de vídeo abre
+      if ((r.status === 200 || r.status === 206) && txt.startsWith('#EXTM3U')) {
+        const seg = txt.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#'));
+        if (seg) r = await pedaco(new URL(seg, r.url).href, 9000);
+      }
+      const ms = Date.now() - t0;
+      if ((r.status === 200 || r.status === 206) && r.buf.length > 0 && !/text\/html/i.test(r.ct)) return { estado: 'ok', detalhe: `Abriu em ${(ms / 1000).toFixed(1)} s`, ms };
+      if (RECUSA.has(r.status)) recusou = r.status;
+      ultimo = { estado: 'fora', detalhe: r.status === 200 || r.status === 206 ? 'Respondeu, mas sem vídeo.' : `O servidor respondeu ${r.status}.`, ms };
+    } catch (e) {
+      const msg = String(e && e.message || e);
+      if (/port|disallowed|not permitted/i.test(msg)) return { estado: 'indisponivel', detalhe: 'O servidor usa uma porta que o site não consegue acessar. Teste pela TV.' };
+      ultimo = { estado: 'fora', detalhe: /timeout|abort/i.test(msg) ? 'Não respondeu em 9 s.' : 'Não conectou.', ms: Date.now() - t0 };
+    }
   }
+  if (recusou) return { estado: 'indisponivel', recusado: true, detalhe: `O servidor recusou o teste (${recusou}). Não dá para saber se o canal está fora.` };
+  return ultimo;
 }
 
 /** mesma "assinatura" de lista usada no backup e na troca de celular (servidor + usuário, ou o link) */
