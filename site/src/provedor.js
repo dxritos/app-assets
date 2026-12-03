@@ -89,3 +89,31 @@ export async function testarCanal(p, chave) {
 
 /** mesma "assinatura" de lista usada no backup e na troca de celular (servidor + usuário, ou o link) */
 export const assinaturaLista = (p) => (p.type === 'xtream' ? `x|${String(p.dns).toLowerCase()}|${String(p.username ?? p.user).toLowerCase()}` : `m|${String(p.url).toLowerCase()}`);
+
+/** todos os canais da lista: [{ id, n, c }] (id = stream_id no Xtream, link na M3U) e as categorias { id: nome } */
+export async function canaisDaLista(p) {
+  const c = contaDe(p);
+  if (c) {
+    const [txt, catsTxt] = await Promise.all([texto(api(c, 'get_live_streams'), 25000), texto(api(c, 'get_live_categories'))]);
+    let arr = [], cats = [];
+    try { arr = JSON.parse(txt); } catch { /* vazio */ }
+    try { cats = JSON.parse(catsTxt); } catch { /* sem categorias */ }
+    const nomes = {};
+    for (const x of Array.isArray(cats) ? cats : []) nomes[String(x.category_id)] = String(x.category_name || '').trim();
+    return { cats: nomes, canais: (Array.isArray(arr) ? arr : []).map((x) => ({ id: String(x.stream_id), n: String(x.name || '').trim(), c: String(x.category_id ?? '') })) };
+  }
+  const txt = await texto(p.url, 25000);
+  const canais = [], nomes = {};
+  const linhas = txt.split(/\r?\n/);
+  for (let i = 0; i < linhas.length; i++) {
+    const l = linhas[i];
+    if (!l.startsWith('#EXTINF')) continue;
+    let url = '';
+    for (let j = i + 1; j < linhas.length; j++) { const t = linhas[j].trim(); if (t && !t.startsWith('#')) { url = t; i = j; break; } }
+    if (!url || /\/(movie|series)\//i.test(url)) continue; // só canais
+    const g = (/group-title="([^"]*)"/.exec(l) || [])[1] || 'Sem categoria';
+    nomes[g] = g;
+    canais.push({ id: url, n: l.slice(l.lastIndexOf(',') + 1).trim(), c: g });
+  }
+  return { cats: nomes, canais };
+}

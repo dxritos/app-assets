@@ -1,9 +1,9 @@
 // /api/admin — painel do dono (login próprio). Lista aparelhos, backups, restauração e cópia de listas.
 import {
   db, json, fail, readJson, now, normalizeMac, checkAdmin, adminUser, createAdminSession, destroyAdminSession, isAdmin,
-  saveBackup, BACKUP_MAX, adminLocked, logAdmin, sameOrigin, adminPasswordOk, destroyAllAdminSessions, normalizeUrl, isUrl, MAX_PLAYLISTS,
+  saveBackup, BACKUP_MAX, adminLocked, logAdmin, sameOrigin, adminPasswordOk, destroyAllAdminSessions, normalizeUrl, isUrl, MAX_PLAYLISTS, logEvent,
 } from '../../src/lib.js';
-import { assinaturaLista, categoriasDosCanais, testarCanal } from '../../src/provedor.js';
+import { assinaturaLista, categoriasDosCanais, testarCanal, canaisDaLista, contaDe } from '../../src/provedor.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -37,7 +37,7 @@ export async function onRequestGet({ request, env }) {
           ON CONFLICT(playlist_id) DO UPDATE SET checked_at = excluded.checked_at, ok = excluded.ok, exp = excluded.exp, status = excluded.status, active = excluded.active, max = excluded.max, error = excluded.error`)
           .bind(p.id, s.checked_at, s.ok, s.exp, s.status, s.active, s.max, s.error).run();
       }
-      out.push({ id: p.id, name: p.name, device: p.label || p.mac, type: p.type, host: acc ? hostOf(acc.base) : '',
+      out.push({ id: p.id, mac: p.mac, name: p.name, device: p.label || p.mac, type: p.type, host: acc ? hostOf(acc.base) : '',
         acc: acc ? `${hostOf(acc.base)}|${acc.user}`.toLowerCase() : `id${p.id}`,
         canCheck: !!acc, ...(s ? { ok: s.ok, exp: s.exp, status: s.status, active: s.active, max: s.max, error: s.error, checked_at: s.checked_at } : {}) });
     }
@@ -53,6 +53,79 @@ export async function onRequestGet({ request, env }) {
   if (action === 'log') {
     const { results } = await d.prepare('SELECT at, ok, ip, country, ua FROM admin_log ORDER BY id DESC LIMIT 15').all();
     return json({ log: results });
+  }
+
+  // Logs completos: acessos ao painel + eventos (painel, site, aparelhos) + erros enviados pelos aparelhos
+  if (action === 'logs') {
+    const tipo = q.get('tipo') || 'todos';
+    const mac = normalizeMac(q.get('mac') || '') || '';
+    const busca = String(q.get('q') || '').trim().slice(0, 60);
+    const antes = Number(q.get('antes')) || now() + 1;
+    const LIM = 60;
+    const like = `%${busca}%`;
+    const out = [];
+    if ((tipo === 'todos' || tipo === 'acesso') && !mac) {
+      const { results } = await d.prepare(`SELECT at, ok, ip, country, ua FROM admin_log WHERE at < ? ${busca ? 'AND (ip LIKE ? OR ua LIKE ?)' : ''} ORDER BY at DESC LIMIT ${LIM}`)
+        .bind(...(busca ? [antes, like, like] : [antes])).all();
+      for (const r of results) out.push({ at: r.at, origem: 'painel', kind: 'acesso', nivel: r.ok ? 'ok' : 'erro', msg: r.ok ? 'Entrou no painel' : 'Senha errada no painel', ip: r.ip, pais: r.country, ua: r.ua });
+    }
+    if (tipo !== 'erro') {
+      const cond = ['at < ?'], args = [antes];
+      if (mac) { cond.push('mac = ?'); args.push(mac); }
+      if (busca) { cond.push('(msg LIKE ? OR ip LIKE ?)'); args.push(like, like); }
+      if (tipo === 'acesso') cond.push("kind = 'acesso'");
+      else if (tipo === 'painel' || tipo === 'site' || tipo === 'aparelho') { cond.push('origem = ?'); args.push(tipo); }
+      const { results } = await d.prepare(`SELECT at, kind, origem, mac, msg, ip FROM events WHERE ${cond.join(' AND ')} ORDER BY at DESC LIMIT ${LIM}`).bind(...args).all();
+      for (const r of results) out.push({ ...r, nivel: /errada|desconhecido/i.test(r.msg) ? 'erro' : 'info' });
+    }
+    if (tipo === 'todos' || tipo === 'erro' || tipo === 'aparelho') {
+      const cond = ['at < ?'], args = [antes];
+      if (mac) { cond.push('mac = ?'); args.push(mac); }
+      if (busca) { cond.push('msg LIKE ?'); args.push(like); }
+      const { results } = await d.prepare(`SELECT at, kind, mac, msg FROM diag WHERE ${cond.join(' AND ')} ORDER BY at DESC LIMIT ${LIM}`).bind(...args).all();
+      for (const r of results) out.push({ at: r.at, origem: 'aparelho', kind: 'erro', sub: r.kind, mac: r.mac, msg: r.msg, nivel: 'erro' });
+    }
+    out.sort((a, b) => b.at - a.at);
+    const page = out.slice(0, LIM);
+    const { results: nomes } = await d.prepare("SELECT mac, label, kind FROM device_meta").all();
+    const nm = new Map(nomes.map((x) => [x.mac, x]));
+    for (const r of page) if (r.mac) { const m = nm.get(r.mac); r.aparelho = m?.label || ''; r.tipoAp = m?.kind || 'tv'; }
+    return json({ logs: page, mais: out.length > LIM, antes: page.length ? page[page.length - 1].at : 0 });
+  }
+
+  // Resumo da visão geral
+  if (action === 'overview') {
+    const um = async (sql, ...a) => (await d.prepare(sql).bind(...a).first())?.n ?? 0;
+    const t = now();
+    return json({
+      aparelhos: await um('SELECT COUNT(*) AS n FROM devices'),
+      online: await um('SELECT COUNT(*) AS n FROM device_status WHERE at > ?', t - 150),
+      listas: await um('SELECT COUNT(*) AS n FROM playlists'),
+      vencendo: await um('SELECT COUNT(DISTINCT playlist_id) AS n FROM list_status WHERE ok = 1 AND exp > 0 AND exp < ?', t + 7 * 86400),
+      erros24: await um('SELECT COUNT(*) AS n FROM diag WHERE at > ?', t - 86400),
+      acessosErrados: await um('SELECT COUNT(*) AS n FROM admin_log WHERE ok = 0 AND at > ?', t - 7 * 86400),
+      ocultos: await um('SELECT COUNT(*) AS n FROM chan_hide'),
+    });
+  }
+
+  // Canais de uma lista (para o teste): vem do servidor da lista + último teste + ocultos
+  if (action === 'channels') {
+    const p = await d.prepare('SELECT * FROM playlists WHERE id = ?').bind(Number(q.get('pid')) || 0).first();
+    if (!p) return fail('Lista não encontrada.', 404);
+    let r;
+    try { r = await canaisDaLista(p); } catch (e) { return fail('O servidor da lista não respondeu agora. Tente de novo.', 502); }
+    const { results: tests } = await d.prepare('SELECT stream_id, ok, ms, detalhe, at FROM chan_test WHERE pid = ?').bind(p.id).all();
+    const { results: hid } = await d.prepare('SELECT stream_id FROM chan_hide WHERE sig = ?').bind(assinaturaLista(p)).all();
+    return json({ ...r, testes: Object.fromEntries(tests.map((x) => [x.stream_id, x])), ocultos: hid.map((x) => x.stream_id), xtream: !!contaDe(p) });
+  }
+
+  // Canais ocultos de todas as listas
+  if (action === 'hidden') {
+    const { results: hid } = await d.prepare('SELECT sig, stream_id, nome, at FROM chan_hide ORDER BY at DESC').all();
+    const { results: pls } = await d.prepare('SELECT * FROM playlists ORDER BY id').all();
+    const porSig = new Map();
+    for (const p of pls) { const s = assinaturaLista(p); if (!porSig.has(s)) porSig.set(s, { pid: p.id, lista: p.name }); }
+    return json({ ocultos: hid.map((x) => ({ ...x, ...(porSig.get(x.sig) || { pid: 0, lista: '(lista removida)' }) })) });
   }
 
   if (action === 'failures') {
@@ -155,6 +228,7 @@ export async function onRequestPost({ request, env }) {
     const kind = body.kind === 'celular' ? 'celular' : 'tv';
     await d.prepare(`INSERT INTO device_meta (mac, label, kind) VALUES (?, ?, ?) ON CONFLICT(mac) DO UPDATE SET label = excluded.label, kind = excluded.kind`)
       .bind(mac, String(body.label ?? '').slice(0, 60), kind).run();
+    await logEvent(env, request, 'aparelho', `Renomeou o aparelho para "${String(body.label ?? '').slice(0, 60)}" (${kind === 'celular' ? 'celular' : 'TV'})`, mac);
     return json({ ok: true });
   }
 
@@ -190,6 +264,7 @@ export async function onRequestPost({ request, env }) {
       .bind(to, txt, now()).run();
     // guarda também como versão do destino (aparece no histórico)
     await saveBackup(env, to, txt, true);
+    await logEvent(env, request, 'backup', body.file ? 'Enviou um arquivo de backup para restaurar' : `Pediu restauração do backup de ${normalizeMac(body.fromMac)}`, to);
     return json({ ok: true });
   }
 
@@ -197,16 +272,21 @@ export async function onRequestPost({ request, env }) {
     const from = normalizeMac(body.fromMac), to = normalizeMac(body.toMac);
     if (!from || !to || from === to) return fail('Escolha origem e destino diferentes.');
     const n = await copyLists(d, from, to);
+    await logEvent(env, request, 'lista', `Copiou ${n} lista(s) de ${from}`, to);
     return json({ ok: true, copied: n });
   }
 
   if (body.action === 'clearlog') {
     // apaga o histórico; só guarda as senhas erradas da última hora (o bloqueio contra tentativas depende delas)
     await d.prepare('DELETE FROM admin_log WHERE ok = 1 OR at <= ?').bind(now() - 3600).run();
+    await d.prepare('DELETE FROM events').run();
+    if (body.erros) await d.prepare('DELETE FROM diag').run();
+    await logEvent(env, request, 'painel', body.erros ? 'Apagou todos os logs (inclusive erros dos aparelhos)' : 'Apagou os logs do painel');
     return json({ ok: true });
   }
 
   if (body.action === 'logoutall') {
+    await logEvent(env, request, 'acesso', 'Encerrou o acesso ao painel em todos os aparelhos');
     await destroyAllAdminSessions(env);
     return json({ ok: true }, 200, { 'set-cookie': await destroyAdminSession(env, request) });
   }
@@ -234,18 +314,22 @@ export async function onRequestPost({ request, env }) {
       if (type === 'xtream' && pass === '') pass = old.password; // vazio = mantém a senha atual
       await d.prepare('UPDATE playlists SET name = ?, type = ?, url = ?, dns = ?, username = ?, password = ?, updated_at = ? WHERE id = ? AND mac = ?')
         .bind(name, type, url, dns, user, pass, now(), id, mac).run();
+      await logEvent(env, request, 'lista', `Editou a lista "${name}"`, mac);
     } else {
       if (type === 'xtream' && !pass) return fail('Informe a senha.');
       const c = await d.prepare('SELECT COUNT(*) AS n FROM playlists WHERE mac = ?').bind(mac).first();
       if ((c?.n ?? 0) >= MAX_PLAYLISTS) return fail(`Máximo de ${MAX_PLAYLISTS} listas por aparelho.`);
       await d.prepare('INSERT INTO playlists (mac, name, type, url, dns, username, password, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(mac, name, type, url, dns, user, pass, now(), now()).run();
+      await logEvent(env, request, 'lista', `Adicionou a lista "${name}" (${type === 'xtream' ? 'Xtream' : 'M3U'})`, mac);
     }
     return json({ ok: true });
   }
   if (body.action === 'listdel') {
     const mac = normalizeMac(body.mac);
+    const old = await d.prepare('SELECT name FROM playlists WHERE id = ? AND mac = ?').bind(Number(body.id) || 0, mac).first();
     await d.prepare('DELETE FROM playlists WHERE id = ? AND mac = ?').bind(Number(body.id) || 0, mac).run();
+    if (old) await logEvent(env, request, 'lista', `Removeu a lista "${old.name}"`, mac);
     return json({ ok: true });
   }
   // categoria dos canais com problema (consulta o servidor da lista; guarda 7 dias)
@@ -264,7 +348,26 @@ export async function onRequestPost({ request, env }) {
   if (body.action === 'chantest') {
     const p = await d.prepare('SELECT * FROM playlists WHERE id = ?').bind(Number(body.pid) || 0).first();
     if (!p) return fail('Lista não encontrada (foi apagada?).', 404);
-    return json(await testarCanal(p, String(body.chave || '')));
+    const chave = String(body.chave || '');
+    const r = await testarCanal(p, chave);
+    if (r.estado !== 'indisponivel') {
+      await d.prepare('INSERT INTO chan_test (pid, stream_id, ok, ms, detalhe, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(pid, stream_id) DO UPDATE SET ok = excluded.ok, ms = excluded.ms, detalhe = excluded.detalhe, at = excluded.at')
+        .bind(p.id, chave, r.estado === 'ok' ? 1 : 0, r.ms || 0, r.detalhe || '', now()).run();
+    }
+    return json(r);
+  }
+  // oculta/mostra canais da lista em todos os aparelhos que usam essa lista
+  if (body.action === 'chanhide') {
+    const p = await d.prepare('SELECT * FROM playlists WHERE id = ?').bind(Number(body.pid) || 0).first();
+    if (!p && !(body.sig && !body.on)) return fail('Lista não encontrada.', 404);
+    const sig = p ? assinaturaLista(p) : String(body.sig);
+    const itens = (Array.isArray(body.itens) ? body.itens : []).slice(0, 2000);
+    const st = itens.map((x) => body.on
+      ? d.prepare('INSERT INTO chan_hide (sig, stream_id, nome, at) VALUES (?, ?, ?, ?) ON CONFLICT(sig, stream_id) DO NOTHING').bind(sig, String(x.id), String(x.n || '').slice(0, 120), now())
+      : d.prepare('DELETE FROM chan_hide WHERE sig = ? AND stream_id = ?').bind(sig, String(x.id)));
+    for (let i = 0; i < st.length; i += 50) await d.batch(st.slice(i, i + 50));
+    await logEvent(env, request, 'canais', `${body.on ? 'Ocultou' : 'Voltou a mostrar'} ${itens.length} canal(is) da lista "${p ? p.name : 'removida'}"`);
+    return json({ ok: true });
   }
   // bloqueia/desbloqueia uma categoria de canais da lista (vale para os celulares com essa lista)
   if (body.action === 'catblock') {
@@ -272,12 +375,14 @@ export async function onRequestPost({ request, env }) {
     if (!sig || !cid) return fail('Categoria inválida.');
     if (body.on) await d.prepare("INSERT INTO cat_block (sig, tipo, cat_id, cat, at) VALUES (?, 'live', ?, ?, ?) ON CONFLICT(sig, tipo, cat_id) DO UPDATE SET cat = excluded.cat, at = excluded.at").bind(sig, cid, String(body.cat || '').slice(0, 120), now()).run();
     else await d.prepare("DELETE FROM cat_block WHERE sig = ? AND tipo = 'live' AND cat_id = ?").bind(sig, cid).run();
+    await logEvent(env, request, 'canais', `${body.on ? 'Bloqueou' : 'Desbloqueou'} a categoria "${String(body.cat || cid).slice(0, 80)}"`);
     return json({ ok: true });
   }
   if (body.action === 'adultblock') {
     const mac = normalizeMac(body.mac);
     if (!mac) return fail('Aparelho inválido.');
     await d.prepare('INSERT INTO device_flags (mac, adult_block) VALUES (?, ?) ON CONFLICT(mac) DO UPDATE SET adult_block = excluded.adult_block').bind(mac, body.on ? 1 : 0).run();
+    await logEvent(env, request, 'aparelho', body.on ? 'Bloqueou conteúdo adulto' : 'Liberou conteúdo adulto', mac);
     return json({ ok: true });
   }
   if (body.action === 'devicedel') {
@@ -285,12 +390,14 @@ export async function onRequestPost({ request, env }) {
     if (!mac) return fail('Aparelho inválido.');
     await d.batch(['playlists', 'backups', 'restores', 'device_meta', 'device_flags', 'sessions', 'diag', 'device_status', 'devices']
       .map((t) => d.prepare(`DELETE FROM ${t} WHERE mac = ?`).bind(mac)));
+    await logEvent(env, request, 'aparelho', 'Removeu o aparelho (listas e backups apagados)', mac);
     return json({ ok: true });
   }
 
   if (body.action === 'cancelrestore') {
     const mac = normalizeMac(body.mac);
     await d.prepare('DELETE FROM restores WHERE mac = ?').bind(mac).run();
+    await logEvent(env, request, 'backup', 'Cancelou a restauração pendente', mac);
     return json({ ok: true });
   }
   return fail('Ação desconhecida.');

@@ -14,171 +14,213 @@
   <link rel="stylesheet" href="assets/app.css">
   <link rel="stylesheet" href="assets/admin.css">
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/admin" aria-label="NexoTV — painel">
-      <img class="brand-logo" src="assets/logo.png" alt="NexoTV" width="214" height="72" translate="no">
-    </a>
-    <div class="topbar-right" id="session" hidden>
-      <span class="chip" id="who"></span>
-      <button class="btn btn-ghost btn-sm" id="logout" type="button">Sair</button>
+<body class="adm-body">
+  <!-- Login -->
+  <section id="view-login" class="adm-login-wrap" hidden>
+    <div class="card login-card adm-login">
+      <img class="login-logo" src="assets/logo.png" alt="NexoTV" width="160" height="54" translate="no">
+      <div class="card-head">
+        <h2>Painel do administrador</h2>
+        <p class="muted">Entre para gerenciar aparelhos, listas e canais.</p>
+      </div>
+      <form id="login-form" novalidate>
+        <div class="field"><label for="user">Usuário</label><input id="user" autocomplete="username" spellcheck="false" autocapitalize="off" required></div>
+        <div class="field"><label for="pass">Senha</label><input id="pass" type="password" autocomplete="current-password" required></div>
+        <p class="form-msg" id="login-msg" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+      </form>
     </div>
-  </header>
+  </section>
 
-  <main id="main" class="admin">
-    <!-- Login -->
-    <section id="view-login" hidden>
-      <div class="card login-card adm-login">
-        <div class="card-head">
-          <h2>Painel do NexoTV</h2>
-          <p class="muted">Acesso do administrador.</p>
-        </div>
-        <form id="login-form" novalidate>
-          <div class="field">
-            <label for="user">Usuário</label>
-            <input id="user" autocomplete="username" spellcheck="false" autocapitalize="off" required>
-          </div>
-          <div class="field">
-            <label for="pass">Senha</label>
-            <input id="pass" type="password" autocomplete="current-password" required>
-          </div>
-          <p class="form-msg" id="login-msg" role="alert"></p>
-          <button class="btn btn-primary btn-block" type="submit">Entrar</button>
-        </form>
+  <!-- Painel -->
+  <div id="view-panel" class="shell" hidden>
+    <aside class="side">
+      <a class="side-brand" href="/admin" aria-label="NexoTV — painel"><img src="assets/logo.png" alt="NexoTV" width="132" height="44" translate="no"></a>
+      <nav class="nav" aria-label="Seções">
+        <button type="button" data-go="geral" class="on"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Visão geral</span></button>
+        <button type="button" data-go="aparelhos"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Aparelhos</span><em id="nav-ap"></em></button>
+        <button type="button" data-go="listas"><svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span>Listas</span><em id="nav-li"></em></button>
+        <button type="button" data-go="canais"><svg class="i" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 16 0M7.5 13.5a5 5 0 0 1 9 0"/><circle cx="12" cy="17" r="1.6"/></svg><span>Canais</span><em id="nav-ca"></em></button>
+        <button type="button" data-go="logs"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Logs</span></button>
+      </nav>
+      <div class="side-foot">
+        <span class="who" id="who"></span>
+        <button class="btn btn-ghost btn-sm" id="logout" type="button">Sair</button>
       </div>
-    </section>
+    </aside>
 
-    <!-- Aparelhos -->
-    <section id="view-panel" hidden>
-      <div class="adm-head">
-        <div>
-          <h1>Aparelhos</h1>
-          <p class="muted" id="dev-count"></p>
-        </div>
-        <button class="btn btn-ghost btn-sm" id="refresh" type="button">Atualizar</button>
-      </div>
+    <main class="content" id="main">
       <p class="form-msg" id="panel-msg" role="status"></p>
-      <div class="dev-list" id="dev-list"></div>
 
-      <div class="adm-head adm-sec">
-        <div><h2>Vencimento das listas</h2><p class="muted small" id="exp-sub">Consultado direto nos servidores das listas.</p></div>
-        <button class="btn btn-ghost btn-sm" id="exp-refresh" type="button">Verificar agora</button>
-      </div>
-      <div id="exp-list" class="tbl-wrap"></div>
+      <!-- VISÃO GERAL -->
+      <section class="view" data-view="geral">
+        <header class="vhead"><div><h1>Visão geral</h1><p class="muted" id="ov-sub">Resumo de tudo que está acontecendo.</p></div>
+          <button class="btn btn-ghost btn-sm" data-refresh type="button">Atualizar</button></header>
+        <div class="kpis" id="kpis"></div>
+        <div class="grid2">
+          <div class="panel"><div class="panel-h"><h2>Assistindo agora</h2></div><div id="ov-now" class="plist"></div></div>
+          <div class="panel"><div class="panel-h"><h2>Precisa de atenção</h2></div><div id="ov-att" class="plist"></div></div>
+        </div>
+        <div class="panel"><div class="panel-h"><h2>Atividade recente</h2><button class="linkish" data-go="logs" type="button">Ver todos os logs</button></div><div id="ov-log"></div></div>
+      </section>
 
-      <div class="adm-head adm-sec">
-        <div><h2>Canais com problema</h2><p class="muted small">Canais que caíram nos aparelhos (vem junto com o backup).</p></div>
-        <select id="fail-days"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select>
-      </div>
-      <div id="fail-list" class="tbl-wrap"></div>
+      <!-- APARELHOS -->
+      <section class="view" data-view="aparelhos" hidden>
+        <header class="vhead"><div><h1>Aparelhos</h1><p class="muted" id="dev-count"></p></div>
+          <button class="btn btn-ghost btn-sm" data-refresh type="button">Atualizar</button></header>
+        <div class="toolbar">
+          <input id="dev-q" class="inp" type="search" placeholder="Buscar por nome, MAC ou modelo">
+          <div class="seg" id="dev-f"><button type="button" data-f="" class="on">Todos</button><button type="button" data-f="on">Online</button><button type="button" data-f="tv">TVs</button><button type="button" data-f="celular">Celulares</button></div>
+        </div>
+        <div id="dev-list" class="tbl-wrap"></div>
+      </section>
 
-      <div class="adm-head adm-sec">
-        <div><h2>Acessos ao painel</h2><p class="muted small">Últimas tentativas de login (certas e erradas).</p></div>
-        <div class="row-btns"><button class="btn btn-ghost btn-sm" id="clear-log" type="button">Apagar histórico</button><button class="btn btn-ghost btn-sm" id="logout-all" type="button">Sair de todos os aparelhos</button></div>
-      </div>
-      <div id="log-list" class="tbl-wrap"></div>
-    </section>
-  </main>
+      <!-- LISTAS -->
+      <section class="view" data-view="listas" hidden>
+        <header class="vhead"><div><h1>Listas</h1><p class="muted" id="exp-sub">Vencimento e conexões consultados direto nos servidores.</p></div>
+          <div class="vhead-btns"><button class="btn btn-ghost btn-sm" id="exp-refresh" type="button">Verificar agora</button><button class="btn btn-primary btn-sm" id="add-list-top" type="button">+ Adicionar lista</button></div></header>
+        <div id="exp-list" class="tbl-wrap"></div>
+      </section>
 
-  <!-- Detalhe / ações de um aparelho -->
-  <dialog id="dlg" class="adm-dlg">
+      <!-- CANAIS -->
+      <section class="view" data-view="canais" hidden>
+        <header class="vhead"><div><h1>Canais</h1><p class="muted">Teste os canais de uma lista e oculte os que não funcionam.</p></div></header>
+        <div class="tabs" id="ch-tabs"><button type="button" data-t="teste" class="on">Testar canais</button><button type="button" data-t="relatos">Relatados pelos aparelhos</button><button type="button" data-t="ocultos">Ocultos</button></div>
+
+        <div data-tp="teste">
+          <div class="panel">
+            <div class="row nowrap-sm">
+              <select id="ch-lista" class="inp"></select>
+              <button class="btn btn-primary btn-sm" id="ch-carregar" type="button">Carregar canais</button>
+            </div>
+            <p class="muted small hint">O teste abre cada canal por alguns segundos, um de cada vez. Cada teste usa uma tela da conta: faça com ninguém assistindo para não dar falso "fora do ar".</p>
+          </div>
+          <div id="ch-area" hidden>
+            <div class="ch-resumo" id="ch-resumo"></div>
+            <div class="toolbar">
+              <input id="ch-q" class="inp" type="search" placeholder="Buscar canal">
+              <select id="ch-cat" class="inp inp-auto"></select>
+              <div class="seg" id="ch-f"><button type="button" data-f="" class="on">Todos</button><button type="button" data-f="ok">No ar</button><button type="button" data-f="fora">Fora</button><button type="button" data-f="nt">Sem teste</button><button type="button" data-f="oc">Ocultos</button></div>
+            </div>
+            <div class="ch-acoes">
+              <button class="btn btn-primary btn-sm" id="ch-testar" type="button">▶ Testar os filtrados</button>
+              <button class="btn btn-ghost btn-sm" id="ch-parar" type="button" hidden>Parar</button>
+              <span class="ch-prog" id="ch-prog" hidden><i><u></u></i><b></b></span>
+              <span class="sp"></span>
+              <span class="muted small" id="ch-sel"></span>
+              <button class="btn btn-ghost btn-sm" id="ch-sel-fora" type="button">Selecionar os fora do ar</button>
+              <button class="btn btn-danger btn-sm" id="ch-ocultar" type="button" disabled>Ocultar selecionados</button>
+              <button class="btn btn-ghost btn-sm" id="ch-mostrar" type="button" hidden>Mostrar selecionados</button>
+            </div>
+            <div id="ch-list" class="tbl-wrap"></div>
+            <button class="btn btn-ghost btn-sm mais" id="ch-mais" type="button" hidden>Mostrar mais</button>
+          </div>
+        </div>
+
+        <div data-tp="relatos" hidden>
+          <div class="toolbar"><p class="muted small grow">Canais que caíram nos aparelhos (vem junto com o backup).</p>
+            <select id="fail-days" class="inp inp-auto"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select></div>
+          <div id="fail-list" class="tbl-wrap"></div>
+        </div>
+
+        <div data-tp="ocultos" hidden>
+          <p class="muted small pad-b">Canais ocultados somem dos aparelhos que usam a lista (na próxima vez que o app abrir).</p>
+          <div id="hid-list" class="tbl-wrap"></div>
+        </div>
+      </section>
+
+      <!-- LOGS -->
+      <section class="view" data-view="logs" hidden>
+        <header class="vhead"><div><h1>Logs</h1><p class="muted">Tudo que aconteceu: painel, site do usuário e aparelhos.</p></div>
+          <div class="vhead-btns"><button class="btn btn-ghost btn-sm" id="log-csv" type="button">Exportar CSV</button><button class="btn btn-ghost btn-sm" id="clear-log" type="button">Apagar logs</button><button class="btn btn-ghost btn-sm" id="logout-all" type="button">Sair de todos os aparelhos</button></div></header>
+        <div class="toolbar">
+          <div class="seg" id="log-f"><button type="button" data-f="todos" class="on">Todos</button><button type="button" data-f="painel">Painel</button><button type="button" data-f="site">Site</button><button type="button" data-f="aparelho">Aparelhos</button><button type="button" data-f="erro">Erros</button><button type="button" data-f="acesso">Acessos</button></div>
+          <select id="log-dev" class="inp inp-auto"><option value="">Todos os aparelhos</option></select>
+          <input id="log-q" class="inp" type="search" placeholder="Buscar no texto ou IP">
+        </div>
+        <div id="log-list" class="tbl-wrap"></div>
+        <button class="btn btn-ghost btn-sm mais" id="log-mais" type="button" hidden>Carregar mais</button>
+      </section>
+    </main>
+  </div>
+
+  <!-- Aparelho (painel lateral) -->
+  <dialog id="dlg" class="drawer">
     <header class="dlg-top">
       <div class="dlg-ic" id="dlg-ic" aria-hidden="true"></div>
       <div class="dlg-id">
         <h2 id="dlg-title"></h2>
-        <p class="muted mono copiavel" id="dlg-mac"></p>
+        <p class="muted mono small" id="dlg-mac"></p>
         <p class="dlg-status" id="dlg-status"></p>
       </div>
       <form method="dialog"><button class="dlg-fechar" aria-label="Fechar">✕</button></form>
     </header>
-
-    <nav class="dlg-tabs" role="tablist">
+    <nav class="tabs dlg-tabs" role="tablist">
       <button type="button" role="tab" data-tab="geral" class="on">Geral</button>
       <button type="button" role="tab" data-tab="listas">Listas <span class="tab-n" id="n-listas"></span></button>
       <button type="button" role="tab" data-tab="backups">Backups <span class="tab-n" id="n-backups"></span></button>
       <button type="button" role="tab" data-tab="diag">Erros <span class="tab-n tab-n-err" id="n-diag"></span></button>
+      <button type="button" role="tab" data-tab="hist">Histórico</button>
     </nav>
-
-    <!-- GERAL -->
-    <section class="dlg-pane on" data-pane="geral">
-      <div class="dlg-card">
-        <h3>Nome e tipo</h3>
-        <div class="row">
-          <input id="lbl" placeholder="Ex.: TV da sala" maxlength="60">
-          <select id="kind"><option value="tv">TV</option><option value="celular">Celular</option></select>
-          <button class="btn btn-sm btn-primary" id="save-lbl" type="button">Salvar</button>
+    <div class="dlg-body">
+      <section class="dlg-pane on" data-pane="geral">
+        <div class="dlg-card" id="dlg-now-card" hidden><h3>Agora</h3><div id="dlg-now"></div></div>
+        <div class="dlg-card">
+          <h3>Nome e tipo</h3>
+          <div class="row"><input id="lbl" class="inp" placeholder="Ex.: TV da sala" maxlength="60"><select id="kind" class="inp inp-auto"><option value="tv">TV</option><option value="celular">Celular</option></select><button class="btn btn-sm btn-primary" id="save-lbl" type="button">Salvar</button></div>
         </div>
-      </div>
-      <div class="dlg-card" id="adult-wrap">
-        <label class="switch-row">
-          <span><b>Bloquear conteúdo adulto</b><small>Some de tudo neste aparelho e tira as opções de ocultar e PIN. Vale na próxima abertura do app.</small></span>
-          <input type="checkbox" id="adult-block" class="switch">
-        </label>
-      </div>
-      <div class="dlg-card perigo">
-        <h3>Remover aparelho</h3>
-        <p class="muted small">Apaga o aparelho, as listas e os backups dele. Se abrir o app de novo, volta aqui sem nada.</p>
-        <div class="row"><button class="btn btn-sm btn-danger" id="del-dev" type="button">Remover este aparelho</button></div>
-      </div>
-    </section>
-
-    <!-- LISTAS -->
-    <section class="dlg-pane" data-pane="listas">
-      <div class="dlg-card">
-        <div class="card-top"><h3>Listas deste aparelho</h3><button class="btn btn-sm btn-ghost" id="add-list" type="button">+ Adicionar</button></div>
-        <div id="lists" class="bk-list"></div>
-        <form id="list-form" class="list-form" hidden>
-          <input type="hidden" id="lf-id">
-          <div class="row">
-            <input id="lf-name" placeholder="Nome da lista" maxlength="60">
-            <select id="lf-type"><option value="xtream">Xtream Codes</option><option value="m3u">M3U</option></select>
-          </div>
-          <div class="row lf-x"><input id="lf-dns" placeholder="Servidor (ex.: http://servidor.com:8080)"></div>
-          <div class="row lf-x"><input id="lf-user" placeholder="Usuário" autocomplete="off"><input id="lf-pass" type="password" placeholder="Senha" autocomplete="new-password"></div>
-          <div class="row lf-m" hidden><input id="lf-url" placeholder="Endereço da lista M3U"></div>
-          <div class="row"><button class="btn btn-sm btn-primary" type="submit">Salvar lista</button><button class="btn btn-sm btn-ghost" type="button" id="lf-cancel">Cancelar</button></div>
-        </form>
-      </div>
-      <div class="dlg-card">
-        <h3>Copiar de outro aparelho</h3>
-        <div class="row">
-          <select id="copy-from"></select>
-          <button class="btn btn-sm btn-ghost" id="do-copy" type="button">Copiar listas para cá</button>
+        <div class="dlg-card">
+          <label class="switch-row"><span><b>Bloquear conteúdo adulto</b><small>Some de tudo neste aparelho e tira as opções de ocultar e PIN. Vale na próxima abertura do app.</small></span><input type="checkbox" id="adult-block" class="switch"></label>
         </div>
-      </div>
-    </section>
-
-    <!-- BACKUPS -->
-    <section class="dlg-pane" data-pane="backups">
-      <div class="dlg-card">
-        <h3>Backup</h3>
-        <div id="bk-list" class="bk-list"></div>
-      </div>
-      <div class="dlg-card">
-        <h3>Restaurar neste aparelho</h3>
-        <p class="muted small">Aplicado na próxima vez que o app abrir aqui.</p>
-        <div class="row">
-          <select id="from"></select>
-          <button class="btn btn-sm btn-primary" id="do-restore" type="button">Restaurar</button>
+        <div class="dlg-card"><h3>Informações</h3><dl class="kv" id="dlg-info"></dl></div>
+        <div class="dlg-card perigo">
+          <h3>Remover aparelho</h3>
+          <p class="muted small">Apaga o aparelho, as listas e os backups dele. Se abrir o app de novo, volta aqui sem nada.</p>
+          <div class="row"><button class="btn btn-sm btn-danger" id="del-dev" type="button">Remover este aparelho</button></div>
         </div>
-        <div class="row">
-          <label class="chk"><input type="checkbox" id="copy-lists" checked> copiar as listas também</label>
-          <label class="linkish file-btn">ou enviar um arquivo de backup…<input type="file" id="file" accept=".json,application/json" hidden></label>
+      </section>
+      <section class="dlg-pane" data-pane="listas">
+        <div class="dlg-card"><div class="card-top"><h3>Listas deste aparelho</h3><button class="btn btn-sm btn-ghost" id="add-list" type="button">+ Adicionar</button></div><div id="lists" class="bk-list"></div></div>
+        <div class="dlg-card"><h3>Copiar de outro aparelho</h3><div class="row"><select id="copy-from" class="inp"></select><button class="btn btn-sm btn-ghost" id="do-copy" type="button">Copiar listas para cá</button></div></div>
+      </section>
+      <section class="dlg-pane" data-pane="backups">
+        <div class="dlg-card"><h3>Backup</h3><div id="bk-list" class="bk-list"></div></div>
+        <div class="dlg-card">
+          <h3>Restaurar neste aparelho</h3>
+          <p class="muted small">Aplicado na próxima vez que o app abrir aqui.</p>
+          <div class="row"><select id="from" class="inp"></select><button class="btn btn-sm btn-primary" id="do-restore" type="button">Restaurar</button></div>
+          <div class="row"><label class="chk"><input type="checkbox" id="copy-lists" checked> copiar as listas também</label><label class="linkish file-btn">ou enviar um arquivo de backup…<input type="file" id="file" accept=".json,application/json" hidden></label></div>
+          <p class="pending" id="pending" hidden>Restauração pendente: será aplicada quando o app abrir. <button class="linkish" id="cancel-restore" type="button">Cancelar</button></p>
         </div>
-        <p class="pending" id="pending" hidden>Restauração pendente: será aplicada quando o app abrir. <button class="linkish" id="cancel-restore" type="button">Cancelar</button></p>
-      </div>
-    </section>
+      </section>
+      <section class="dlg-pane" data-pane="diag">
+        <div class="dlg-card"><h3>Erros recentes</h3><p class="muted small">Enviados pelo aparelho: canais fora do ar, falhas de vídeo, travamentos.</p><div id="diag" class="bk-list"></div></div>
+      </section>
+      <section class="dlg-pane" data-pane="hist">
+        <div class="dlg-card"><h3>Histórico deste aparelho</h3><div id="dlg-hist"></div></div>
+      </section>
+    </div>
+    <p class="form-msg dlg-msg" id="dlg-msg" role="status"></p>
+  </dialog>
 
-    <!-- DIAGNÓSTICO -->
-    <section class="dlg-pane" data-pane="diag">
-      <div class="dlg-card">
-        <h3>Erros recentes</h3>
-        <p class="muted small">Enviados pelo aparelho: canais fora do ar, falhas de vídeo, travamentos.</p>
-        <div id="diag" class="bk-list"></div>
+  <!-- Adicionar / editar lista -->
+  <dialog id="dlg-list" class="modal">
+    <form id="list-form" novalidate>
+      <header class="modal-h"><h2 id="lf-title">Adicionar lista</h2><button class="dlg-fechar" type="button" id="lf-cancel" aria-label="Fechar">✕</button></header>
+      <input type="hidden" id="lf-id">
+      <div class="field" id="lf-dev-wrap"><label for="lf-dev">Aparelho</label><select id="lf-dev" class="inp"></select></div>
+      <div class="field"><label for="lf-name">Nome da lista</label><input id="lf-name" class="inp" placeholder="Ex.: Lista principal" maxlength="60"></div>
+      <div class="field"><span class="lbl">Tipo</span><div class="seg seg-full" id="lf-type"><button type="button" data-v="xtream" class="on">Usuário, senha e servidor</button><button type="button" data-v="m3u">Link M3U</button></div></div>
+      <div class="lf-x">
+        <div class="field"><label for="lf-dns">Servidor (DNS)</label><input id="lf-dns" class="inp mono" placeholder="http://servidor.com:8080" autocomplete="off" spellcheck="false"></div>
+        <div class="row2"><div class="field"><label for="lf-user">Usuário</label><input id="lf-user" class="inp" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="lf-pass">Senha</label><input id="lf-pass" class="inp" type="password" autocomplete="new-password"></div></div>
+        <button class="linkish small" type="button" id="lf-colar">Tem um link M3U? Cole aqui que eu separo usuário, senha e servidor</button>
       </div>
-    </section>
-
-    <p class="form-msg" id="dlg-msg" role="status"></p>
+      <div class="lf-m" hidden><div class="field"><label for="lf-url">Link da lista M3U</label><input id="lf-url" class="inp mono" placeholder="http://servidor.com/get.php?username=…&amp;password=…&amp;type=m3u_plus"></div></div>
+      <p class="form-msg" id="lf-msg" role="status"></p>
+      <div class="modal-f"><button class="btn btn-ghost btn-sm" type="button" id="lf-cancel2">Cancelar</button><button class="btn btn-primary btn-sm" type="submit">Salvar lista</button></div>
+    </form>
   </dialog>
 
   <script src="assets/protecao.js" defer></script>

@@ -1,6 +1,6 @@
 // GET /api/device?mac=&key=  — usado pela TV: registra no 1º acesso e devolve as listas.
 import { assinaturaLista } from '../../src/provedor.js';
-import { db, json, fail, normalizeMac, validKey, hashKey, now, tooManyAttempts, recordAttempt, listPlaylists, deviceAuth } from '../../src/lib.js';
+import { db, json, fail, normalizeMac, validKey, hashKey, now, tooManyAttempts, recordAttempt, listPlaylists, deviceAuth, logEvent } from '../../src/lib.js';
 
 // DELETE /api/device?mac=&key= — o próprio aparelho apaga o cadastro (listas, backups, diagnóstico)
 export async function onRequestDelete({ request, env }) {
@@ -25,6 +25,7 @@ export async function onRequestGet({ request, env }) {
 
   if (!row) {
     await d.prepare('INSERT INTO devices (mac, key_hash, created_at, last_seen) VALUES (?, ?, ?, ?)').bind(mac, h, now(), now()).run();
+    await logEvent(env, request, 'aparelho', 'Aparelho novo apareceu', mac, 'aparelho');
   } else if (row.key_hash !== h) {
     if (await tooManyAttempts(env, request)) return fail('Muitas tentativas. Aguarde alguns minutos.', 429);
     await recordAttempt(env, request);
@@ -47,6 +48,11 @@ export async function onRequestGet({ request, env }) {
     categoriasBloqueadas = results;
   }
   // a TV recebe junto de cada lista os ids das categorias de canais bloqueadas nela
-  const playlists = pls.map((p) => ({ ...p, bloqueios: categoriasBloqueadas.filter((b) => b.sig === assinaturaLista(p) && b.tipo === 'live').map((b) => String(b.cat_id)) }));
+  // canais ocultados no painel (inativos): id do canal no Xtream ou o link na M3U
+  let ocultos = [];
+  if (sigs.length) ocultos = (await d.prepare(`SELECT sig, stream_id FROM chan_hide WHERE sig IN (${sigs.map(() => '?').join(',')})`).bind(...sigs).all()).results;
+  const playlists = pls.map((p) => ({ ...p,
+    bloqueios: categoriasBloqueadas.filter((b) => b.sig === assinaturaLista(p) && b.tipo === 'live').map((b) => String(b.cat_id)),
+    ocultos: ocultos.filter((o) => o.sig === assinaturaLista(p)).map((o) => String(o.stream_id)) }));
   return json({ mac, playlists, bloqueioAdulto: !!f?.adult_block, categoriasBloqueadas });
 }

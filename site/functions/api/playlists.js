@@ -1,5 +1,5 @@
 // /api/playlists — CRUD das listas do dispositivo logado.
-import { db, json, fail, readJson, normalizeUrl, isUrl, now, sessionMac, listPlaylists, MAX_PLAYLISTS } from '../../src/lib.js';
+import { db, json, fail, readJson, normalizeUrl, isUrl, now, sessionMac, listPlaylists, MAX_PLAYLISTS, logEvent } from '../../src/lib.js';
 
 function validate(d) {
   const name = String(d.name ?? '').trim();
@@ -32,6 +32,7 @@ export async function onRequest({ request, env }) {
     const id = Number(new URL(request.url).searchParams.get('id')) || 0;
     const r = await d.prepare('DELETE FROM playlists WHERE id = ? AND mac = ?').bind(id, mac).run();
     if (!r.meta.changes) return fail('Lista não encontrada.', 404);
+    await logEvent(env, request, 'lista', `Removeu a lista #${id} pelo site`, mac, 'site');
     return json({ playlists: await listPlaylists(env, mac) });
   }
 
@@ -45,11 +46,13 @@ export async function onRequest({ request, env }) {
       if (c.n >= MAX_PLAYLISTS) return fail(`Limite de ${MAX_PLAYLISTS} listas atingido.`);
       await d.prepare('INSERT INTO playlists (mac, name, type, url, dns, username, password, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
         .bind(mac, ...v, now(), now()).run();
+      await logEvent(env, request, 'lista', `Adicionou a lista "${v[0]}" pelo site`, mac, 'site');
       return json({ playlists: await listPlaylists(env, mac) }, 201);
     }
     const r = await d.prepare('UPDATE playlists SET name=?, type=?, url=?, dns=?, username=?, password=?, updated_at=? WHERE id=? AND mac=?')
       .bind(...v, now(), Number(body.id) || 0, mac).run();
     if (!r.meta.changes) return fail('Lista não encontrada.', 404);
+    await logEvent(env, request, 'lista', `Editou a lista "${v[0]}" pelo site`, mac, 'site');
     return json({ playlists: await listPlaylists(env, mac) });
   }
 

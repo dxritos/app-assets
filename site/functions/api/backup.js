@@ -1,6 +1,6 @@
 // /api/backup — usado pela TV (ou celular): envia o backup e busca uma restauração pendente.
 // POST { mac, key, data, model? }   GET ?mac=&key=  -> { restore: <dados> | null }
-import { db, json, fail, readJson, now, deviceAuth, saveBackup, BACKUP_MAX } from '../../src/lib.js';
+import { db, json, fail, readJson, now, deviceAuth, saveBackup, BACKUP_MAX, logEvent } from '../../src/lib.js';
 
 export async function onRequestPost({ request, env }) {
   const body = await readJson(request);
@@ -29,5 +29,6 @@ export async function onRequestGet({ request, env }) {
   if (!r) return json({ restore: null });
   // entregue uma vez: a TV aplica e o pedido some
   await d.prepare('DELETE FROM restores WHERE mac = ?').bind(a.mac).run();
+  await logEvent(env, request, 'backup', 'Restauração aplicada no aparelho', a.mac, 'aparelho');
   return json({ restore: JSON.parse(r.data) });
 }

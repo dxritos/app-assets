@@ -22,6 +22,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS device_flags (mac TEXT PRIMARY KEY, adult_block INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS chan_cat (pid INTEGER NOT NULL, chave TEXT NOT NULL, cat_id TEXT NOT NULL DEFAULT '', cat TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY (pid, chave))`,
   `CREATE TABLE IF NOT EXISTS cat_block (sig TEXT NOT NULL, tipo TEXT NOT NULL DEFAULT 'live', cat_id TEXT NOT NULL, cat TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY (sig, tipo, cat_id))`,
+  `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, origem TEXT NOT NULL DEFAULT 'painel', mac TEXT NOT NULL DEFAULT '', msg TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '')`,
+  `CREATE INDEX IF NOT EXISTS idx_events_at ON events(at)`,
+  `CREATE TABLE IF NOT EXISTS chan_hide (sig TEXT NOT NULL, stream_id TEXT NOT NULL, nome TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY (sig, stream_id))`,
+  `CREATE TABLE IF NOT EXISTS chan_test (pid INTEGER NOT NULL, stream_id TEXT NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL DEFAULT 0, detalhe TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY (pid, stream_id))`,
   `CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, ok INTEGER NOT NULL, ip TEXT NOT NULL, country TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '')`,
 ];
 export const BACKUP_KEEP = 10;
@@ -210,6 +214,16 @@ export async function logAdmin(env, request, ok) {
     .bind(now(), ok ? 1 : 0, clientIp(request), request.headers.get('CF-IPCountry') || '', (request.headers.get('user-agent') || '').slice(0, 160)).run();
   await d.prepare('DELETE FROM admin_log WHERE at < ?').bind(now() - 60 * 60 * 24 * 90).run();
 }
+// Registro de eventos para os logs do painel (ações do admin, do site do usuário e dos aparelhos). Guarda 90 dias.
+export async function logEvent(env, request, kind, msg, mac = '', origem = 'painel') {
+  try {
+    const d = await db(env);
+    await d.prepare('INSERT INTO events (at, kind, origem, mac, msg, ip) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(now(), kind, origem, mac || '', String(msg).slice(0, 400), request ? clientIp(request) : '').run();
+    if (Math.random() < 0.05) await d.prepare('DELETE FROM events WHERE at < ?').bind(now() - 60 * 60 * 24 * 90).run();
+  } catch { /* log nunca derruba a ação */ }
+}
+
 // Só aceita ações vindas do próprio site (bloqueia formulários de outros sites)
 export function sameOrigin(request) {
   const o = request.headers.get('origin');
