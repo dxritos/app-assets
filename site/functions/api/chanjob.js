@@ -28,7 +28,7 @@ export async function onRequestGet({ request, env }) {
   const resto = ids.slice(j.feitos, j.feitos + MAX_LOTE);
   if (!resto.length) { await d.prepare('UPDATE chan_job SET fim = 1, updated_at = ? WHERE mac = ?').bind(now(), a.mac).run(); return json({ job: null }); }
   await d.prepare('UPDATE chan_job SET updated_at = ? WHERE mac = ?').bind(now(), a.mac).run();
-  return json({ job: { pid: j.pid, total: j.total, feitos: j.feitos, itens: resto.map((id) => ({ id, u: urlsDo(p, id) })) } });
+  return json({ job: { jid: j.created_at, pid: j.pid, total: j.total, feitos: j.feitos, itens: resto.map((id) => ({ id, u: urlsDo(p, id) })) } });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -39,6 +39,8 @@ export async function onRequestPost({ request, env }) {
   const d = await db(env);
   const j = await d.prepare('SELECT * FROM chan_job WHERE mac = ?').bind(a.mac).first();
   if (!j) return fail('Nenhum teste pendente.', 404);
+  // resultado de um teste antigo (o painel já pediu outro): descarta e manda o celular parar esse
+  if (body.jid && Number(body.jid) !== j.created_at) return json({ ok: false, parar: true });
   const res = (Array.isArray(body.res) ? body.res : []).slice(0, 200);
   const t = now();
   // "recusado" (401/403...) não é gravado: não prova que o canal caiu

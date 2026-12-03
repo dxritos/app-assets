@@ -530,6 +530,8 @@ function chAviso(t) {
 function desenharCanais() {
   const tot = ch.canais.length, ok = ch.canais.filter((c) => estadoCh(c) === 'ok').length, fora = ch.canais.filter((c) => estadoCh(c) === 'fora').length;
   $('#ch-resumo').innerHTML = `<span class="badge">${tot} canais</span><span class="badge ok">${ok} no ar</span><span class="badge bad">${fora} fora do ar</span><span class="badge">${tot - ok - fora} sem teste</span><span class="badge roxo">${ch.ocultos.size} ocultos</span>`;
+  const rot = { '': 'Todos', ok: 'No ar', fora: 'Fora', nt: 'Sem teste', oc: 'Ocultos' }, qt = { '': tot, ok, fora, nt: tot - ok - fora, oc: ch.ocultos.size };
+  $$('#ch-f button').forEach((b) => (b.textContent = `${rot[b.dataset.f]} (${qt[b.dataset.f]})`));
   const lista = canaisFiltrados();
   const vis = lista.slice(0, chLimite);
   $('#ch-list').innerHTML = tabela('tbl-ch', ['', 'Canal', 'Categoria', 'Resultado', ''], vis.map((c) => {
@@ -656,8 +658,10 @@ async function acompanharCelular(inicio) {
     $('#ch-testar').hidden = true; $('#ch-parar').hidden = false; $('#ch-prog').hidden = false; $('#ch-por').disabled = true;
     $('#ch-prog b').textContent = `${j.feitos}/${j.total}`;
     $('#ch-prog u').style.width = (j.feitos / j.total * 100) + '%';
-    const parado = (r.now || srvNow()) - j.updated_at > 90;
-    chAviso(parado ? 'Esperando o celular: abra o NexoTV nele e deixe na tela (o teste começa em até 1 min).' : 'O celular está testando. Deixe o app aberto na tela até terminar; os resultados aparecem aqui sozinhos.');
+    const parado = (r.now || srvNow()) - j.updated_at > 75;
+    chAviso(!parado ? `O celular está testando (${j.feitos} de ${j.total}). Deixe o app aberto na tela até terminar; os resultados aparecem aqui sozinhos.`
+      : j.feitos ? 'O celular parou de mandar resultados: confira se o NexoTV está aberto na tela (com a tela ligada). Ele continua de onde parou.'
+      : 'Esperando o celular: abra o NexoTV nele e deixe na tela (começa em até 30 s).');
     if (Object.keys(r.testes).length) desenharCanais();
     celTimer = setTimeout(() => acompanharCelular(false), 5000);
   } catch { celTimer = setTimeout(() => acompanharCelular(false), 10000); }
