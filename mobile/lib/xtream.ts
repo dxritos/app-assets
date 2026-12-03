@@ -45,6 +45,16 @@ export async function conta(l: Lista) {
   return { exp: Number(ui.exp_date) || 0, ativas: Number(ui.active_cons) || 0, max: Number(ui.max_connections) || 0, ok: String(ui.auth) === '1' };
 }
 
+// Vídeo falhou: se a conta já está com todas as telas em uso, devolve o aviso (senão null)
+export async function avisoLimite(l: Lista | null | undefined): Promise<string | null> {
+  if (!l) return null;
+  try {
+    const c = await conta(l);
+    if (c?.ok && c.max > 0 && c.ativas >= c.max) return `Limite de telas atingido: ${c.ativas} de ${c.max} em uso. Pare de assistir em outro aparelho e tente de novo.`;
+  } catch { /* sem resposta: segue o fluxo normal */ }
+  return null;
+}
+
 export async function categorias(l: Lista, tipo: Tipo): Promise<Categoria[]> {
   // categorias bloqueadas no painel somem (por id; na M3U o "id" é o nome do grupo)
   const bloq = await bloqueadasDa(l, tipo);

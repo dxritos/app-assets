@@ -96,7 +96,7 @@ function demoApi(q, res) {
   const byCat = (list) => (cat ? list.filter((x) => x.category_id === cat) : list).filter((x, i) => !outra || (Number(x.stream_id || x.series_id) % 3 !== 0));
   const cats = (names) => names.map((n, i) => ({ category_id: String(i + 1), category_name: n, parent_id: 0 }));
   switch (a) {
-    case '': return json(res, { user_info: { username: 'demo', auth: 1, status: 'Active', exp_date: String(Math.floor(Date.now() / 1000) + 86400 * (Number(process.env.DEMO_EXP_DAYS) || 180) + 3600), max_connections: '2' }, server_info: { url: 'localhost' } });
+    case '': return json(res, { user_info: { username: 'demo', auth: 1, status: 'Active', exp_date: String(Math.floor(Date.now() / 1000) + 86400 * (Number(process.env.DEMO_EXP_DAYS) || 180) + 3600), max_connections: '2', active_cons: process.env.DEMO_FULL ? '2' : '0' }, server_info: { url: 'localhost' } });
     case 'get_live_categories': return json(res, cats(LIVE_CATS));
     case 'get_vod_categories': return json(res, cats(VOD_CATS));
     case 'get_series_categories': return json(res, cats(SERIES_CATS));
@@ -220,6 +220,8 @@ const server = http.createServer(async (req, res) => {
   if (p === '/demo/lista.m3u' || p === '/demo/xt/get.php') return send(res, 200, demoM3U(), 'audio/x-mpegurl');
   if (p === '/demo/xt/player_api.php') return demoApi(url.searchParams, res);
   const media = p.match(/^\/demo\/xt\/(live|movie|series)\/demo2?\/demo\/(\d+)\.\w+$/);
+  // DEMO_FULL=1: simula a conta com todas as telas em uso (stream recusado)
+  if (media && process.env.DEMO_FULL) { res.writeHead(403); return res.end(); }
   if (media && process.env.DEMO_VIDEO && fs.existsSync(process.env.DEMO_VIDEO)) {
     // vídeo local (testes offline): DEMO_VIDEO=/caminho/video.mp4
     const file = process.env.DEMO_VIDEO;

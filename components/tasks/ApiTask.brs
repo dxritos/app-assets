@@ -26,6 +26,15 @@ sub ExecRequest()
     else if req.cmd = "login"
         LoginXtream(c, res)
 
+    else if req.cmd = "conns"
+        ' telas em uso x limite da conta (aviso quando o vídeo falha)
+        j = HttpJson(XtBase(c))
+        if type(j) = "roAssociativeArray" and type(j.user_info) = "roAssociativeArray"
+            ui = j.user_info
+            res.ok = true
+            res.data = { active: Val(S(ui.active_cons)), max: Val(S(ui.max_connections)) }
+        end if
+
     else if req.cmd = "backup_put"
         body = FormatJson({ mac: req.mac, key: req.key, data: req.data, model: req.model })
         txt = HttpPostJson(ApiBase() + "/api/backup", body, 20000)

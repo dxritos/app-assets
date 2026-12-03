@@ -17,7 +17,7 @@ import { marcasDaLista } from '@/lib/disponivel';
 import { alternarLembrete, useLembretes } from '@/lib/lembretes';
 import { tocar } from '@/lib/fila';
 import { useCatalogo } from '@/lib/useCatalogo';
-import { urlDe } from '@/lib/xtream';
+import { avisoLimite, urlDe } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
 export default function AoVivo() {
@@ -58,9 +58,10 @@ export default function AoVivo() {
     const a = player.addListener('statusChange', ({ status: s }) => {
       setCarregandoMini(s === 'loading');
       setErroMini(s === 'error' ? 'Este canal está fora do ar agora.' : '');
+      if (s === 'error') avisoLimite(lista).then((a) => { if (a) setErroMini(a); });
     });
     return () => a.remove();
-  }, [player]);
+  }, [player, lista]);
 
   // veio da Início / lembrete: abre a categoria do canal e seleciona
   useEffect(() => {

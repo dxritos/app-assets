@@ -824,10 +824,27 @@ sub SetPlayMsg(t as String)
     msgBox.visible = m.fs and t <> "" and t <> "Carregando canal..."
 end sub
 
+' Limite de telas atingido: para de tentar, não marca o canal como com problema e explica
+sub OnConns(ev as Object)
+    r = ev.getData()
+    if not m.top.active or type(r) <> "roAssociativeArray" or r.ok <> true then return
+    d = r.data
+    if d.max > 0 and d.active >= d.max
+        m.retryTimer.control = "stop"
+        m.retries = 99
+        m.failMarked = true
+        SetPlayMsg("Limite de telas atingido: " + Int(d.active).ToStr() + " de " + Int(d.max).ToStr() + " em uso." + Chr(10) + "Pare de assistir em outro aparelho e tente de novo.")
+        if m.fs then ShowOsd()
+    end if
+end sub
+
 ' Canal caiu ou travou: tenta de novo até 3 vezes
 sub TryReconnect(reason as String)
     if m.playList = invalid then return
     print "[canal] "; reason
+    ' 1ª falha: confere se a conta está com todas as telas em uso (aí não é o canal que caiu)
+    if m.retries = 0 and S(m.global.creds.mode) = "xtream" then m.connsTask = RunTask({ cmd: "conns" }, "OnConns")
+    if m.retries > 5 then return
     if m.retries < 5
         m.retries = m.retries + 1
         SetPlayMsg("Sinal perdido. Reconectando em 3 s (tentativa " + m.retries.ToStr() + " de 5)")

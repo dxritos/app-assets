@@ -69,6 +69,19 @@ sub OnActive()
     end if
 end sub
 
+' Limite de telas atingido: para de tentar e explica
+sub OnConns(ev as Object)
+    r = ev.getData()
+    if not m.top.active or type(r) <> "roAssociativeArray" or r.ok <> true then return
+    d = r.data
+    if d.max > 0 and d.active >= d.max
+        m.retryTimer.control = "stop"
+        m.retries = 99
+        ShowLoading("Limite de telas atingido: " + Int(d.active).ToStr() + " de " + Int(d.max).ToStr() + " em uso." + Chr(10) + "Pare de assistir em outro aparelho e tente de novo.")
+        m.top.findNode("spinner").visible = false
+    end if
+end sub
+
 ' startAt: -1 = retomar automaticamente se houver posição salva
 sub RetryPlay()
     at = m.retryPos
@@ -139,6 +152,8 @@ sub OnState()
         m.slowTimer.control = "start"
     else if st = "error"
         print "[player] falhou: "; m.video.errorMsg; " (código "; S(m.video.errorCode); ")"
+        ' na 1ª falha confere se o limite de telas da conta foi atingido
+        if m.retries = 0 and S(m.global.creds.mode) = "xtream" then m.connsTask = RunTask({ cmd: "conns" }, "OnConns")
         if m.retries < 5
             m.retries = m.retries + 1
             m.retryPos = Int(m.video.position)

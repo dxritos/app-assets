@@ -22,6 +22,7 @@ import { arquivoDe } from '@/lib/downloads';
 import { agoraEProximo, epgDe, hm } from '@/lib/epg';
 import { atual, avancar, indice, irPara, proxima, todas, type Faixa } from '@/lib/fila';
 import { status } from '@/lib/site';
+import { avisoLimite } from '@/lib/xtream';
 import { COR, FONTE, RAIO } from '@/lib/tema';
 
 const TENTATIVAS = 5;
@@ -124,10 +125,20 @@ export default function Player() {
       } else if (s === 'loading') setCarregando(true);
       else if (s === 'error') {
         if (saindo.current) return;
+        // 1ª falha: confere o limite de telas da conta antes de insistir
+        if (tentativas.current === 0 && lista && !arquivoDe(faixa?.url || '')) {
+          avisoLimite(lista).then((a) => {
+            if (!a || saindo.current) return;
+            tentativas.current = TENTATIVAS + 1;
+            try { player.pause(); } catch { /* ok */ }
+            setCarregando(false); setMsg(a);
+          });
+        }
+        if (tentativas.current > TENTATIVAS) return;
         if (tentativas.current < TENTATIVAS) {
           tentativas.current += 1;
           setMsg(`Sinal perdido. Reconectando (tentativa ${tentativas.current} de ${TENTATIVAS})…`);
-          setTimeout(() => { if (faixa && !saindo.current) { player.replace(fonte(faixa)); player.play(); } }, 3000);
+          setTimeout(() => { if (faixa && !saindo.current && tentativas.current <= TENTATIVAS) { player.replace(fonte(faixa)); player.play(); } }, 3000);
         } else {
           setCarregando(false);
           setMsg(live ? 'Este canal está fora do ar agora. Escolha outro em Canais.' : `Não foi possível reproduzir. ${error?.message || ''}`);
