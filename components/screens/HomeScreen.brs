@@ -132,7 +132,7 @@ end sub
 ' ================= Fileiras =================
 ' Todas as fileiras usam pôster em pé; "cw" tem uma linha a mais (tempo restante)
 function RowSpec(kind as String) as Object
-    if kind = "cw" then return { w: 196, h: 299, gap: 28, vis: 8, height: 440 }
+    if kind = "cw" then return { w: 170, h: 255, gap: 26, vis: 9, height: 380 }
     return { w: 196, h: 299, gap: 28, vis: 8, height: 410 }
 end function
 
@@ -156,50 +156,6 @@ sub BuildRows()
         end for
         AddRow("cw", "Continuar assistindo", "cw", items)
     end if
-    ' novos episódios das séries favoritas
-    news = LoadEpNew()
-    if news.Count() > 0
-        items = []
-        for each c in LoadFavs("series")
-            f = c.Split(Chr(1))
-            if f.Count() > 5 and news[f[5]] <> invalid and not HiddenItem("series", c) then items.Push({ k: "series", c: c, isNew: true })
-        end for
-        AddRow("eps", "Novos episódios", "tall", items)
-    end if
-    sug = HomeData("rows", "tmp:/home_" + cur + ".json")
-    if type(sug) = "roAssociativeArray"
-        for each pr in [["novos", "Adicionados recentemente"], ["melhores", "Mais bem avaliados"]]
-            items = []
-            if type(sug[pr[0]]) = "roArray"
-                for each c in sug[pr[0]]
-                    k = "vod"
-                    f = c.Split(Chr(1))
-                    if f.Count() > 4 and f[4] = "series" then k = "series"
-                    if not ParentalHide() or not IsAdultName(c) then items.Push({ k: k, c: c })
-                end for
-            end if
-            if items.Count() >= 5 then AddRow(pr[0], pr[1], "tall", items)
-        end for
-    end if
-    ' salvos em outras listas que esta não tem
-    miss = []
-    seen = {}
-    for each r in rr.miss
-        if r.k <> "live" and seen[NormT(S(r.t))] <> true
-            seen[NormT(S(r.t))] = true
-            miss.Push({ k: r.k, c: r.c, t: S(r.t), img: S(r.img), miss: true, from: "recent" })
-        end if
-    end for
-    for each kind in ["vod", "series"]
-        for each c in MissingIn("fav_" + kind, kind)
-            t = TitleOf(c)
-            if seen[NormT(t)] <> true
-                seen[NormT(t)] = true
-                miss.Push({ k: kind, c: c, t: t, miss: true, from: "fav" })
-            end if
-        end for
-    end for
-    AddRow("miss", "Indisponíveis nesta lista", "tall", miss)
     LayoutRows()
 end sub
 
@@ -238,10 +194,11 @@ sub LayoutRows()
     g.removeChildrenIndex(g.getChildCount(), 0)
     ' com fileiras, os cards de cima ficam mais baixos e o título sobe
     if has
-        m.top.findNode("greet").translation = [80, 158]
-        m.top.findNode("greetSub").translation = [80, 232]
-        m.tiles.translation = [80, 300]
-        m.tiles.itemSize = [400, 350]
+        ' tudo cabe numa tela só: sem rolar, os cards de cima não saem da tela (e não perdem a arte)
+        m.top.findNode("greet").translation = [80, 140]
+        m.top.findNode("greetSub").translation = [80, 212]
+        m.tiles.translation = [80, 272]
+        m.tiles.itemSize = [400, 320]
     else
         m.top.findNode("greet").translation = [80, 200]
         m.top.findNode("greetSub").translation = [80, 280]
@@ -249,7 +206,7 @@ sub LayoutRows()
         m.tiles.itemSize = [400, 460]
         m.area = "tiles"
     end if
-    y = 690
+    y = 628
     for each r in m.rows
         sp = RowSpec(r.kind)
         r.y = y
@@ -452,13 +409,12 @@ sub FocusRow(i as Integer, animate = true as Boolean)
     r = m.rows[i]
     SetRowFocus(r, true)
     ' a fileira em foco fica logo abaixo do topo
-    ScrollTo(-(r.y - 212), animate)
+    ScrollTo(0, false)
     h = [{ k: "ok", t: "Abrir" }]
     if r.id = "cw" or r.id = "miss" then h.Push({ k: "star", t: "Remover" })
     h.Push({ k: "back", t: "Início" })
     m.top.findNode("hints").hints = h
     m.top.findNode("hints").visible = true
-    m.top.findNode("botFade").visible = true
 end sub
 
 sub ScrollTo(y as Integer, animate = true as Boolean)
