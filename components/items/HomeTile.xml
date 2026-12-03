@@ -8,7 +8,7 @@
   </interface>
   <script type="text/brightscript" uri="pkg:/components/items/HomeTile.brs"/>
   <children>
-    <Poster id="bg" translation="[12,12]" width="376" height="436" loadDisplayMode="scaleToZoom"/>
+    <Poster id="bg" translation="[12,12]" width="376" height="436" loadWidth="376" loadHeight="436" loadDisplayMode="scaleToZoom"/>
     <Poster id="frame" uri="pkg:/images/tile_ring.png" width="400" height="460" opacity="0"/>
     <Poster id="icon" translation="[48,48]" width="120" height="120"/>
     <Label id="title" translation="[48,318]" width="320" color="0xFFFFFFFF">

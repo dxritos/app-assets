@@ -130,9 +130,9 @@ sub OnResVer()
 end sub
 
 ' ================= Fileiras =================
-' wide = 320x180 (continuar assistindo) · tall = pôster 180x274
+' Todas as fileiras usam pôster em pé; "cw" tem uma linha a mais (tempo restante)
 function RowSpec(kind as String) as Object
-    if kind = "wide" then return { w: 320, h: 180, gap: 28, vis: 5, height: 324 }
+    if kind = "cw" then return { w: 196, h: 299, gap: 28, vis: 8, height: 440 }
     return { w: 196, h: 299, gap: 28, vis: 8, height: 410 }
 end function
 
@@ -154,7 +154,7 @@ sub BuildRows()
         for each r in rr.ok
             if not HiddenItem(r.k, r.c) then items.Push(r)
         end for
-        AddRow("cw", "Continuar assistindo", "wide", items)
+        AddRow("cw", "Continuar assistindo", "cw", items)
     end if
     ' novos episódios das séries favoritas
     news = LoadEpNew()
@@ -214,6 +214,14 @@ end function
 
 sub AddRow(id as String, title as String, kind as String, items as Object)
     if items.Count() = 0 then return
+    ' cada card vira nós de verdade: mais que isso pesa na Roku
+    if items.Count() > 20
+        cut = []
+        for i = 0 to 19
+            cut.Push(items[i])
+        end for
+        items = cut
+    end if
     st = m.rowState[id]
     sel = 0 : off = 0
     if st <> invalid
@@ -261,40 +269,88 @@ sub LayoutRows()
         cards = rg.createChild("Group")
         cards.translation = [0, 48]
         r.cards = cards
-        DrawRow(r, false)
+        BuildStrip(r)
         y = y + sp.height
     end for
 end sub
 
-sub DrawRow(r as Object, focused as Boolean)
-    g = r.cards
-    g.removeChildrenIndex(g.getChildCount(), 0)
+' Monta a fileira uma vez só; as setas só movem o anel e deslizam a faixa
+sub BuildStrip(r as Object)
     sp = RowSpec(r.kind)
-    if r.sel < r.off then r.off = r.sel
-    if r.sel >= r.off + sp.vis then r.off = r.sel - sp.vis + 1
-    ' desenha um a mais, cortado na borda: mostra que tem mais para o lado
-    for i = 0 to sp.vis
-        idx = r.off + i
-        if idx >= r.items.Count() then exit for
-        x = i * (sp.w + sp.gap)
-        f = focused and idx = r.sel
-        if r.kind = "wide" then DrawWide(g, r.items[idx], x, f) else DrawTall(g, r.items[idx], x, f, sp)
+    r.cards.clippingRect = [0, -12, 1840, sp.height]
+    strip = r.cards.createChild("Group")
+    strip.id = "strip_" + r.id
+    r.strip = strip
+    r.labels = []
+    for i = 0 to r.items.Count() - 1
+        r.labels.Push(DrawCard(strip, r, r.items[i], i * (sp.w + sp.gap), sp))
     end for
+    ring = strip.createChild("Poster")
+    ring.uri = "pkg:/images/poster_ring.png" : ring.width = sp.w : ring.height = sp.h
+    ring.visible = false
+    r.ring = ring
+    ClampOff(r)
+    strip.translation = [-r.off * (sp.w + sp.gap), 0]
 end sub
 
-sub DrawTall(g as Object, it as Object, x as Integer, focused as Boolean, sp as Object)
-    f = it.c.Split(Chr(1))
-    while f.Count() < 6
-        f.Push("")
-    end while
-    img = f[1]
+function ClampOff(r as Object) as Boolean
+    sp = RowSpec(r.kind)
+    old = r.off
+    if r.sel < r.off then r.off = r.sel
+    if r.sel >= r.off + sp.vis then r.off = r.sel - sp.vis + 1
+    return old <> r.off
+end function
+
+sub SetRowFocus(r as Object, focused as Boolean)
+    sp = RowSpec(r.kind)
+    r.ring.visible = focused
+    r.ring.translation = [r.sel * (sp.w + sp.gap), 0]
+    if focused then r.labels[r.sel].color = "0xFFFFFFFF" else r.labels[r.sel].color = "0xA9AFBDFF"
+end sub
+
+sub MoveSel(r as Object, n as Integer)
+    sp = RowSpec(r.kind)
+    r.labels[r.sel].color = "0xA9AFBDFF"
+    r.sel = n
+    SetRowFocus(r, true)
+    if ClampOff(r)
+        if m.stripAnim = invalid
+            m.stripAnim = m.top.createChild("Animation")
+            m.stripAnim.duration = 0.18
+            m.stripAnim.easeFunction = "outCubic"
+            m.stripInterp = m.stripAnim.createChild("Vector2DFieldInterpolator")
+            m.stripInterp.key = [0.0, 1.0]
+        end if
+        m.stripAnim.control = "stop"
+        m.stripInterp.fieldToInterp = r.strip.id + ".translation"
+        m.stripInterp.keyValue = [r.strip.translation, [-r.off * (sp.w + sp.gap), 0]]
+        m.stripAnim.control = "start"
+    end if
+end sub
+
+' Card em pé (pôster). Em "Continuar assistindo" leva selo, barra de progresso e tempo restante.
+function DrawCard(g as Object, r as Object, it as Object, x as Integer, sp as Object) as Object
+    title = "" : img = ""
+    if it.c <> invalid
+        f = it.c.Split(Chr(1))
+        if f.Count() > 0 then title = f[0]
+        if f.Count() > 1 then img = f[1]
+    end if
+    if r.kind = "cw" and S(it.t) <> "" then title = S(it.t)
     if it.img <> invalid and it.img <> "" then img = it.img
     bg = g.createChild("Rectangle")
     bg.translation = [x, 0] : bg.width = sp.w : bg.height = sp.h : bg.color = "0x1A1D27FF"
     p = g.createChild("Poster")
-    p.translation = [x, 0] : p.width = sp.w : p.height = sp.h : p.uri = img
-    p.loadWidth = sp.w : p.loadHeight = sp.h : p.loadDisplayMode = "scaleToZoom"
-    p.failedBitmapUri = "pkg:/images/placeholder.png" : p.loadingBitmapUri = "pkg:/images/placeholder.png"
+    p.uri = img
+    if it.k = "live"
+        ' logo de canal: inteiro, centralizado
+        p.translation = [x + 20, 90] : p.width = sp.w - 40 : p.height = 120
+        p.loadWidth = sp.w - 40 : p.loadHeight = 120 : p.loadDisplayMode = "scaleToFit"
+    else
+        p.translation = [x, 0] : p.width = sp.w : p.height = sp.h
+        p.loadWidth = sp.w : p.loadHeight = sp.h : p.loadDisplayMode = "scaleToZoom"
+        p.failedBitmapUri = "pkg:/images/placeholder.png" : p.loadingBitmapUri = "pkg:/images/placeholder.png"
+    end if
     if it.miss = true
         sh = g.createChild("Rectangle")
         sh.translation = [x, 0] : sh.width = sp.w : sh.height = sp.h : sh.color = "0x0A0B10B3"
@@ -313,82 +369,63 @@ sub DrawTall(g as Object, it as Object, x as Integer, focused as Boolean, sp as 
         nl.translation = [x + 10, 10] : nl.width = 116 : nl.height = 34 : nl.horizAlign = "center" : nl.vertAlign = "center"
         nl.text = "NOVO EP." : nl.color = "0xFFFFFFFF" : nl.font = MkFont("pkg:/fonts/Poppins-SemiBold.ttf", 17)
     end if
-    if focused
-        rg = g.createChild("Poster")
-        rg.uri = "pkg:/images/poster_ring.png" : rg.translation = [x, 0] : rg.width = sp.w : rg.height = sp.h
+    sub2 = ""
+    if r.kind = "cw"
+        tag = ""
+        if it.k = "live"
+            tag = "AO VIVO" : sub2 = "Canal ao vivo"
+        else
+            if it.k = "vod" then tag = "" else tag = S(it.e)
+            ri = LoadResumeInfo(S(it.u), S(it.tk))
+            if ri.pos > 0 and ri.dur > 0
+                tr = g.createChild("Rectangle")
+                tr.translation = [x + 12, sp.h - 16] : tr.width = sp.w - 24 : tr.height = 5 : tr.color = "0xFFFFFF40"
+                fl = g.createChild("Rectangle")
+                fl.translation = [x + 12, sp.h - 16] : fl.width = Int((sp.w - 24) * ri.pos / ri.dur) : fl.height = 5 : fl.color = "0xE5484DFF"
+                left = Int((ri.dur - ri.pos + 30) / 60)
+                if left >= 60 then sub2 = "Restam " + Int(left / 60).ToStr() + "h " + TwoDigits(left mod 60) + "min" else sub2 = "Restam " + left.ToStr() + " min"
+            else if it.k = "series"
+                sub2 = "Próximo episódio"
+            else
+                sub2 = "Assistir de novo"
+            end if
+        end if
+        if tag <> ""
+            tw = 24 + Len(tag) * 10
+            if tw > sp.w - 20 then tw = sp.w - 20
+            tb = g.createChild("Poster")
+            tb.translation = [x + 10, 10] : tb.width = tw : tb.height = 30
+            if it.k = "live" then tb.uri = "pkg:/images/tag_live.9.png" else tb.uri = "pkg:/images/tag_dark.9.png"
+            tl = g.createChild("Label")
+            tl.translation = [x + 10, 10] : tl.width = tw : tl.height = 30 : tl.horizAlign = "center" : tl.vertAlign = "center"
+            tl.text = tag : tl.color = "0xFFFFFFFF" : tl.font = MkFont("pkg:/fonts/Poppins-SemiBold.ttf", 15)
+        end if
     end if
     t = g.createChild("Label")
-    t.translation = [x, sp.h + 12] : t.width = sp.w : t.text = CleanTitle(f[0]) : t.maxLines = 1
-    if focused then t.color = "0xFFFFFFFF" else t.color = "0xA9AFBDFF"
+    t.translation = [x, sp.h + 12] : t.width = sp.w : t.text = CleanTitle(title) : t.maxLines = 1
+    t.color = "0xA9AFBDFF"
     t.font = MkFont("pkg:/fonts/Inter-Regular.otf", 19)
-end sub
+    if sub2 <> ""
+        s2 = g.createChild("Label")
+        s2.translation = [x, sp.h + 40] : s2.width = sp.w : s2.text = sub2 : s2.color = "0x6E7487FF"
+        s2.font = MkFont("pkg:/fonts/Inter-Regular.otf", 17)
+    end if
+    return t
+end function
 
 ' Tira "(2020)" e afins do fim do título (fica mais limpo no card)
 function CleanTitle(t as String) as String
-    rx = CreateObject("roRegex", "\s*\(\d{4}\)\s*$", "")
-    return rx.Replace(t, "")
+    if m.ctRx = invalid then m.ctRx = CreateObject("roRegex", "\s*\(\d{4}\)\s*$", "")
+    return m.ctRx.Replace(t, "")
 end function
 
-sub DrawWide(g as Object, r as Object, x as Integer, focused as Boolean)
-    bg = g.createChild("Poster")
-    bg.translation = [x, 0] : bg.width = 320 : bg.height = 180 : bg.uri = "pkg:/images/cw_bg.9.png"
-    img = g.createChild("Poster")
-    img.translation = [x, 0] : img.width = 320 : img.height = 180 : img.uri = S(r.img)
-    img.loadWidth = 320 : img.loadHeight = 180
-    if r.k = "live"
-        img.loadDisplayMode = "scaleToFit"
-        img.translation = [x + 60, 30] : img.width = 200 : img.height = 120
-    else
-        img.loadDisplayMode = "scaleToZoom"
-    end if
-    sub2 = ""
-    tag = ""
-    if r.k = "live"
-        tag = "AO VIVO"
-        sub2 = "Canal ao vivo"
-    else
-        if r.k = "vod" then tag = "Filme" else tag = S(r.e)
-        ri = LoadResumeInfo(S(r.u), S(r.tk))
-        if ri.pos > 0 and ri.dur > 0
-            pct = ri.pos / ri.dur
-            tr = g.createChild("Rectangle")
-            tr.translation = [x + 14, 164] : tr.width = 292 : tr.height = 5 : tr.color = "0xFFFFFF40"
-            fl = g.createChild("Rectangle")
-            fl.translation = [x + 14, 164] : fl.width = Int(292 * pct) : fl.height = 5 : fl.color = "0xE5484DFF"
-            left = Int((ri.dur - ri.pos + 30) / 60)
-            if left >= 60 then sub2 = "Restam " + Int(left / 60).ToStr() + "h " + TwoDigits(left mod 60) + "min" else sub2 = "Restam " + left.ToStr() + " min"
-        else if r.k = "series"
-            sub2 = "Próximo episódio"
-        else
-            sub2 = "Assistir de novo"
-        end if
-    end if
-    mk = g.createChild("Poster")
-    mk.translation = [x, 0] : mk.width = 320 : mk.height = 180 : mk.uri = "pkg:/images/cw_mask.png"
-    if tag <> ""
-        tb = g.createChild("Poster")
-        tw = 24 + Len(tag) * 11
-        tb.translation = [x + 12, 12] : tb.width = tw : tb.height = 30
-        if r.k = "live" then tb.uri = "pkg:/images/tag_live.9.png" else tb.uri = "pkg:/images/tag_dark.9.png"
-        tl = g.createChild("Label")
-        tl.translation = [x + 12, 12] : tl.width = tw : tl.height = 30 : tl.horizAlign = "center" : tl.vertAlign = "center"
-        tl.text = tag : tl.color = "0xFFFFFFFF" : tl.font = MkFont("pkg:/fonts/Poppins-SemiBold.ttf", 16)
-    end if
-    if focused
-        rg = g.createChild("Poster")
-        rg.translation = [x, 0] : rg.width = 320 : rg.height = 180 : rg.uri = "pkg:/images/cw_ring.png"
-    end if
-    t = g.createChild("Label")
-    t.translation = [x, 192] : t.width = 320 : t.text = S(r.t)
-    if focused then t.color = "0xFFFFFFFF" else t.color = "0xD8DCE6FF"
-    t.font = MkFont("pkg:/fonts/Poppins-SemiBold.ttf", 22)
-    s2 = g.createChild("Label")
-    s2.translation = [x, 224] : s2.width = 320 : s2.text = sub2 : s2.color = "0x8A90A2FF"
-    s2.font = MkFont("pkg:/fonts/Inter-Regular.otf", 19)
-end sub
-
+' Fontes compartilhadas (um nó Font por label deixava a Home lenta)
 function MkFont(uri as String, size as Integer) as Object
+    if m.fontCache = invalid then m.fontCache = {}
+    key = uri + "|" + size.ToStr()
+    if m.fontCache[key] <> invalid then return m.fontCache[key]
     f = CreateObject("roSGNode", "Font")
+    m.fontCache[key] = f
     f.uri = uri
     f.size = size
     return f
@@ -396,7 +433,7 @@ end function
 
 ' ---------- foco e rolagem ----------
 sub SetTiles()
-    if m.area = "row" and m.rowSel < m.rows.Count() then DrawRow(m.rows[m.rowSel], false)
+    if m.area = "row" and m.rowSel < m.rows.Count() then SetRowFocus(m.rows[m.rowSel], false)
     m.area = "tiles"
     m.global.focusArea = "tiles"
     m.tiles.setFocus(true)
@@ -406,13 +443,14 @@ sub SetTiles()
 end sub
 
 sub FocusRow(i as Integer, animate = true as Boolean)
-    if m.area = "row" and m.rowSel <> i and m.rowSel < m.rows.Count() then DrawRow(m.rows[m.rowSel], false)
+    if m.area = "row" and m.rowSel <> i and m.rowSel < m.rows.Count() then SetRowFocus(m.rows[m.rowSel], false)
     m.area = "row"
     m.rowSel = i
     m.global.focusArea = "home_cw"
-    m.top.setFocus(true)
+    ' foco num nó próprio: setFocus no m.top deixava a grade de cima com o foco e ela comia ← →
+    m.top.findNode("keyTrap").setFocus(true)
     r = m.rows[i]
-    DrawRow(r, true)
+    SetRowFocus(r, true)
     ' a fileira em foco fica logo abaixo do topo
     ScrollTo(-(r.y - 212), animate)
     h = [{ k: "ok", t: "Abrir" }]
@@ -446,7 +484,7 @@ end sub
 sub OpenItem()
     r = m.rows[m.rowSel]
     it = r.items[r.sel]
-    if r.kind = "wide"
+    if r.kind = "cw"
         OpenCw(it)
         return
     end if
@@ -496,7 +534,7 @@ end sub
 sub OnMissingBtn()
     doRemove = (m.dlg.buttonSelected = 1)
     m.dlg.close = true
-    m.top.setFocus(true)
+    if m.area = "row" then m.top.findNode("keyTrap").setFocus(true) else m.tiles.setFocus(true)
     if doRemove then RemoveItem(m.dlgItem)
 end sub
 
@@ -532,9 +570,9 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         else if key = "back"
             SetTiles()
         else if key = "left"
-            if r.sel > 0 then r.sel = r.sel - 1 : DrawRow(r, true)
+            if r.sel > 0 then MoveSel(r, r.sel - 1)
         else if key = "right"
-            if r.sel < r.items.Count() - 1 then r.sel = r.sel + 1 : DrawRow(r, true)
+            if r.sel < r.items.Count() - 1 then MoveSel(r, r.sel + 1)
         else if key = "OK"
             OpenItem()
         else if key = "options" and (r.id = "cw" or r.id = "miss")

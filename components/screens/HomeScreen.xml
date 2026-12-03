@@ -8,6 +8,7 @@
   <script type="text/brightscript" uri="pkg:/components/Utils.brs"/>
   <script type="text/brightscript" uri="pkg:/components/screens/HomeScreen.brs"/>
   <children>
+    <Group id="keyTrap" focusable="true"/>
     <!-- Fundo: luzes suaves (estáticas) -->
     <Rectangle width="1920" height="1080" color="0x090A12FF"/>
     <Poster id="g1" uri="pkg:/images/glow_purple.png" width="1400" height="1400" translation="[1100,-600]" opacity="0.9"/>
@@ -27,8 +28,8 @@
       <Group id="rows"/>
     </Group>
     <!-- topo fixo por cima da página quando ela rola -->
-    <Poster id="topFade" uri="pkg:/images/grad_top.png" translation="[0,168]" width="1920" height="34" opacity="0"/>
-    <Rectangle id="topBar" width="1920" height="170" color="0x090A12FF" opacity="0"/>
+    <Poster id="topFade" uri="pkg:/images/grad_top.png" translation="[0,188]" width="1920" height="22" opacity="0"/>
+    <Rectangle id="topBar" width="1920" height="190" color="0x090A12FF" opacity="0"/>
     <Poster id="logo2" uri="pkg:/images/logo.png" translation="[80,56]" width="214" height="72"/>
     <!-- Relógio: selo com data abreviada + hora -->
     <Poster id="clockPill" uri="pkg:/images/clock_pill.png" translation="[1500,56]" width="340" height="72"/>

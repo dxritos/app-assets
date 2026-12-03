@@ -21,6 +21,8 @@ sub Layout()
     h = m.top.height
     if h <= 0 then return
     m.top.findNode("bg").height = h - 24
+    ' carrega a arte no tamanho do card (a original tem 752px e pesa na memória de imagens da Roku)
+    m.top.findNode("bg").loadHeight = h - 24
     m.top.findNode("bg").uri = TileUri()
     m.top.findNode("frame").height = h
     if h < 460 then m.top.findNode("frame").uri = "pkg:/images/tile_ring_s.png" else m.top.findNode("frame").uri = "pkg:/images/tile_ring.png"
