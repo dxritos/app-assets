@@ -183,6 +183,15 @@ export async function onRequestGet({ request, env }) {
   const mac = normalizeMac(q.get('mac'));
   if (!mac) return fail('Aparelho inválido.');
 
+  // andamento do teste de canais feito pelo celular + resultados novos
+  if (action === 'jobstatus') {
+    const j = await d.prepare('SELECT pid, total, feitos, parar, fim, created_at, updated_at FROM chan_job WHERE mac = ?').bind(mac).first();
+    if (!j) return json({ job: null, testes: {} });
+    const desde = Number(q.get('desde')) || j.created_at;
+    const { results } = await d.prepare('SELECT stream_id, ok, ms, detalhe, at FROM chan_test WHERE pid = ? AND at >= ?').bind(j.pid, desde).all();
+    return json({ job: j, testes: Object.fromEntries(results.map((x) => [x.stream_id, x])), now: now() });
+  }
+
   if (action === 'backups') {
     const { results } = await d.prepare('SELECT id, created_at, size FROM backups WHERE mac = ? ORDER BY id DESC').bind(mac).all();
     const { results: lists } = await d.prepare("SELECT id, name, type, url, dns, username AS user, CASE WHEN password <> '' THEN 1 ELSE 0 END AS hasPass FROM playlists WHERE mac = ? ORDER BY id").bind(mac).all();
@@ -357,6 +366,26 @@ export async function onRequestPost({ request, env }) {
         .bind(p.id, chave, r.estado === 'ok' ? 1 : 0, r.ms || 0, r.detalhe || '', now()).run();
     }
     return json(r);
+  }
+  // teste de canais pelo celular (o provedor recusa o teste vindo do site)
+  if (body.action === 'jobcreate') {
+    const mac = normalizeMac(body.mac);
+    const dev = mac && await d.prepare("SELECT m.kind FROM devices dv LEFT JOIN device_meta m ON m.mac = dv.mac WHERE dv.mac = ?").bind(mac).first();
+    if (!dev) return fail('Aparelho não encontrado.', 404);
+    if (dev.kind !== 'celular') return fail('O teste por aparelho só funciona no celular.');
+    const p = await d.prepare('SELECT id, name FROM playlists WHERE id = ?').bind(Number(body.pid) || 0).first();
+    if (!p) return fail('Lista não encontrada.', 404);
+    const ids = (Array.isArray(body.ids) ? body.ids : []).map(String).slice(0, 20000);
+    if (!ids.length) return fail('Nenhum canal para testar.');
+    await d.prepare(`INSERT INTO chan_job (mac, pid, ids, total, feitos, parar, fim, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0, 0, ?, ?)
+      ON CONFLICT(mac) DO UPDATE SET pid = excluded.pid, ids = excluded.ids, total = excluded.total, feitos = 0, parar = 0, fim = 0, created_at = excluded.created_at, updated_at = excluded.updated_at`)
+      .bind(mac, p.id, JSON.stringify(ids), ids.length, now(), now()).run();
+    await logEvent(env, request, 'canais', `Pediu ao celular para testar ${ids.length} canal(is) da lista "${p.name}"`, mac);
+    return json({ ok: true });
+  }
+  if (body.action === 'jobstop') {
+    await d.prepare('UPDATE chan_job SET parar = 1 WHERE mac = ?').bind(normalizeMac(body.mac) || '').run();
+    return json({ ok: true });
   }
   // oculta/mostra canais da lista em todos os aparelhos que usam essa lista
   if (body.action === 'chanhide') {

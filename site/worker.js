@@ -8,8 +8,9 @@ import * as meta from './functions/api/meta.js';
 import * as diag from './functions/api/diag.js';
 import * as status from './functions/api/status.js';
 import * as migrar from './functions/api/migrar.js';
+import * as chanjob from './functions/api/chanjob.js';
 
-const routes = { '/api/device': device, '/api/auth': auth, '/api/playlists': playlists, '/api/backup': backup, '/api/admin': admin, '/api/meta': meta, '/api/diag': diag, '/api/status': status, '/api/migrar': migrar };
+const routes = { '/api/device': device, '/api/auth': auth, '/api/playlists': playlists, '/api/backup': backup, '/api/admin': admin, '/api/meta': meta, '/api/diag': diag, '/api/status': status, '/api/migrar': migrar, '/api/chanjob': chanjob };
 
 export default {
   async fetch(request, env, ctx) {

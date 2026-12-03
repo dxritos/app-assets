@@ -1,0 +1,52 @@
+// Teste de canais feito pelo celular (internet de casa), quando o provedor recusa o teste vindo do site.
+// GET  /api/chanjob?mac&key           -> { job: { pid, itens: [{ id, u: [urls] }] } } (só o que falta testar) ou { job: null }
+// POST /api/chanjob { mac, key, res: [{ id, ok, ms, d }], fim } -> grava em chan_test; { parar }
+import { db, json, fail, readJson, now, deviceAuth } from '../../src/lib.js';
+import { contaDe } from '../../src/provedor.js';
+
+const MAX_LOTE = 400; // canais entregues por pedido (o app pede de novo quando termina)
+
+function urlsDo(p, id) {
+  if (/^https?:\/\//i.test(id)) return [id];
+  const c = contaDe(p);
+  if (!c) return [];
+  const b = `${c.base}/live/${encodeURIComponent(c.user)}/${encodeURIComponent(c.pass)}/${encodeURIComponent(id)}`;
+  return [b + '.m3u8', b + '.ts'];
+}
+
+export async function onRequestGet({ request, env }) {
+  const q = new URL(request.url).searchParams;
+  const a = await deviceAuth(env, request, q.get('mac'), String(q.get('key') ?? ''));
+  if (a.error) return a.error;
+  const d = await db(env);
+  const j = await d.prepare('SELECT * FROM chan_job WHERE mac = ? AND fim = 0 AND parar = 0').bind(a.mac).first();
+  if (!j) return json({ job: null });
+  const p = await d.prepare('SELECT * FROM playlists WHERE id = ?').bind(j.pid).first();
+  if (!p) { await d.prepare('UPDATE chan_job SET fim = 1 WHERE mac = ?').bind(a.mac).run(); return json({ job: null }); }
+  let ids = [];
+  try { ids = JSON.parse(j.ids); } catch { /* vazio */ }
+  const resto = ids.slice(j.feitos, j.feitos + MAX_LOTE);
+  if (!resto.length) { await d.prepare('UPDATE chan_job SET fim = 1, updated_at = ? WHERE mac = ?').bind(now(), a.mac).run(); return json({ job: null }); }
+  await d.prepare('UPDATE chan_job SET updated_at = ? WHERE mac = ?').bind(now(), a.mac).run();
+  return json({ job: { pid: j.pid, total: j.total, feitos: j.feitos, itens: resto.map((id) => ({ id, u: urlsDo(p, id) })) } });
+}
+
+export async function onRequestPost({ request, env }) {
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const a = await deviceAuth(env, request, body.mac, String(body.key ?? ''));
+  if (a.error) return a.error;
+  const d = await db(env);
+  const j = await d.prepare('SELECT * FROM chan_job WHERE mac = ?').bind(a.mac).first();
+  if (!j) return fail('Nenhum teste pendente.', 404);
+  const res = (Array.isArray(body.res) ? body.res : []).slice(0, 200);
+  const t = now();
+  // "recusado" (401/403...) não é gravado: não prova que o canal caiu
+  const st = res.filter((r) => r && r.id != null && r.estado !== 'indisponivel').map((r) =>
+    d.prepare('INSERT INTO chan_test (pid, stream_id, ok, ms, detalhe, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(pid, stream_id) DO UPDATE SET ok = excluded.ok, ms = excluded.ms, detalhe = excluded.detalhe, at = excluded.at')
+      .bind(j.pid, String(r.id).slice(0, 500), r.ok ? 1 : 0, Math.max(0, Number(r.ms) || 0), String(r.d || '').slice(0, 120) + ' (celular)', t));
+  for (let i = 0; i < st.length; i += 50) await d.batch(st.slice(i, i + 50));
+  const feitos = Math.min(j.total, j.feitos + res.length);
+  await d.prepare('UPDATE chan_job SET feitos = ?, fim = ?, updated_at = ? WHERE mac = ?').bind(feitos, body.fim || feitos >= j.total ? 1 : 0, t, a.mac).run();
+  return json({ ok: true, parar: !!j.parar });
+}

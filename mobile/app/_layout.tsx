@@ -17,6 +17,7 @@ import { iniciarDownloads } from '@/lib/downloads';
 import { prepararNotificacoes } from '@/lib/lembretes';
 import { registrarNovidades } from '@/lib/novidades';
 import { ligarBackupAutomatico } from '@/lib/nuvem';
+import { ligarTestador } from '@/lib/testador';
 import * as QuickActions from 'expo-quick-actions';
 import * as Updates from 'expo-updates';
 import { useQuickActionRouting, type RouterAction } from 'expo-quick-actions/router';
@@ -53,6 +54,7 @@ export default function Raiz() {
     prepararNotificacoes();
     registrarNovidades();
     ligarBackupAutomatico();
+    ligarTestador();
     // tocou no lembrete: abre o canal no Ao vivo
     const abrir = (r: Notifications.NotificationResponse | null, quente = false) => {
       const d = r?.notification.request.content.data as { tipo?: string; canal?: string; cat?: string } | undefined;
