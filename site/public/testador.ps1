@@ -22,6 +22,7 @@ $http.Timeout = [TimeSpan]::FromSeconds(60)
 [void]$http.DefaultRequestHeaders.TryAddWithoutValidation('User-Agent', 'VLC/3.0.20 LibVLC/3.0.20')
 $RECUSA = @(401, 403, 405, 429, 451, 458, 509, 512)
 
+$FUNCS = @'
 # Abre o endereco e para nos primeiros bytes de video (a playlist HLS e lida inteira)
 function Abrir([string]$url) {
   $ini = [Environment]::TickCount
@@ -83,6 +84,38 @@ function Testar($it) {
   if ($recusou) { return @{ id = "$($it.id)"; ok = $false; ms = ([Environment]::TickCount - $ini); d = "Recusou ($recusou)"; estado = 'indisponivel' } }
   return $ultimo
 }
+'@
+. ([scriptblock]::Create($FUNCS))
+
+# Quantos testes ao mesmo tempo: telas livres da conta (max - em uso), de 1 a 4.
+# Assim nunca passa do limite do plano nem derruba quem esta assistindo.
+function Conexoes($url) {
+  if ("$url" -match '^(https?://[^/]+)/live/([^/]+)/([^/]+)/') {
+    try {
+      $i = Invoke-RestMethod -Uri "$($Matches[1])/player_api.php?username=$($Matches[2])&password=$($Matches[3])" -TimeoutSec 10 -UseBasicParsing -UserAgent 'VLC/3.0.20 LibVLC/3.0.20'
+      $livre = [int]$i.user_info.max_connections - [int]$i.user_info.active_cons
+      return [Math]::Max(1, [Math]::Min(4, $livre))
+    } catch {}
+  }
+  return 1
+}
+
+$POOL = $null
+function Grupo($itens) {
+  if ($itens.Count -le 1 -or -not $POOL) { return @($itens | ForEach-Object { Testar $_ }) }
+  $rodando = @()
+  foreach ($it in $itens) {
+    $ps = [powershell]::Create(); $ps.RunspacePool = $POOL
+    [void]$ps.AddScript("param(`$it, `$http, `$TEMPO, `$RECUSA)`n" + $FUNCS + "`nTestar `$it").AddArgument($it).AddArgument($http).AddArgument($TEMPO).AddArgument($RECUSA)
+    $rodando += ,@($ps, $ps.BeginInvoke(), $it)
+  }
+  $out = @()
+  foreach ($r in $rodando) {
+    try { $x = $r[0].EndInvoke($r[1]) | Select-Object -Last 1; if ($null -eq $x) { throw "vazio" }; $out += ,($x.psobject.BaseObject) } catch { $out += ,(Testar $r[2]) }
+    $r[0].Dispose()
+  }
+  return $out
+}
 
 function Pedir() {
   return Invoke-RestMethod -Uri ("$SITE/api/chanjob?mac=" + [Uri]::EscapeDataString($MAC) + "&key=$KEY&v=$V") -TimeoutSec 60 -UseBasicParsing
@@ -114,21 +147,38 @@ while ($true) {
   }
   Write-Host ''
   $jid = $job.jid; $feitos = [int]$job.feitos; $total = [int]$job.total
+  $itens = @($job.itens)
+  $N = Conexoes $itens[0].u[0]
+  if ($N -gt 1) {
+    try { $POOL = [runspacefactory]::CreateRunspacePool(1, $N); $POOL.Open() } catch { $POOL = $null; $N = 1 }
+  }
+  Write-Host ("  Testando {0} por vez (telas livres da conta)." -f $N) -ForegroundColor Cyan
   $lote = New-Object System.Collections.ArrayList
   $recusas = 0; $parar = $false; $enviado = [Environment]::TickCount
-  foreach ($it in @($job.itens)) {
-    $res = Testar $it
-    [void]$lote.Add($res)
-    $feitos++
-    $cor = if ($res.estado -eq 'ok') { 'Green' } elseif ($res.estado -eq 'fora') { 'Red' } else { 'Yellow' }
-    Write-Host ("  [{0}/{1}] {2,-12} {3}" -f $feitos, $total, $res.estado.Replace('indisponivel', 'recusado'), $res.d) -ForegroundColor $cor
-    $recusas = if ($res.estado -eq 'indisponivel') { $recusas + 1 } else { 0 }
+  $k = 0
+  while ($k -lt $itens.Count -and -not $parar) {
+    $g = @($itens[$k..([Math]::Min($itens.Count, $k + $N) - 1)]); $k += $g.Count
+    $rs = @(Grupo $g)
+    if ($N -gt 1 -and @($rs | Where-Object { $_.estado -eq 'indisponivel' }).Count) {
+      # a conta recusou testes simultaneos: segue um por vez e refaz os recusados
+      $N = 1
+      Write-Host '  A conta recusou testes simultaneos. Seguindo um por vez.' -ForegroundColor Yellow
+      for ($x = 0; $x -lt $rs.Count; $x++) { if ($rs[$x].estado -eq 'indisponivel') { $rs[$x] = Testar $g[$x] } }
+    }
+    foreach ($res in $rs) {
+      [void]$lote.Add($res)
+      $feitos++
+      $cor = if ($res.estado -eq 'ok') { 'Green' } elseif ($res.estado -eq 'fora') { 'Red' } else { 'Yellow' }
+      Write-Host ("  [{0}/{1}] {2,-12} {3}" -f $feitos, $total, "$($res.estado)".Replace('indisponivel', 'recusado'), $res.d) -ForegroundColor $cor
+      $recusas = if ($res.estado -eq 'indisponivel') { $recusas + 1 } else { 0 }
+    }
     if ($lote.Count -ge 5 -or $recusas -ge 5 -or ([Environment]::TickCount - $enviado) -gt 15000) {
       try { $p = Enviar $jid $lote ($recusas -ge 5) } catch { $p = $false }
       $lote.Clear(); $enviado = [Environment]::TickCount
-      if ($p -or $recusas -ge 5) { $parar = $true; break }
+      if ($p -or $recusas -ge 5) { $parar = $true }
     }
   }
+  if ($POOL) { try { $POOL.Close(); $POOL.Dispose() } catch {}; $POOL = $null }
   if ($lote.Count -gt 0) { try { if (Enviar $jid $lote $false) { $parar = $true } } catch {} }
   if ($recusas -ge 5) { Write-Host '  O servidor da lista recusou 5 seguidos (todas as telas em uso?). Teste parado.' -ForegroundColor Yellow }
   elseif ($parar) { Write-Host '  Teste parado pelo painel.' -ForegroundColor Yellow }

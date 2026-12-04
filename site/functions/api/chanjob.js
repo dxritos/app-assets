@@ -11,7 +11,7 @@ function urlsDo(p, id) {
   const c = contaDe(p);
   if (!c) return [];
   const b = `${c.base}/live/${encodeURIComponent(c.user)}/${encodeURIComponent(c.pass)}/${encodeURIComponent(id)}`;
-  return [b + '.m3u8', b + '.ts'];
+  return [b + '.ts', b + '.m3u8']; // .ts primeiro: 1 pedido só (o .m3u8 precisa de 2)
 }
 
 export async function onRequestGet({ request, env }) {
