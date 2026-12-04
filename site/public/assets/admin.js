@@ -538,7 +538,7 @@ const ehPc = (mac) => devByMac(mac)?.kind === 'pc';
 const celulares = () => devices.filter((d) => d.kind === 'celular' || d.kind === 'pc').sort((a, b) => (b.tester_at || b.status_at || 0) - (a.tester_at || a.status_at || 0));
 function estadoCel(d) {
   if (!d) return { cls: 'off', t: 'Aparelho não encontrado.' };
-  const aberto = d.tester_at && srvNow() - d.tester_at < 70;
+  const aberto = d.tester_at && srvNow() - d.tester_at < 90;
   if (d.kind === 'pc') return aberto
     ? { cls: 'on', curto: 'pronto', t: 'Testador aberto no computador e pronto. O teste usa a internet de casa, que o provedor não bloqueia.' }
     : { cls: 'off', curto: 'fechado', t: `Testador fechado${d.tester_at ? ` (visto ${ago(d.tester_at)})` : ''}. Cole o comando no PowerShell do computador e deixe a janela aberta.` };

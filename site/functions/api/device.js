@@ -31,7 +31,7 @@ export async function onRequestGet({ request, env }) {
     await recordAttempt(env, request);
     return fail('Senha do dispositivo não confere.', 403);
   } else {
-    await d.prepare('UPDATE devices SET last_seen = ? WHERE mac = ?').bind(now(), mac).run();
+    await d.prepare('UPDATE devices SET last_seen = ? WHERE mac = ? AND last_seen < ?').bind(now(), mac, now() - 120).run();
   }
   // app de celular: aparece como "Celular" no painel (sem trocar o nome que o dono deu)
   if (q.get('kind') === 'celular') {

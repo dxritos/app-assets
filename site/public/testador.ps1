@@ -143,7 +143,7 @@ while ($true) {
   $job = $r.job
   if (-not $job -or -not $job.itens) {
     Write-Host ("`r  Aguardando pedido do painel... " + (Get-Date -Format 'HH:mm:ss') + '   ') -NoNewline
-    Start-Sleep -Seconds 5; continue
+    Start-Sleep -Seconds 10; continue
   }
   Write-Host ''
   $jid = $job.jid; $feitos = [int]$job.feitos; $total = [int]$job.total
@@ -172,7 +172,7 @@ while ($true) {
       Write-Host ("  [{0}/{1}] {2,-12} {3}" -f $feitos, $total, "$($res.estado)".Replace('indisponivel', 'recusado'), $res.d) -ForegroundColor $cor
       $recusas = if ($res.estado -eq 'indisponivel') { $recusas + 1 } else { 0 }
     }
-    if ($lote.Count -ge 5 -or $recusas -ge 5 -or ([Environment]::TickCount - $enviado) -gt 15000) {
+    if ($lote.Count -ge 40 -or $recusas -ge 5 -or ([Environment]::TickCount - $enviado) -gt 20000) {
       try { $p = Enviar $jid $lote ($recusas -ge 5) } catch { $p = $false }
       $lote.Clear(); $enviado = [Environment]::TickCount
       if ($p -or $recusas -ge 5) { $parar = $true }

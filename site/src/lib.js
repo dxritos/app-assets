@@ -38,6 +38,8 @@ export async function db(env) {
   if (!env.DB) throw new Error('Binding D1 "DB" não configurado.');
   if (!schemaReady) {
     await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+    // índice à parte: se o limite diário de gravações do D1 acabou, não derruba o resto
+    try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_chan_test_at ON chan_test(pid, at)').run(); } catch { /* tenta de novo depois */ }
     schemaReady = true;
   }
   return env.DB;

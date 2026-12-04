@@ -17,6 +17,6 @@ export async function onRequestPost({ request, env }) {
   const d = await db(env);
   await d.prepare('INSERT INTO device_status (mac, at, data) VALUES (?, ?, ?) ON CONFLICT(mac) DO UPDATE SET at = excluded.at, data = excluded.data')
     .bind(a.mac, now(), JSON.stringify(data)).run();
-  await d.prepare('UPDATE devices SET last_seen = ? WHERE mac = ?').bind(now(), a.mac).run();
+  await d.prepare('UPDATE devices SET last_seen = ? WHERE mac = ? AND last_seen < ?').bind(now(), a.mac, now() - 120).run();
   return json({ ok: true });
 }

@@ -12,7 +12,7 @@ export async function onRequestPost({ request, env }) {
   try { JSON.parse(data); } catch { return fail('Backup inválido.'); }
   await saveBackup(env, a.mac, data);
   const d = await db(env);
-  await d.prepare('UPDATE devices SET last_seen = ? WHERE mac = ?').bind(now(), a.mac).run();
+  await d.prepare('UPDATE devices SET last_seen = ? WHERE mac = ? AND last_seen < ?').bind(now(), a.mac, now() - 120).run();
   if (body.model) {
     await d.prepare(`INSERT INTO device_meta (mac, model) VALUES (?, ?) ON CONFLICT(mac) DO UPDATE SET model = excluded.model`)
       .bind(a.mac, String(body.model).slice(0, 80)).run();

@@ -108,7 +108,7 @@ export async function rodada() {
         const r = await testarCanal(it);
         lote.push(r);
         recusas = r.estado === 'indisponivel' ? recusas + 1 : 0;
-        if (lote.length >= 5 || recusas >= 5 || Date.now() - enviado > 15e3) {
+        if (lote.length >= 25 || recusas >= 5 || Date.now() - enviado > 20e3) {
           if ((await enviar(recusas >= 5)) || recusas >= 5) { parar = true; break; }
         }
       }
