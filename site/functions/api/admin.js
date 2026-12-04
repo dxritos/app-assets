@@ -1,7 +1,7 @@
 // /api/admin — painel do dono (login próprio). Lista aparelhos, backups, restauração e cópia de listas.
 import {
   db, json, fail, readJson, now, normalizeMac, checkAdmin, adminUser, createAdminSession, destroyAdminSession, isAdmin,
-  saveBackup, BACKUP_MAX, adminLocked, logAdmin, sameOrigin, adminPasswordOk, destroyAllAdminSessions, normalizeUrl, isUrl, MAX_PLAYLISTS, logEvent,
+  saveBackup, BACKUP_MAX, adminLocked, logAdmin, sameOrigin, adminPasswordOk, destroyAllAdminSessions, normalizeUrl, isUrl, MAX_PLAYLISTS, logEvent, hashKey,
 } from '../../src/lib.js';
 import { assinaturaLista, categoriasDosCanais, testarCanal, canaisDaLista, contaDe } from '../../src/provedor.js';
 
@@ -115,6 +115,7 @@ export async function onRequestGet({ request, env }) {
     let r;
     try { r = await canaisDaLista(p); } catch (e) { return fail('O servidor da lista não respondeu agora. Tente de novo.', 502); }
     // resultados antigos de "recusou o teste" (401/403...) não são canal fora do ar: descarta
+    await d.prepare("DELETE FROM chan_test WHERE ok = 0 AND detalhe = 'Não respondeu em 9 s. (celular)'").run();
     await d.prepare("DELETE FROM chan_test WHERE ok = 0 AND (detalhe LIKE '%respondeu 401%' OR detalhe LIKE '%respondeu 403%' OR detalhe LIKE '%respondeu 458%' OR detalhe LIKE '%respondeu 509%')").run();
     const { results: tests } = await d.prepare('SELECT stream_id, ok, ms, detalhe, at FROM chan_test WHERE pid = ?').bind(p.id).all();
     const { results: hid } = await d.prepare('SELECT stream_id FROM chan_hide WHERE sig = ?').bind(assinaturaLista(p)).all();
@@ -174,7 +175,9 @@ export async function onRequestGet({ request, env }) {
         (SELECT COUNT(*) FROM diag g WHERE g.mac = dv.mac AND g.at > strftime('%s','now') - 86400) AS errors24,
         (SELECT at FROM device_status st WHERE st.mac = dv.mac) AS status_at,
         (SELECT data FROM device_status st WHERE st.mac = dv.mac) AS status,
-        (SELECT adult_block FROM device_flags f WHERE f.mac = dv.mac) AS adult_block
+        (SELECT adult_block FROM device_flags f WHERE f.mac = dv.mac) AS adult_block,
+        (SELECT at FROM tester_seen ts WHERE ts.mac = dv.mac) AS tester_at,
+        (SELECT v FROM tester_seen ts WHERE ts.mac = dv.mac) AS tester_v
       FROM devices dv LEFT JOIN device_meta m ON m.mac = dv.mac ORDER BY dv.last_seen DESC`).all();
     for (const r of results) { try { r.status = r.status ? JSON.parse(r.status) : null; } catch { r.status = null; } }
     return json({ devices: results, now: now() });
@@ -186,10 +189,11 @@ export async function onRequestGet({ request, env }) {
   // andamento do teste de canais feito pelo celular + resultados novos
   if (action === 'jobstatus') {
     const j = await d.prepare('SELECT pid, total, feitos, parar, fim, created_at, updated_at FROM chan_job WHERE mac = ?').bind(mac).first();
-    if (!j) return json({ job: null, testes: {} });
+    const tester = await d.prepare('SELECT at, v FROM tester_seen WHERE mac = ?').bind(mac).first();
+    if (!j) return json({ job: null, testes: {}, tester, now: now() });
     const desde = Number(q.get('desde')) || j.created_at;
     const { results } = await d.prepare('SELECT stream_id, ok, ms, detalhe, at FROM chan_test WHERE pid = ? AND at >= ?').bind(j.pid, desde).all();
-    return json({ job: j, testes: Object.fromEntries(results.map((x) => [x.stream_id, x])), now: now() });
+    return json({ job: j, tester, testes: Object.fromEntries(results.map((x) => [x.stream_id, x])), now: now() });
   }
 
   if (action === 'backups') {
@@ -236,10 +240,10 @@ export async function onRequestPost({ request, env }) {
   if (body.action === 'label') {
     const mac = normalizeMac(body.mac);
     if (!mac) return fail('Aparelho inválido.');
-    const kind = body.kind === 'celular' ? 'celular' : 'tv';
+    const kind = ['celular', 'pc'].includes(body.kind) ? body.kind : 'tv';
     await d.prepare(`INSERT INTO device_meta (mac, label, kind) VALUES (?, ?, ?) ON CONFLICT(mac) DO UPDATE SET label = excluded.label, kind = excluded.kind`)
       .bind(mac, String(body.label ?? '').slice(0, 60), kind).run();
-    await logEvent(env, request, 'aparelho', `Renomeou o aparelho para "${String(body.label ?? '').slice(0, 60)}" (${kind === 'celular' ? 'celular' : 'TV'})`, mac);
+    await logEvent(env, request, 'aparelho', `Renomeou o aparelho para "${String(body.label ?? '').slice(0, 60)}" (${{ celular: 'celular', pc: 'computador' }[kind] || 'TV'})`, mac);
     return json({ ok: true });
   }
 
@@ -367,12 +371,33 @@ export async function onRequestPost({ request, env }) {
     }
     return json(r);
   }
+  // testador no computador (PowerShell): cria o aparelho "Este computador" ou gera um código novo
+  if (body.action === 'pcnew') {
+    const rnd = crypto.getRandomValues(new Uint8Array(9));
+    const key = String(100000 + (((rnd[6] << 16) | (rnd[7] << 8) | rnd[8]) % 900000));
+    let mac = normalizeMac(body.mac || '');
+    if (mac) {
+      const dev = await d.prepare("SELECT m.kind FROM devices dv LEFT JOIN device_meta m ON m.mac = dv.mac WHERE dv.mac = ?").bind(mac).first();
+      if (!dev || dev.kind !== 'pc') return fail('Computador não encontrado.', 404);
+      await d.prepare('UPDATE devices SET key_hash = ? WHERE mac = ?').bind(await hashKey(env, mac, key), mac).run();
+      await logEvent(env, request, 'aparelho', 'Gerou um comando novo para o testador do computador', mac);
+    } else {
+      rnd[0] = (rnd[0] | 0x02) & 0xfe; // endereço local, nunca colide com aparelho real
+      mac = [...rnd.slice(0, 6)].map((b) => b.toString(16).padStart(2, '0')).join(':').toUpperCase();
+      await d.batch([
+        d.prepare('INSERT INTO devices (mac, key_hash, created_at, last_seen) VALUES (?, ?, ?, 0)').bind(mac, await hashKey(env, mac, key), now()),
+        d.prepare("INSERT INTO device_meta (mac, label, kind) VALUES (?, 'Este computador', 'pc') ON CONFLICT(mac) DO UPDATE SET kind = 'pc'").bind(mac),
+      ]);
+      await logEvent(env, request, 'aparelho', 'Criou o testador de canais no computador', mac);
+    }
+    return json({ ok: true, mac, key });
+  }
   // teste de canais pelo celular (o provedor recusa o teste vindo do site)
   if (body.action === 'jobcreate') {
     const mac = normalizeMac(body.mac);
     const dev = mac && await d.prepare("SELECT m.kind FROM devices dv LEFT JOIN device_meta m ON m.mac = dv.mac WHERE dv.mac = ?").bind(mac).first();
     if (!dev) return fail('Aparelho não encontrado.', 404);
-    if (dev.kind !== 'celular') return fail('O teste por aparelho só funciona no celular.');
+    if (dev.kind !== 'celular' && dev.kind !== 'pc') return fail('O teste por aparelho só funciona no celular ou no computador.');
     const p = await d.prepare('SELECT id, name FROM playlists WHERE id = ?').bind(Number(body.pid) || 0).first();
     if (!p) return fail('Lista não encontrada.', 404);
     const ids = (Array.isArray(body.ids) ? body.ids : []).map(String).slice(0, 20000);
@@ -380,7 +405,7 @@ export async function onRequestPost({ request, env }) {
     await d.prepare(`INSERT INTO chan_job (mac, pid, ids, total, feitos, parar, fim, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0, 0, ?, ?)
       ON CONFLICT(mac) DO UPDATE SET pid = excluded.pid, ids = excluded.ids, total = excluded.total, feitos = 0, parar = 0, fim = 0, created_at = excluded.created_at, updated_at = excluded.updated_at`)
       .bind(mac, p.id, JSON.stringify(ids), ids.length, now(), now()).run();
-    await logEvent(env, request, 'canais', `Pediu ao celular para testar ${ids.length} canal(is) da lista "${p.name}"`, mac);
+    await logEvent(env, request, 'canais', `Pediu ao ${dev.kind === 'pc' ? 'computador' : 'celular'} para testar ${ids.length} canal(is) da lista "${p.name}"`, mac);
     return json({ ok: true });
   }
   if (body.action === 'jobstop') {

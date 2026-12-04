@@ -19,6 +19,10 @@ export async function onRequestGet({ request, env }) {
   const a = await deviceAuth(env, request, q.get('mac'), String(q.get('key') ?? ''));
   if (a.error) return a.error;
   const d = await db(env);
+  // "sinal de vida" do app aberto: o painel mostra se o celular está pronto e se o app está atualizado
+  const v = Number(q.get('v')) || 0;
+  await d.prepare('INSERT INTO tester_seen (mac, at, v) VALUES (?, ?, ?) ON CONFLICT(mac) DO UPDATE SET at = excluded.at, v = excluded.v').bind(a.mac, now(), v).run();
+  await d.prepare('UPDATE devices SET last_seen = ? WHERE mac = ?').bind(now(), a.mac).run();
   const j = await d.prepare('SELECT * FROM chan_job WHERE mac = ? AND fim = 0 AND parar = 0').bind(a.mac).first();
   if (!j) return json({ job: null });
   const p = await d.prepare('SELECT * FROM playlists WHERE id = ?').bind(j.pid).first();

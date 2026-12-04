@@ -84,40 +84,55 @@
 
       <!-- CANAIS -->
       <section class="view" data-view="canais" hidden>
-        <header class="vhead"><div><h1>Canais</h1><p class="muted">Teste os canais de uma lista e oculte os que não funcionam.</p></div></header>
+        <header class="vhead"><div><h1>Canais</h1><p class="muted">Descubra quais canais estão fora do ar e esconda eles dos aparelhos.</p></div></header>
         <div class="tabs" id="ch-tabs"><button type="button" data-t="teste" class="on">Testar canais</button><button type="button" data-t="relatos">Relatados pelos aparelhos</button><button type="button" data-t="ocultos">Ocultos</button></div>
 
         <div data-tp="teste">
-          <div class="panel">
-            <div class="row nowrap-sm">
-              <select id="ch-lista" class="inp"></select>
-              <button class="btn btn-primary btn-sm" id="ch-carregar" type="button">Carregar canais</button>
-            </div>
-            <p class="muted small hint">O teste abre cada canal por alguns segundos, um de cada vez. Cada teste usa uma tela da conta: faça com ninguém assistindo para não dar falso "fora do ar".</p>
+          <div class="panel ch-head">
+            <div class="ch-step"><span class="ch-n">1</span><div class="grow"><label class="lbl" for="ch-lista">Lista</label>
+              <div class="row"><select id="ch-lista" class="inp"></select><button class="btn btn-primary btn-sm" id="ch-carregar" type="button">Carregar canais</button></div></div></div>
           </div>
           <div id="ch-area" hidden>
-            <div class="ch-resumo" id="ch-resumo"></div>
+            <div class="panel ch-run">
+              <div class="ch-step"><span class="ch-n">2</span><div class="grow">
+                <span class="lbl">Onde testar</span>
+                <div class="ch-por" id="ch-por" role="radiogroup" aria-label="Onde testar"></div>
+                <p class="ch-por-st" id="ch-por-st"></p>
+              </div></div>
+              <div class="ch-go" id="ch-go">
+                <button class="btn btn-primary" id="ch-testar" type="button">▶ Testar</button>
+                <small class="muted" id="ch-eta"></small>
+              </div>
+              <div class="ch-prog" id="ch-prog" hidden>
+                <div class="ch-prog-top"><b id="ch-prog-t">Testando…</b><span class="ch-prog-n" id="ch-prog-n"></span><button class="btn btn-ghost btn-sm" id="ch-parar" type="button">Parar</button></div>
+                <div class="ch-bar"><u id="ch-prog-u"></u></div>
+                <p class="ch-prog-msg" id="ch-prog-msg"></p>
+              </div>
+              <p class="ch-aviso" id="ch-aviso" hidden></p>
+            </div>
+
+            <div class="ch-kpis" id="ch-f">
+              <button type="button" data-f="" class="on"><b>0</b><span>Todos</span></button>
+              <button type="button" data-f="ok" class="k-ok"><b>0</b><span>No ar</span></button>
+              <button type="button" data-f="fora" class="k-bad"><b>0</b><span>Fora do ar</span></button>
+              <button type="button" data-f="nt"><b>0</b><span>Sem teste</span></button>
+              <button type="button" data-f="oc" class="k-oc"><b>0</b><span>Ocultos</span></button>
+            </div>
             <div class="toolbar">
               <input id="ch-q" class="inp" type="search" placeholder="Buscar canal">
               <select id="ch-cat" class="inp inp-auto"></select>
-              <div class="seg" id="ch-f"><button type="button" data-f="" class="on">Todos</button><button type="button" data-f="ok">No ar</button><button type="button" data-f="fora">Fora</button><button type="button" data-f="nt">Sem teste</button><button type="button" data-f="oc">Ocultos</button></div>
-            </div>
-            <div class="ch-acoes">
-              <select id="ch-por" class="inp inp-auto" aria-label="Testar por"><option value="">Testar pelo site</option></select>
-              <button class="btn btn-primary btn-sm" id="ch-testar" type="button">▶ Testar os filtrados</button>
-              <button class="btn btn-ghost btn-sm" id="ch-parar" type="button" hidden>Parar</button>
-              <span class="ch-prog" id="ch-prog" hidden><i><u></u></i><b></b></span>
-              <span class="sp"></span>
-              <span class="muted small" id="ch-sel"></span>
-              <button class="btn btn-ghost btn-sm" id="ch-sel-fora" type="button">Selecionar os fora do ar</button>
-              <button class="btn btn-danger btn-sm" id="ch-ocultar" type="button" disabled>Ocultar selecionados</button>
-              <button class="btn btn-ghost btn-sm" id="ch-mostrar" type="button" hidden>Mostrar selecionados</button>
             </div>
             <div id="ch-list" class="tbl-wrap"></div>
             <button class="btn btn-ghost btn-sm mais" id="ch-mais" type="button" hidden>Mostrar mais</button>
+            <div class="ch-bulk" id="ch-bulk" hidden>
+              <span id="ch-sel"></span>
+              <span class="sp"></span>
+              <button class="btn btn-ghost btn-sm" id="ch-limpar" type="button">Limpar seleção</button>
+              <button class="btn btn-ghost btn-sm" id="ch-mostrar" type="button" hidden>Mostrar de novo</button>
+              <button class="btn btn-danger btn-sm" id="ch-ocultar" type="button">Ocultar dos aparelhos</button>
+            </div>
           </div>
         </div>
-
         <div data-tp="relatos" hidden>
           <div class="toolbar"><p class="muted small grow">Canais que caíram nos aparelhos (vem junto com o backup).</p>
             <select id="fail-days" class="inp inp-auto"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select></div>
@@ -168,7 +183,7 @@
         <div class="dlg-card" id="dlg-now-card" hidden><h3>Agora</h3><div id="dlg-now"></div></div>
         <div class="dlg-card">
           <h3>Nome e tipo</h3>
-          <div class="row"><input id="lbl" class="inp" placeholder="Ex.: TV da sala" maxlength="60"><select id="kind" class="inp inp-auto"><option value="tv">TV</option><option value="celular">Celular</option></select><button class="btn btn-sm btn-primary" id="save-lbl" type="button">Salvar</button></div>
+          <div class="row"><input id="lbl" class="inp" placeholder="Ex.: TV da sala" maxlength="60"><select id="kind" class="inp inp-auto"><option value="tv">TV</option><option value="celular">Celular</option><option value="pc">Computador</option></select><button class="btn btn-sm btn-primary" id="save-lbl" type="button">Salvar</button></div>
         </div>
         <div class="dlg-card">
           <label class="switch-row"><span><b>Bloquear conteúdo adulto</b><small>Some de tudo neste aparelho e tira as opções de ocultar e PIN. Vale na próxima abertura do app.</small></span><input type="checkbox" id="adult-block" class="switch"></label>
@@ -221,6 +236,23 @@
       <div class="lf-m" hidden><div class="field"><label for="lf-url">Link da lista M3U</label><input id="lf-url" class="inp mono" placeholder="http://servidor.com/get.php?username=…&amp;password=…&amp;type=m3u_plus"></div></div>
       <p class="form-msg" id="lf-msg" role="status"></p>
       <div class="modal-f"><button class="btn btn-ghost btn-sm" type="button" id="lf-cancel2">Cancelar</button><button class="btn btn-primary btn-sm" type="submit">Salvar lista</button></div>
+    </form>
+  </dialog>
+
+  <!-- Testador no computador -->
+  <dialog id="dlg-pc" class="modal">
+    <form method="dialog" class="pc-f">
+      <header class="modal-h"><h2>Testar pelo computador</h2><button class="dlg-fechar" type="button" id="pc-fechar" aria-label="Fechar">✕</button></header>
+      <p class="muted">Usa a internet da sua casa, que o provedor não bloqueia. Não instala nada: roda no PowerShell, que já vem no Windows.</p>
+      <ol class="pc-passos">
+        <li>No computador, aperte <b>Windows</b>, digite <b>PowerShell</b> e abra.</li>
+        <li>Copie o comando abaixo, cole na janela (botão direito) e aperte <b>Enter</b>.</li>
+        <li>Deixe a janela aberta. Aqui no painel, escolha <b>Este computador</b> em "Onde testar" e clique em Testar.</li>
+      </ol>
+      <div class="pc-cmd"><input id="pc-cmd" class="inp mono" readonly aria-label="Comando"><button class="btn btn-primary btn-sm" type="button" id="pc-copiar">Copiar</button></div>
+      <p class="form-msg" id="pc-msg" role="status"></p>
+      <p class="pc-aviso">Não mande este comando para ninguém: ele dá acesso aos endereços dos canais das suas listas. Se vazar, clique em "Ver o comando" para gerar outro (o antigo para de funcionar).</p>
+      <div class="modal-f"><button class="btn btn-ghost btn-sm" type="button" id="pc-ok">Fechar</button></div>
     </form>
   </dialog>
 

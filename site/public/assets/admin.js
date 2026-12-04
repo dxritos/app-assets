@@ -30,13 +30,14 @@ function ago(t) {
 }
 const fmtDur = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`; };
 const srvNow = () => Date.now() / 1000 + clockSkew;
-const nameOf = (d) => d.label || (d.kind === 'celular' ? 'Celular' : 'TV') + ' ' + d.mac.slice(-5);
+const nameOf = (d) => d.label || ({ celular: 'Celular', pc: 'Computador' }[d.kind] || 'TV') + ' ' + d.mac.slice(-5);
 const devByMac = (m) => devices.find((d) => d.mac === m);
 const ICON = {
   tv: '<svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
   celular: '<svg class="i" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+  pc: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>',
 };
-const icon = (k) => ICON[k === 'celular' ? 'celular' : 'tv'];
+const icon = (k) => ICON[k] || ICON.tv;
 function msg(el, t, kind) { el.textContent = t || ''; el.className = el.className.replace(/\s?(ok|err)\b/g, '') + (kind ? ' ' + kind : ''); }
 function aviso(t, kind) { msg($('#panel-msg'), t, kind); if (t) setTimeout(() => { if ($('#panel-msg').textContent === t) msg($('#panel-msg'), ''); }, 5000); }
 const tabela = (cls, cab, linhas, vazio) => linhas.length
@@ -80,6 +81,7 @@ function ir(v) {
   if (v === 'aparelhos') desenharAparelhos();
   if (v === 'listas' && !carregado.listas) carregarListas(false);
   if (v === 'canais' && !carregado.canais) { carregado.canais = 1; preencherListasCanais(); }
+  else if (v === 'canais' && ch.pid) acompanharCelular(true);
   if (v === 'logs' && !carregado.logs) { carregado.logs = 1; carregarLogs(true); }
   window.scrollTo(0, 0);
 }
@@ -132,6 +134,7 @@ async function carregarAparelhos() {
     preencherFiltroLogs();
     if (viewAtual === 'aparelhos') desenharAparelhos();
     if (viewAtual === 'geral') desenharAgora();
+    if (viewAtual === 'canais' && ch.pid) desenharPor();
   } catch (err) { if (err.status !== 401) aviso(err.message, 'err'); }
 }
 function desenharAparelhos() {
@@ -222,7 +225,7 @@ async function openDev(d, aba) {
   $('#lbl').value = d.label || ''; $('#kind').value = d.kind || 'tv';
   $('#adult-block').checked = !!d.adult_block;
   $('#pending').hidden = !d.pending;
-  $('#dlg-info').innerHTML = [['Tipo', d.kind === 'celular' ? 'Celular' : 'TV'], ['Modelo', d.model || '—'], ['Endereço (MAC)', `<span class="mono">${esc(d.mac)}</span>`],
+  $('#dlg-info').innerHTML = [['Tipo', { celular: 'Celular', pc: 'Computador (testador)' }[d.kind] || 'TV'], ['Modelo', d.model || '—'], ['Endereço (MAC)', `<span class="mono">${esc(d.mac)}</span>`],
     ['Cadastrado em', fmt(d.created_at)], ['Último contato', `${fmt(d.status_at || d.last_seen)} (${ago(d.status_at || d.last_seen)})`], ['Backups guardados', d.backups || 0]]
     .map(([k, v]) => `<dt>${k}</dt><dd>${typeof v === 'string' && v.startsWith('<') ? v : esc(v)}</dd>`).join('');
   const others = devices.filter((x) => x.mac !== d.mac);
@@ -488,69 +491,168 @@ async function preencherListasCanais() {
   $('#ch-lista').innerHTML = op || '<option value="">Nenhuma lista cadastrada</option>';
   if (v) $('#ch-lista').value = v;
 }
-let ch = { pid: 0, canais: [], cats: {}, testes: {}, ocultos: new Set() }, chFiltro = '', chSel = new Set(), chLimite = 100, testando = false, parar = false;
+let ch = { pid: 0, canais: [], cats: {}, testes: {}, ocultos: new Set(), recusas: {} }, chFiltro = '', chSel = new Set(), chLimite = 100, testando = false, parar = false;
+let chPor = null; // '' = site, mac = celular
+let chRun = null; // { modo, total, feitos, ok, fora, rec, ini, mac }
+const chTestando = new Set();
+const TESTADOR_V = 3;
 const estadoCh = (c) => { const t = ch.testes[c.id]; return !t ? 'nt' : t.ok ? 'ok' : 'fora'; };
+const lerLS = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const gravarLS = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
+
 async function carregarCanais() {
   const pid = Number($('#ch-lista').value); if (!pid) return;
   const b = $('#ch-carregar'); b.disabled = true; b.textContent = 'Carregando…';
   try {
     const r = await api('GET', { action: 'channels', pid });
-    ch = { pid, canais: r.canais, cats: r.cats, testes: r.testes || {}, ocultos: new Set(r.ocultos.map(String)) };
-    chSel.clear(); chLimite = 100;
+    ch = { pid, canais: r.canais, cats: r.cats, testes: r.testes || {}, ocultos: new Set(r.ocultos.map(String)), recusas: {}, siteRecusa: lerLS('site_recusa_' + pid) === '1' };
+    chSel.clear(); chLimite = 100; chFiltro = '';
+    $$('#ch-f button').forEach((x) => x.classList.toggle('on', x.dataset.f === ''));
+    $('#ch-q').value = '';
     $('#ch-cat').innerHTML = '<option value="">Todas as categorias</option>' + Object.entries(r.cats).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
     $('#ch-area').hidden = false;
-    preencherPor();
+    escolherPorPadrao();
+    desenharPor();
     desenharCanais();
     acompanharCelular(true);
   } catch (err) { aviso(err.message, 'err'); }
   b.disabled = false; b.textContent = 'Carregar canais';
 }
 $('#ch-carregar').addEventListener('click', carregarCanais);
-function canaisFiltrados() {
+$('#ch-lista').addEventListener('change', carregarCanais);
+
+function canaisFiltrados(ignorarEstado) {
   const q = $('#ch-q').value.trim().toLowerCase(), cat = $('#ch-cat').value;
   return ch.canais.filter((c) => {
     if (cat && c.c !== cat) return false;
     if (q && !c.n.toLowerCase().includes(q)) return false;
+    if (ignorarEstado) return true;
     if (chFiltro === 'oc') return ch.ocultos.has(c.id);
     if (chFiltro && estadoCh(c) !== chFiltro) return false;
     return true;
   });
 }
-function resultadoCh(c) {
-  const t = ch.testes[c.id];
-  if (!t && ch.recusas && ch.recusas[c.id]) return `<span class="badge warn">Não deu para testar</span><span class="sub">${esc(ch.recusas[c.id])}</span>`;
-  if (!t) return '<span class="muted">—</span>';
-  return `<span class="badge ${t.ok ? 'ok' : 'bad'}">${t.ok ? 'No ar' : 'Fora do ar'}</span><span class="sub">${esc(t.detalhe || '')} · ${ago(t.at)}</span>`;
+
+// ---------- onde testar ----------
+const ehPc = (mac) => devByMac(mac)?.kind === 'pc';
+const celulares = () => devices.filter((d) => d.kind === 'celular' || d.kind === 'pc').sort((a, b) => (b.tester_at || b.status_at || 0) - (a.tester_at || a.status_at || 0));
+function estadoCel(d) {
+  if (!d) return { cls: 'off', t: 'Aparelho não encontrado.' };
+  const aberto = d.tester_at && srvNow() - d.tester_at < 70;
+  if (d.kind === 'pc') return aberto
+    ? { cls: 'on', curto: 'pronto', t: 'Testador aberto no computador e pronto. O teste usa a internet de casa, que o provedor não bloqueia.' }
+    : { cls: 'off', curto: 'fechado', t: `Testador fechado${d.tester_at ? ` (visto ${ago(d.tester_at)})` : ''}. Cole o comando no PowerShell do computador e deixe a janela aberta.` };
+  if (aberto && (d.tester_v || 0) < TESTADOR_V) return { cls: 'warn', curto: 'app desatualizado', t: 'O app deste celular está desatualizado. Feche e abra o NexoTV nele 2 vezes para pegar a atualização.' };
+  if (aberto) return { cls: 'on', curto: 'pronto', t: 'App aberto e pronto. O teste usa a internet do celular, que o provedor não bloqueia.' };
+  if (d.tester_at && (d.tester_v || 0) < TESTADOR_V) return { cls: 'warn', curto: 'app desatualizado', t: 'O app deste celular está desatualizado. Abra o NexoTV, feche e abra de novo.' };
+  return { cls: 'off', curto: 'app fechado', t: `App fechado (visto ${ago(d.tester_at || d.status_at || d.last_seen)}). Abra o NexoTV no celular e deixe na tela: o teste começa sozinho.` };
 }
-function chAviso(t) {
-  let el = $('#ch-aviso');
-  if (!el) { el = document.createElement('p'); el.id = 'ch-aviso'; el.className = 'ch-aviso'; $('#ch-list').before(el); }
-  el.textContent = t || ''; el.hidden = !t;
+function escolherPorPadrao() {
+  if (chRun) return;
+  const salvo = lerLS('ch_por');
+  const cels = celulares();
+  if (salvo !== null && (salvo === '' || cels.some((d) => d.mac === salvo))) chPor = salvo;
+  else chPor = cels[0] ? cels[0].mac : '';
+}
+function desenharPor() {
+  if (!$('#ch-por')) return;
+  const cels = celulares();
+  const op = cels.map((d) => { const e = estadoCel(d); return `<button type="button" role="radio" data-por="${esc(d.mac)}" class="${chPor === d.mac ? 'on' : ''}" aria-checked="${chPor === d.mac}">
+      <span class="ic">${icon(d.kind)}</span><span class="t"><b>${esc(nameOf(d))}</b><small><i class="dot ${e.cls === 'on' ? 'on' : e.cls === 'warn' ? 'warn' : ''}"></i>${esc(e.curto)}</small></span></button>`; });
+  op.push(`<button type="button" role="radio" data-por="" class="${chPor === '' ? 'on' : ''}" aria-checked="${chPor === ''}">
+      <span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><span class="t"><b>Servidor do site</b><small>${ch.siteRecusa ? '<i class="dot bad"></i>o provedor recusa' : 'sem precisar do celular'}</small></span></button>`);
+  if (!cels.some((d) => d.kind === 'pc')) op.push(`<button type="button" class="add" data-pcnovo>
+      <span class="ic">${ICON.pc}</span><span class="t"><b>Este computador</b><small>+ usar o PC de casa</small></span></button>`);
+  $('#ch-por').innerHTML = op.join('');
+  $$('#ch-por button').forEach((b) => (b.disabled = !!chRun && b.dataset.por !== chPor));
+  let st;
+  if (chPor === '') st = ch.siteRecusa ? { cls: 'bad', t: 'O servidor desta lista recusou os testes feitos pelo site. Use o celular.' } : { cls: '', t: 'Testa direto do servidor do site. Muitos provedores recusam: se isso acontecer, use o celular.' };
+  else st = estadoCel(devByMac(chPor));
+  $('#ch-por-st').className = 'ch-por-st ' + (st.cls || '');
+  $('#ch-por-st').textContent = st.t;
+  if (chPor && devByMac(chPor)?.kind === 'pc') $('#ch-por-st').insertAdjacentHTML('beforeend', ' <button type="button" class="linkish" data-pccmd>Ver o comando</button>');
+  desenharBotaoTestar();
+}
+$('#ch-por-st').addEventListener('click', (e) => { if (e.target.closest('[data-pccmd]')) abrirPc(chPor); });
+$('#ch-por').addEventListener('click', (e) => {
+  if (e.target.closest('[data-pcnovo]')) return abrirPc('');
+  const b = e.target.closest('[data-por]'); if (!b || chRun) return;
+  chPor = b.dataset.por; gravarLS('ch_por', chPor);
+  desenharPor(); acompanharCelular(true);
+});
+function desenharBotaoTestar() {
+  if (!ch.pid) return;
+  const n = canaisFiltrados().length;
+  const s = chPor ? 4 : 3;
+  $('#ch-testar').textContent = n ? `▶ Testar ${n === ch.canais.length ? 'todos os' : ''} ${n} cana${n === 1 ? 'l' : 'is'}` : 'Nenhum canal no filtro';
+  $('#ch-testar').disabled = !n;
+  $('#ch-eta').textContent = n ? `leva uns ${duracao(n * s)}${n > 300 ? ' · dica: filtre por categoria e teste aos poucos' : ''}` : '';
+  $('#ch-go').hidden = !!chRun;
+}
+const duracao = (seg) => seg < 90 ? `${Math.max(1, Math.round(seg))} s` : seg < 5400 ? `${Math.round(seg / 60)} min` : `${(seg / 3600).toFixed(1).replace('.', ',')} h`;
+
+// ---------- testador no computador (PowerShell) ----------
+async function abrirPc(mac) {
+  if (mac && !confirm('Gerar o comando de novo?\n\nO código muda: se o testador já estiver aberto no computador, feche aquela janela e cole o comando novo.')) return;
+  let r;
+  try { r = await api('POST', null, { action: 'pcnew', mac }); } catch (err) { return aviso(err.message || 'Não deu para criar o testador.', 'err'); }
+  $('#pc-cmd').value = `$env:NEXOTV_TESTADOR='${r.mac}|${r.key}'; irm https://nexotv.farias.app.br/testador.ps1 | iex`;
+  msg($('#pc-msg'), '');
+  $('#dlg-pc').showModal();
+  if (!mac) { chPor = r.mac; gravarLS('ch_por', chPor); await carregarAparelhos(); }
+}
+$('#pc-copiar').addEventListener('click', async () => {
+  const el = $('#pc-cmd');
+  try { await navigator.clipboard.writeText(el.value); } catch { el.select(); document.execCommand('copy'); }
+  msg($('#pc-msg'), 'Copiado. Agora cole no PowerShell e aperte Enter.', 'ok');
+});
+$('#pc-fechar').addEventListener('click', () => $('#dlg-pc').close());
+$('#pc-ok').addEventListener('click', () => $('#dlg-pc').close());
+
+// ---------- tabela ----------
+function origemDe(t) { const cel = / \(celular\)$/.test(t.detalhe || ''); return { cel, d: (t.detalhe || '').replace(/ \(celular\)$/, '').replace(/\.$/, '') }; }
+function resultadoCh(c) {
+  if (chTestando.has(c.id)) return '<span class="rs run"><i></i>Testando…</span>';
+  const t = ch.testes[c.id];
+  if (!t && ch.recusas[c.id]) return `<span class="rs warn"><i></i>Não deu para testar</span><span class="sub">${esc(ch.recusas[c.id])}</span>`;
+  if (!t) return '<span class="rs nt"><i></i>Sem teste</span>';
+  const o = origemDe(t);
+  const det = t.ok ? (t.ms ? `abriu em ${(t.ms / 1000).toFixed(1).replace('.', ',')} s` : o.d) : o.d;
+  return `<span class="rs ${t.ok ? 'ok' : 'bad'}"><i></i>${t.ok ? 'No ar' : 'Fora do ar'}</span><span class="sub">${esc(det)} · ${o.cel ? 'aparelho' : 'site'} · ${ago(t.at)}</span>`;
+}
+function linhaCh(c) {
+  const oc = ch.ocultos.has(c.id);
+  return `<tr class="${oc ? 'oculto' : ''}${chSel.has(c.id) ? ' sel' : ''}" data-id="${esc(c.id)}"><td class="w1"><input type="checkbox" data-sel ${chSel.has(c.id) ? 'checked' : ''} aria-label="Selecionar ${esc(c.n)}"></td>
+    <td class="main">${esc(c.n)}${oc ? ' <span class="badge roxo">oculto</span>' : ''}<span class="sub">${esc(ch.cats[c.c] || c.c || '')}</span></td>
+    <td data-l="Resultado" class="res">${resultadoCh(c)}</td>
+    <td class="w1"><button class="mini-btn" type="button" data-t1 title="Testar só este canal" ${chRun || chTestando.has(c.id) ? 'disabled' : ''}>▶ Testar</button></td></tr>`;
 }
 function desenharCanais() {
-  const tot = ch.canais.length, ok = ch.canais.filter((c) => estadoCh(c) === 'ok').length, fora = ch.canais.filter((c) => estadoCh(c) === 'fora').length;
-  $('#ch-resumo').innerHTML = `<span class="badge">${tot} canais</span><span class="badge ok">${ok} no ar</span><span class="badge bad">${fora} fora do ar</span><span class="badge">${tot - ok - fora} sem teste</span><span class="badge roxo">${ch.ocultos.size} ocultos</span>`;
-  const rot = { '': 'Todos', ok: 'No ar', fora: 'Fora', nt: 'Sem teste', oc: 'Ocultos' }, qt = { '': tot, ok, fora, nt: tot - ok - fora, oc: ch.ocultos.size };
-  $$('#ch-f button').forEach((b) => (b.textContent = `${rot[b.dataset.f]} (${qt[b.dataset.f]})`));
+  const tot = ch.canais.length;
+  let ok = 0, fora = 0;
+  for (const c of ch.canais) { const e = estadoCh(c); if (e === 'ok') ok++; else if (e === 'fora') fora++; }
+  const qt = { '': tot, ok, fora, nt: tot - ok - fora, oc: ch.ocultos.size };
+  $$('#ch-f button').forEach((b) => { b.querySelector('b').textContent = qt[b.dataset.f].toLocaleString('pt-BR'); });
   const lista = canaisFiltrados();
   const vis = lista.slice(0, chLimite);
-  $('#ch-list').innerHTML = tabela('tbl-ch', ['', 'Canal', 'Categoria', 'Resultado', ''], vis.map((c) => {
-    const oc = ch.ocultos.has(c.id);
-    return `<tr class="${oc ? 'oculto' : ''}" data-id="${esc(c.id)}"><td><input type="checkbox" data-sel ${chSel.has(c.id) ? 'checked' : ''} aria-label="Selecionar ${esc(c.n)}"></td>
-      <td class="main">${esc(c.n)}${oc ? ' <span class="badge roxo">oculto</span>' : ''}</td>
-      <td data-l="Categoria">${esc(ch.cats[c.c] || c.c || '—')}</td>
-      <td data-l="Resultado" class="res">${resultadoCh(c)}</td>
-      <td class="w1"><div class="acts"><button class="mini-btn" type="button" data-t1 ${testando ? 'disabled' : ''}>▶ Testar</button></div></td></tr>`;
-  }), tot ? 'Nenhum canal com esse filtro.' : 'Essa lista não tem canais ao vivo.');
+  const todosSel = lista.length > 0 && lista.every((c) => chSel.has(c.id));
+  $('#ch-list').innerHTML = lista.length
+    ? `<table class="tbl tbl-ch"><thead><tr><th class="w1"><input type="checkbox" id="ch-todos" ${todosSel ? 'checked' : ''} title="Selecionar os ${lista.length} do filtro" aria-label="Selecionar todos do filtro"></th><th>Canal</th><th>Resultado</th><th></th></tr></thead><tbody>${vis.map(linhaCh).join('')}</tbody></table>`
+    : `<p class="empty">${tot ? (chFiltro === 'fora' ? 'Nenhum canal fora do ar nesse filtro.' : chFiltro === 'ok' ? 'Nenhum canal no ar ainda: teste primeiro.' : 'Nenhum canal com esse filtro.') : 'Essa lista não tem canais ao vivo.'}</p>`;
   $('#ch-mais').hidden = lista.length <= chLimite;
-  $('#ch-mais').textContent = `Mostrar mais (${lista.length - chLimite} restantes)`;
-  $('#ch-testar').textContent = `▶ Testar ${lista.length === tot ? 'todos' : 'os filtrados'} (${lista.length})`;
+  $('#ch-mais').textContent = `Mostrar mais (${(lista.length - chLimite).toLocaleString('pt-BR')} restantes)`;
+  desenharBotaoTestar();
   selInfo();
+}
+function atualizarLinha(c) {
+  const tr = $(`#ch-list tr[data-id="${CSS.escape(c.id)}"]`);
+  if (tr) tr.outerHTML = linhaCh(c);
 }
 function selInfo() {
   const n = chSel.size, ocSel = [...chSel].filter((id) => ch.ocultos.has(id)).length;
-  $('#ch-sel').textContent = n ? `${n} selecionado(s)` : '';
-  $('#ch-ocultar').disabled = !n || ocSel === n;
+  $('#ch-bulk').hidden = !n;
+  $('#ch-sel').innerHTML = `<b>${n.toLocaleString('pt-BR')}</b> selecionado${n === 1 ? '' : 's'}`;
+  $('#ch-ocultar').hidden = ocSel === n;
   $('#ch-mostrar').hidden = !ocSel;
 }
 let tBusca;
@@ -559,119 +661,165 @@ $('#ch-cat').addEventListener('change', () => { chLimite = 100; desenharCanais()
 seg($('#ch-f'), (f) => { chFiltro = f; chLimite = 100; desenharCanais(); });
 $('#ch-mais').addEventListener('click', () => { chLimite += 200; desenharCanais(); });
 $('#ch-list').addEventListener('change', (e) => {
+  if (e.target.id === 'ch-todos') {
+    const lista = canaisFiltrados();
+    lista.forEach((c) => (e.target.checked ? chSel.add(c.id) : chSel.delete(c.id)));
+    return desenharCanais();
+  }
   if (!e.target.matches('[data-sel]')) return;
-  const id = e.target.closest('tr').dataset.id;
-  e.target.checked ? chSel.add(id) : chSel.delete(id); selInfo();
+  const tr = e.target.closest('tr'), id = tr.dataset.id;
+  e.target.checked ? chSel.add(id) : chSel.delete(id);
+  tr.classList.toggle('sel', e.target.checked);
+  selInfo();
 });
-$('#ch-list').addEventListener('click', async (e) => {
+$('#ch-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-t1]'); if (!b) return;
   const c = ch.canais.find((x) => x.id === b.closest('tr').dataset.id);
-  b.disabled = true; await testarUm(c); b.disabled = false;
+  if (c) testar([c], true);
 });
-async function testarUm(c) {
-  const tr = $(`#ch-list tr[data-id="${CSS.escape(c.id)}"] .res`);
-  if (tr) tr.innerHTML = '<span class="muted">testando…</span>';
-  try {
-    const r = await api('POST', null, { action: 'chantest', pid: ch.pid, chave: c.id });
-    if (r.estado === 'ok' || r.estado === 'fora') ch.testes[c.id] = { ok: r.estado === 'ok' ? 1 : 0, ms: r.ms || 0, detalhe: r.detalhe || '', at: Math.round(srvNow()) };
-    else { delete ch.testes[c.id]; (ch.recusas = ch.recusas || {})[c.id] = r.detalhe || ''; if (tr) tr.innerHTML = resultadoCh(c); return r; }
-  } catch (err) { if (tr) tr.innerHTML = `<span class="sub err-txt">${esc(err.message)}</span>`; return { estado: 'erro' }; }
-  if (tr) tr.innerHTML = resultadoCh(c);
-  return { estado: 'ok' };
-}
-$('#ch-testar').addEventListener('click', async () => {
-  const fila = canaisFiltrados();
-  if (!fila.length) return;
-  if ($('#ch-por').value) return testarPeloCelular(fila);
-  if (fila.length > 50 && !confirm(`Testar ${fila.length} canais? Leva uns ${Math.ceil(fila.length * 3 / 60)} min. Dá para parar a qualquer momento.`)) return;
-  testando = true; parar = false; chAviso("");
-  $('#ch-testar').hidden = true; $('#ch-parar').hidden = false; $('#ch-prog').hidden = false;
-  let feitos = 0, semConexao = 0;
+$('#ch-limpar').addEventListener('click', () => { chSel.clear(); desenharCanais(); });
+
+// ---------- rodar o teste ----------
+$('#ch-testar').addEventListener('click', () => testar(canaisFiltrados(), false));
+async function testar(fila, um) {
+  if (!fila.length || chRun) return;
+  if (chPor) return testarPeloCelular(fila, um);
+  if (!um && fila.length > 30 && !confirm(`Testar ${fila.length} canais pelo site? Leva uns ${duracao(fila.length * 3)}.`)) return;
+  if (um) {
+    const c = fila[0];
+    chTestando.add(c.id); atualizarLinha(c);
+    await testarUm(c);
+    chTestando.delete(c.id); atualizarLinha(c); desenharCanais();
+    return;
+  }
+  parar = false; testando = true;
+  chRun = { modo: 'site', total: fila.length, feitos: 0, ok: 0, fora: 0, rec: 0, ini: Date.now() };
+  chAviso('');
+  let recSeguidas = 0;
   for (const c of fila) {
     if (parar) break;
-    $('#ch-prog b').textContent = `${feitos}/${fila.length}`;
-    $('#ch-prog u').style.width = (feitos / fila.length * 100) + '%';
+    progresso();
+    chTestando.add(c.id); atualizarLinha(c);
     const r = await testarUm(c);
-    feitos++;
-    // sem tela livre na conta: para em vez de marcar tudo como fora do ar
-    if (r && r.estado === 'indisponivel') { if (++semConexao >= 3) { chAviso('Parei: o servidor da lista recusou os testes (bloqueia pedidos vindos do servidor do site, ou todas as telas estão em uso). Isso não quer dizer que os canais estão fora.'); break; } }
-    else semConexao = 0;
+    chTestando.delete(c.id); atualizarLinha(c);
+    chRun.feitos++;
+    if (r === 'ok') { chRun.ok++; recSeguidas = 0; } else if (r === 'fora') { chRun.fora++; recSeguidas = 0; } else if (r === 'rec') { chRun.rec++; recSeguidas++; }
+    if (recSeguidas >= 3) {
+      ch.siteRecusa = true; gravarLS('site_recusa_' + ch.pid, '1');
+      const temCel = celulares().length > 0;
+      chAviso(`O servidor desta lista recusou os testes feitos pelo site (bloqueia pedidos que não vêm de casa). Isso não quer dizer que os canais estão fora.${temCel ? ' Escolha um celular ou o computador em "Onde testar" e teste de novo.' : ''}`);
+      break;
+    }
   }
-  testando = false;
-  $('#ch-testar').hidden = false; $('#ch-parar').hidden = true; $('#ch-prog').hidden = true;
-  desenharCanais();
-  if (!parar) aviso(`Teste concluído: ${feitos} canal(is).`, 'ok');
+  const tot = chRun.feitos, okN = chRun.ok, foraN = chRun.fora;
+  chRun = null; testando = false;
+  $('#ch-prog').hidden = true;
+  desenharPor(); desenharCanais();
+  if (!parar && recSeguidas < 3) aviso(`Teste concluído: ${tot} canal(is) · ${okN} no ar · ${foraN} fora.`, 'ok');
+}
+async function testarUm(c) {
+  try {
+    const r = await api('POST', null, { action: 'chantest', pid: ch.pid, chave: c.id });
+    if (r.estado === 'ok' || r.estado === 'fora') {
+      ch.testes[c.id] = { ok: r.estado === 'ok' ? 1 : 0, ms: r.ms || 0, detalhe: r.detalhe || '', at: Math.round(srvNow()) };
+      delete ch.recusas[c.id];
+      if (r.estado === 'ok' && ch.siteRecusa) { ch.siteRecusa = false; gravarLS('site_recusa_' + ch.pid, '0'); }
+      return r.estado;
+    }
+    ch.recusas[c.id] = r.recusado ? 'o servidor recusou o teste pelo site' : (r.detalhe || '');
+    return 'rec';
+  } catch (err) { ch.recusas[c.id] = err.message; return 'erro'; }
+}
+function progresso(msg) {
+  if (!chRun) return;
+  $('#ch-prog').hidden = false; $('#ch-go').hidden = true;
+  const r = chRun, pct = r.total ? Math.min(100, (r.feitos / r.total) * 100) : 0;
+  const d = r.mac ? devByMac(r.mac) : null;
+  $('#ch-prog-t').textContent = r.modo === 'cel' ? `Testando pelo ${d?.kind === 'pc' ? 'computador' : 'celular'} ${d ? nameOf(d) : ''}` : 'Testando pelo site';
+  const passou = (Date.now() - r.ini) / 1000, porCanal = r.feitos > 2 ? passou / r.feitos : (r.modo === 'cel' ? 4 : 3);
+  const resta = (r.total - r.feitos) * porCanal;
+  $('#ch-prog-n').innerHTML = `<b>${r.feitos.toLocaleString('pt-BR')}</b> de ${r.total.toLocaleString('pt-BR')}`
+    + `<span class="k ok">${r.ok} no ar</span><span class="k bad">${r.fora} fora</span>${r.rec ? `<span class="k warn">${r.rec} recusados</span>` : ''}`
+    + (r.feitos < r.total ? `<span class="muted">falta ~${duracao(resta)}</span>` : '');
+  $('#ch-prog-u').style.width = pct + '%';
+  $('#ch-prog-msg').textContent = msg || (r.modo === 'cel' ? (d?.kind === 'pc' ? 'Deixe a janela do PowerShell aberta até terminar.' : 'Deixe o NexoTV aberto na tela do celular até terminar.') + ' Os resultados aparecem aqui sozinhos.' : 'Não feche esta página até terminar.');
+  $('#ch-prog-msg').className = 'ch-prog-msg' + (msg && /parou|fechado|desatualizado/i.test(msg) ? ' warn' : '');
+  $$('#ch-por button').forEach((b) => (b.disabled = b.dataset.por !== chPor));
+}
+$('#ch-parar').addEventListener('click', () => {
+  parar = true;
+  if (chRun && chRun.modo === 'cel') api('POST', null, { action: 'jobstop', mac: chRun.mac }).catch(() => {});
+  $('#ch-parar').textContent = 'Parando…'; $('#ch-parar').disabled = true;
+  setTimeout(() => { $('#ch-parar').textContent = 'Parar'; $('#ch-parar').disabled = false; }, 2000);
 });
-$('#ch-parar').addEventListener('click', () => { if (celJob) { api('POST', null, { action: 'jobstop', mac: celJob }).catch(() => {}); } parar = true; $('#ch-parar').textContent = 'Parando…'; setTimeout(() => ($('#ch-parar').textContent = 'Parar'), 1500); });
-$('#ch-sel-fora').addEventListener('click', () => {
-  ch.canais.forEach((c) => { if (estadoCh(c) === 'fora' && !ch.ocultos.has(c.id)) chSel.add(c.id); });
-  if (!chSel.size) return aviso('Nenhum canal fora do ar (teste primeiro).');
-  desenharCanais();
-});
+function chAviso(t) { $('#ch-aviso').textContent = t || ''; $('#ch-aviso').hidden = !t; }
+
 async function ocultar(on) {
   const ids = [...chSel].filter((id) => ch.ocultos.has(id) !== on);
   if (!ids.length) return;
-  if (on && !confirm(`Ocultar ${ids.length} canal(is)? Eles somem dos aparelhos que usam essa lista (na próxima vez que o app abrir).`)) return;
+  if (on && !confirm(`Ocultar ${ids.length} canal(is)? Eles somem da TV e do celular de quem usa essa lista (na próxima vez que o app abrir).`)) return;
   const itens = ids.map((id) => ({ id, n: (ch.canais.find((c) => c.id === id) || {}).n || '' }));
   try {
     await api('POST', null, { action: 'chanhide', pid: ch.pid, itens, on });
     ids.forEach((id) => (on ? ch.ocultos.add(id) : ch.ocultos.delete(id)));
     chSel.clear(); desenharCanais();
     aviso(`${ids.length} canal(is) ${on ? 'ocultado(s)' : 'visível(is) de novo'}.`, 'ok');
-    $('#nav-ca').textContent = '';
   } catch (err) { aviso(err.message, 'err'); }
 }
 $('#ch-ocultar').addEventListener('click', () => ocultar(true));
 $('#ch-mostrar').addEventListener('click', () => ocultar(false));
 
-// ---- teste pelo celular (internet de casa: o provedor não recusa) ----
-let celJob = '', celTimer = 0, celDesde = 0;
-function preencherPor() {
-  const v = $('#ch-por').value;
-  const cels = devices.filter((d) => d.kind === 'celular').sort((a, b) => (b.status_at || b.last_seen || 0) - (a.status_at || a.last_seen || 0));
-  $('#ch-por').innerHTML = '<option value="">Testar pelo site</option>' + cels.map((d) => `<option value="${esc(d.mac)}">Testar pelo celular: ${esc(nameOf(d))}${isOnline(d) ? ' (online)' : ''}</option>`).join('');
-  $('#ch-por').value = v && cels.some((d) => d.mac === v) ? v : (cels[0] ? cels[0].mac : '');
-}
-$('#ch-por').addEventListener('change', () => acompanharCelular(true));
-async function testarPeloCelular(fila) {
-  const mac = $('#ch-por').value, d = devByMac(mac);
-  if (!confirm(`Pedir ao celular "${d ? nameOf(d) : mac}" para testar ${fila.length} canal(is)?\n\nO app precisa ficar aberto na tela (com a tela ligada) até terminar. Leva uns ${Math.max(1, Math.ceil(fila.length * 2.5 / 60))} min.`)) return;
+// ---------- teste pelo celular (internet de casa: o provedor não recusa) ----------
+let celTimer = 0, celDesde = 0, celVistos = new Set();
+async function testarPeloCelular(fila, um) {
+  const mac = chPor, d = devByMac(mac), e = estadoCel(d);
+  if (!um && !confirm(`Pedir ao ${d?.kind === 'pc' ? 'computador' : 'celular'} "${d ? nameOf(d) : mac}" para testar ${fila.length} canal(is)?\n\n${d?.kind === 'pc' ? 'Deixe a janela do PowerShell aberta' : 'Deixe o NexoTV aberto na tela'} até terminar (leva uns ${duracao(fila.length * 4)}).${e.cls !== 'on' ? '\n\nAgora: ' + e.t : ''}`)) return;
   try {
     await api('POST', null, { action: 'jobcreate', mac, pid: ch.pid, ids: fila.map((c) => c.id) });
-    ch.recusas = {};
+    fila.forEach((c) => delete ch.recusas[c.id]);
+    if (um) { chTestando.add(fila[0].id); atualizarLinha(fila[0]); }
     acompanharCelular(true);
   } catch (err) { aviso(err.message, 'err'); }
 }
 async function acompanharCelular(inicio) {
   clearTimeout(celTimer);
-  const mac = $('#ch-por').value;
-  if (!mac || !ch.pid) { celJob = ''; return; }
+  const mac = chPor;
+  if (!mac || !ch.pid || viewAtual !== 'canais') { if (chRun && chRun.modo === 'cel') { chRun = null; testando = false; $('#ch-prog').hidden = true; } return; }
   try {
     const r = await api('GET', { action: 'jobstatus', mac, ...(celDesde && !inicio ? { desde: celDesde } : {}) });
+    if (r.now) clockSkew = r.now - Date.now() / 1000;
+    const d = devByMac(mac);
+    if (d && r.tester) { d.tester_at = r.tester.at; d.tester_v = r.tester.v; }
     const j = r.job;
-    if (!j || j.pid !== ch.pid) { if (celJob) fimCelular(); return; }
-    Object.assign(ch.testes, r.testes);
+    const novos = Object.keys(r.testes || {});
+    if (j && j.pid === ch.pid) Object.assign(ch.testes, r.testes);
     if (r.now) celDesde = r.now - 5;
-    const ativo = !j.fim && !j.parar;
-    if (!ativo) { if (celJob) { fimCelular(j); desenharCanais(); } return; }
-    celJob = mac; testando = true;
-    $('#ch-testar').hidden = true; $('#ch-parar').hidden = false; $('#ch-prog').hidden = false; $('#ch-por').disabled = true;
-    $('#ch-prog b').textContent = `${j.feitos}/${j.total}`;
-    $('#ch-prog u').style.width = (j.feitos / j.total * 100) + '%';
-    const parado = (r.now || srvNow()) - j.updated_at > 75;
-    chAviso(!parado ? `O celular está testando (${j.feitos} de ${j.total}). Deixe o app aberto na tela até terminar; os resultados aparecem aqui sozinhos.`
-      : j.feitos ? 'O celular parou de mandar resultados: confira se o NexoTV está aberto na tela (com a tela ligada). Ele continua de onde parou.'
-      : 'Esperando o celular: abra o NexoTV nele e deixe na tela (começa em até 30 s).');
-    if (Object.keys(r.testes).length) desenharCanais();
-    celTimer = setTimeout(() => acompanharCelular(false), 5000);
-  } catch { celTimer = setTimeout(() => acompanharCelular(false), 10000); }
+    const ativo = j && j.pid === ch.pid && !j.fim && !j.parar;
+    const contar = () => { for (const id of novos) { if (celVistos.has(id)) continue; celVistos.add(id); chTestando.delete(id); if (r.testes[id].ok) chRun.ok++; else chRun.fora++; } };
+    if (!ativo) {
+      if (chRun && chRun.modo === 'cel') { contar(); chRun.feitos = j ? j.feitos : chRun.feitos; fimCelular(j); }
+      else if (inicio) desenharPor();
+      if (novos.length) desenharCanais();
+      return;
+    }
+    if (!chRun) { chRun = { modo: 'cel', mac, total: j.total, feitos: j.feitos, ok: 0, fora: 0, rec: 0, ini: Date.now() - j.feitos * 4000 }; celVistos = new Set(); testando = true; chAviso(''); desenharPor(); }
+    chRun.total = j.total; chRun.feitos = j.feitos;
+    contar();
+    chRun.rec = Math.max(0, j.feitos - chRun.ok - chRun.fora);
+    const e = estadoCel(d), parado = (r.now || srvNow()) - j.updated_at > 60;
+    progresso(e.cls === 'warn' ? e.t : !parado ? '' : j.feitos ? (ehPc(mac) ? 'O computador parou de mandar resultados. Confira se a janela do PowerShell continua aberta: ele continua de onde parou.' : 'O celular parou de mandar resultados. Confira se o NexoTV está aberto na tela, com a tela ligada: ele continua de onde parou.') : `Esperando o ${ehPc(mac) ? 'computador' : 'celular'}. ${e.cls === 'on' ? 'Começa em instantes.' : e.t}`);
+    if (novos.length) desenharCanais();
+    celTimer = setTimeout(() => acompanharCelular(false), 4000);
+  } catch { celTimer = setTimeout(() => acompanharCelular(false), 8000); }
 }
 function fimCelular(j) {
-  celJob = ''; celDesde = 0; testando = false;
-  $('#ch-testar').hidden = false; $('#ch-parar').hidden = true; $('#ch-prog').hidden = true; $('#ch-por').disabled = false;
-  if (j && j.fim && j.feitos < j.total) chAviso('O celular parou: o servidor da lista recusou os testes também pela internet de casa (todas as telas em uso?).');
-  else if (j && j.fim) { chAviso(''); aviso(`Teste pelo celular concluído: ${j.feitos} canal(is).`, 'ok'); }
-  else chAviso('');
+  const r = chRun;
+  chRun = null; testando = false; celDesde = 0; chTestando.clear();
+  $('#ch-prog').hidden = true;
+  if (j && j.fim && j.feitos < j.total) chAviso(`${r && ehPc(r.mac) ? 'O computador' : 'O celular'} parou: o servidor da lista recusou 5 testes seguidos também pela internet de casa. Provavelmente todas as telas da conta estão em uso: tente com ninguém assistindo.`);
+  else if (j && j.parar) chAviso('');
+  else if (j && j.fim && r && r.total > 1) aviso(`Teste pelo ${ehPc(r.mac) ? 'computador' : 'celular'} concluído: ${j.feitos} canal(is) · ${r.ok} no ar · ${r.fora} fora.`, 'ok');
+  desenharPor(); desenharCanais();
 }
 
 let ocultosTodos = [];
