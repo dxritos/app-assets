@@ -114,9 +114,6 @@ export async function onRequestGet({ request, env }) {
     if (!p) return fail('Lista não encontrada.', 404);
     let r;
     try { r = await canaisDaLista(p); } catch (e) { return fail('O servidor da lista não respondeu agora. Tente de novo.', 502); }
-    // resultados antigos de "recusou o teste" (401/403...) não são canal fora do ar: descarta
-    await d.prepare("DELETE FROM chan_test WHERE ok = 0 AND detalhe = 'Não respondeu em 9 s. (celular)'").run();
-    await d.prepare("DELETE FROM chan_test WHERE ok = 0 AND (detalhe LIKE '%respondeu 401%' OR detalhe LIKE '%respondeu 403%' OR detalhe LIKE '%respondeu 458%' OR detalhe LIKE '%respondeu 509%')").run();
     const { results: tests } = await d.prepare('SELECT stream_id, ok, ms, detalhe, at FROM chan_test WHERE pid = ?').bind(p.id).all();
     const { results: hid } = await d.prepare('SELECT stream_id FROM chan_hide WHERE sig = ?').bind(assinaturaLista(p)).all();
     return json({ ...r, testes: Object.fromEntries(tests.map((x) => [x.stream_id, x])), ocultos: hid.map((x) => x.stream_id), xtream: !!contaDe(p) });
